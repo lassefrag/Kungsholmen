@@ -68,18 +68,18 @@ canvas#c{touch-action:none;position:fixed;inset:0;width:100%;height:100%;display
 <div id="title">
   <div id="card" class="chip">
     <h1>Kungs&shy;holmen<i>.</i></h1>
-    <p>Hela ön, kvarter för kvarter. Du kliver ut på Kungsholms torg.</p>
-    <ul>
-      <li><b>Gå</b><span>WASD eller piltangenterna. Mobil: dra med vänster tumme.</span></li>
-      <li><b>Spring</b><span>Håll Shift. Mobil: dra joysticken långt ut.</span></li>
-      <li><b>Titta runt</b><span>Dra med musen eller höger tumme. Scrolla för zoom.</span></li>
-      <li><b>Hoppa</b><span>Tryck M eller på minikartan och välj var du vill stå.</span></li>
-    </ul>
+    <p>Hela ön, kvarter för kvarter. Ett litet spel om Lasses år på Kungsholmen.</p>
     <button class="btn" id="go" disabled>Laddar kartan…</button>
+    <div id="menuext"></div>
   </div>
 </div>
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
 <script type="module">
 import * as THREE from './three.module.min.js';
+import { GLTFLoader } from './lib/GLTFLoader.js';
+import * as SkeletonUtils from './utils/SkeletonUtils.js';
+import { mergeGeometries } from './utils/BufferGeometryUtils.js';
+import { initCharacters } from './js/characters.js';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -95,6 +95,8 @@ async function loadJSON(url) {
 let D;
 try { D = await loadJSON('kungsholmen.json'); } catch (e) { go.textContent = 'Kunde inte ladda kartan'; throw e; }
 go.textContent = 'Bygger staden…';
+// people: KayKit's CC0 skeleton and animations with our own clothes, faces and hair (loads while the city is built)
+const CHP = initCharacters(THREE, GLTFLoader, SkeletonUtils, 'assets/characters/', mergeGeometries).catch(e => { console.error('characters', e); return null; });
 await new Promise(r => setTimeout(r, 30));
 
 // ---------- helpers (data coords: x east, y north; three: x, height, -y)
@@ -145,8 +147,10 @@ function flatPoly(G, outer, holes, y, c) {
 // ---------- renderer / scene
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.75 : 2));
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// graphics quality (settings menu): low = sharpness 1 and no shadows, medium = 1.5, high = full retina
+const QUALITY = (() => { try { return (JSON.parse(localStorage.getItem('khr_settings') || '{}').quality) || 'mellan'; } catch (e) { return 'mellan'; } })();
+renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY === 'låg' ? 1 : QUALITY === 'hög' ? 2 : 1.5));
+renderer.shadowMap.enabled = QUALITY !== 'låg'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const maxTex = renderer.capabilities.maxTextureSize, aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 const scene = new THREE.Scene();
 const SKY_H = col(GOLD ? '#ffd6b3' : TS ? '#dff1f4' : '#cfe4ef'), SKY_Z = col(GOLD ? '#86a9d3' : TS ? '#8fcbe8' : '#7fb3d6');
@@ -1177,10 +1181,28 @@ function npcGeos(HS) {
   const shoes = (sit) => merged([...[-1, 1].flatMap(sx => [[new THREE.CapsuleGeometry(.09, .12, 3, 6).rotateX(Math.PI / 2).scale(1.05, .8, 1).translate(sx * .11, .07, sit ? .5 : .05), () => col('#f7f7f4')], [new THREE.BoxGeometry(.19, .035, .28).translate(sx * .11, .02, sit ? .5 : .05), () => col('#c9ccd1')]])]);
   return { head, hair, beanie, body, legs: legs(false), legsSit: legs(true), shoes: shoes(false), shoesSit: shoes(true) };
 }
+function npcLook(seed) {
+  const h = k => hash(seed * 131 + k * 17), pick = (a, k) => a[Math.floor(h(k) * a.length)];
+  const fem = h(1) < .48, hat = h(2) < .22 ? 1 + Math.floor(h(3) * 3) : 0;
+  return { fem, beard: !fem && h(4) < .35, hair: fem ? pick([2, 3, 4, 1, 2], 5) : pick([0, 0, 1, 4], 5), hairColour: pick(['#2b2420', '#5a3b26', '#8a5a34', '#c9a066', '#e9c77b', '#b8582f', '#9a9590', '#1d1d1f'], 6), hat, hatColour: pick(['#e3a63b', '#c8553d', '#2f4a63', '#3f6e4f', '#e8dcc0'], 7),
+    top: pick(['#2f4a63', '#c8553d', '#3f6e4f', '#e3a63b', '#6b4f7a', '#25282d', '#8a9aa6', '#efe9dc', '#4f7f9a', '#d98c9e'], 8), trousers: pick(['#c9ab80', '#3d5a80', '#2b2f36', '#6f7780', '#4a5a3f', '#d9cfbf'], 9), shoes: pick(['#f4f4f2', '#f4f4f2', '#2b2f36', '#c8553d'], 10), skin: pick(['#f3c7a2', '#e9b58e', '#d39a72', '#a8714c', '#7a4e33', '#f6d6bd'], 11) };
+}
 const SKIN_T = ['#f3c7a2', '#e9b58e', '#d39a72', '#a8714c', '#7a4e33', '#f6d6bd'].map(col), NPC_HAIR = ['#2b2420', '#5a3b26', '#8a5a34', '#c9a066', '#e9c77b', '#b8582f', '#9a9590', '#1d1d1f'].map(col), NPC_PANTS = ['#c9ab80', '#3d5a80', '#2b2f36', '#6f7780', '#c9ab80', '#4a5a3f', '#d9cfbf'].map(col);
+const CH = await CHP;
+// setup look (kon, har, harf, mossa, jacka) -> character look
+const HAT_C = ['#e3a63b', '#2f4a63', '#e8dcc0'];
+function charLook(l) {
+  l = { ...DEFAULT_LOOK, ...(l || {}) }; const fem = l.kon === 1;
+  return { fem, beard: l.kon === 2, hair: l.har, hairColour: HAIR_C[l.harf] || HAIR_C[1], hat: l.mossa, hatColour: l.mossa === 1 ? (l.jacka === 4 ? '#c8553d' : '#e3a63b') : l.mossa === 2 ? '#2f4a63' : '#e8dcc0', top: COAT_C[l.jacka] || COAT_C[0], trousers: fem ? '#3d5a80' : '#c9ab80', skin: l.skin || '#f3c7a2' };
+}
+function buildAvatarNew(look, ghost) {
+  if (!CH) return buildAvatar(look, ghost);
+  const c = CH.make(look && look.fem !== undefined ? look : charLook(look), { ghost: ghost ? new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .32, depthWrite: false }) : null });
+  return { g: c.group, parts: { char: c } };
+}
 function setLook(look) {
   if (player.userData.av) player.remove(player.userData.av);
-  const { g, parts: pr } = buildAvatar(look); player.add(g); player.userData.av = g;
+  const { g, parts: pr } = buildAvatarNew(look); player.add(g); player.userData.av = g;
   for (const k in parts) delete parts[k]; Object.assign(parts, pr);
 }
 setLook(DEFAULT_LOOK);
@@ -1601,7 +1623,18 @@ const walkers = [];
   parts4.forEach(m => { m.castShadow = true; m.frustumCulled = false; scene.add(m); });
   const at = (w) => { let s = w.s; const p = w.r.p; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (s <= l || i === p.length - 1) { const f = Math.min(1, s / (l || 1)), dx = (b[0] - a[0]) / (l || 1), dy = (b[1] - a[1]) / (l || 1); return [a[0] + (b[0] - a[0]) * f - dy * w.side, a[1] + (b[1] - a[1]) * f + dx * w.side, Math.atan2(dx, dy)]; } s -= l; } return [p[0][0], p[0][1], 0]; };
   const hide = new THREE.Matrix4().makeScale(0, 0, 0);
+  // the people closest to you are full animated characters, drawn from a pool; the rest stay simple
+  const POOL = CH ? (isTouch || QUALITY === 'låg' ? 12 : QUALITY === 'hög' ? 30 : 22) : 0, pool = [];
+  for (let k = 0; k < POOL; k++) { const c = CH.make(npcLook(k * 7 + 3)); c.group.visible = false; scene.add(c.group); pool.push({ c, w: null }); }
+  let poolT = 0;
+  const assign = (px, py) => {
+    const near = []; walkers.forEach(w => { const d = Math.hypot(w.x - px, w.y - py); if (d < 80 && (nightF < .7 || w.night)) near.push([d, w]); });
+    near.sort((a, b) => a[0] - b[0]); const want = new Set(near.slice(0, POOL).map(q => q[1]));
+    for (const p of pool) if (p.w && !want.has(p.w)) { p.w.char = null; p.w = null; p.c.group.visible = false; }
+    for (const w of want) if (!w.char) { const p = pool.find(p => !p.w); if (!p) break; p.w = w; w.char = p.c; p.c.group.visible = true; }
+  };
   window.__walkers = (dt, px, py) => {
+    if (POOL && (poolT -= dt) < 0) { poolT = .4; assign(px, py); }
     walkers.forEach((w, i) => {
       const show = Math.abs(w.x - px) < 260 && Math.abs(w.y - py) < 260 && (nightF < .7 || w.night);
       w.s += w.dir * w.v * dt * (show ? 1 : 1);
@@ -1609,6 +1642,7 @@ const walkers = [];
       const q = at(w); w.x = q[0]; w.y = q[1]; w.a = q[2] + (w.dir < 0 ? Math.PI : 0);
       if (Math.hypot(w.x - px, w.y - py) < .9) { w.dir = -w.dir; }
       if (!show) { parts4.forEach(m => m.setMatrixAt(i, hide)); return; }
+      if (w.char) { parts4.forEach(m => m.setMatrixAt(i, hide)); const g = w.char.group; g.position.set(w.x, hAt(w.x, w.y), -w.y); g.rotation.y = Math.PI - w.a; animateChar(w.char, { dt, speed: w.v, npc: true }); return; }
       const bob = Math.abs(Math.sin(w.s * 2.6 + w.ph)) * .05;
       M4.compose(V3.set(w.x, hAt(w.x, w.y) + bob, -w.y), Q4.setFromAxisAngle(Y_UP, Math.PI - w.a), S3.set(1, 1, 1));
       body.setMatrixAt(i, M4); head.setMatrixAt(i, M4); hair.setMatrixAt(i, M4); hat.setMatrixAt(i, w.beanie ? M4 : hide);
@@ -2360,18 +2394,27 @@ const riders = [];
   statics.forEach(s => { if (s.kind === 'bench') { const q = benchPos(s.bench); s.x = q[0]; s.y = q[1]; s.a = q[2]; } });
   const at = (r, s) => { const p = r.p; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (s <= l || i === p.length - 1) { const f = Math.min(1, s / (l || 1)), dx = (b[0] - a[0]) / (l || 1), dy = (b[1] - a[1]) / (l || 1); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, dx, dy]; } s -= l; } return [p[0][0], p[0][1], 1, 0]; };
   let staticT = 0;
+  // nearby people sitting or waiting are animated characters too
+  const SPOOL = CH ? (isTouch || QUALITY === 'låg' ? 6 : 12) : 0, spool = [];
+  for (let k = 0; k < SPOOL; k++) { const c = CH.make(npcLook(k * 13 + 101)); c.group.visible = false; scene.add(c.group); spool.push({ c, s: null }); }
   window.__people = (dt, px, py, T) => {
     const day = nightF < .6;
     if ((staticT -= dt) < 0) { staticT = .5;
+      if (SPOOL) {
+        const near = statics.filter(s => Math.hypot(s.x - px, s.y - py) < 60 && (day || s.kind === 'stop')).sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py)).slice(0, SPOOL), want = new Set(near);
+        for (const p of spool) if (p.s && !want.has(p.s)) { p.s.char = null; p.s = null; p.c.group.visible = false; }
+        for (const st of want) if (!st.char) { const p = spool.find(p => !p.s); if (!p) break; p.s = st; st.char = p.c; const g = p.c.group; g.visible = true; g.position.set(st.x, hAt(st.x, st.y) + (st.sit ? -.08 : 0), -st.y); g.rotation.y = st.a + (st.kind === 'bench' ? 0 : 0); }
+      }
       statics.forEach((s, i) => {
         const show = Math.abs(s.x - px) < 220 && Math.abs(s.y - py) < 220 && (day || s.kind === 'stop');
-        if (!show) { [body, head, hat, legsS, legsSit, shoesS, shoesSit].forEach(m => m.setMatrixAt(i, Z)); return; }
+        if (!show || s.char) { [body, head, hat, legsS, legsSit, shoesS, shoesSit].forEach(m => m.setMatrixAt(i, Z)); return; }
         const y0 = hAt(s.x, s.y) + (s.sit ? -.42 : 0);
         M4.compose(V3.set(s.x, y0, -s.y), Q4.setFromAxisAngle(Y_UP, s.a), S3.set(1, 1, 1));
         body.setMatrixAt(i, M4); head.setMatrixAt(i, M4); hat.setMatrixAt(i, M4);
         (s.sit ? legsSit : legsS).setMatrixAt(i, M4); (s.sit ? legsS : legsSit).setMatrixAt(i, Z); (s.sit ? shoesSit : shoesS).setMatrixAt(i, M4); (s.sit ? shoesS : shoesSit).setMatrixAt(i, Z);
       });
     }
+    for (const p of spool) if (p.s) animateChar(p.c, { dt, sit: p.s.sit, npc: true });
     riders.forEach((r, j) => {
       const i = statics.length + j;
       r.s += r.dir * r.v * dt; if (r.s > r.r.L) { r.s = r.r.L; r.dir = -1; } if (r.s < 0) { r.s = 0; r.dir = 1; }
@@ -2435,7 +2478,9 @@ function pushOutOfVehicles(p, r) {
   for (const b of window.__busList || []) if (!(ride.bus && ride.bus.cur === b)) push(b);
 }
 // ---------- avatar poses: walk, run, bike, scooter, carrying
+const _fw = new THREE.Vector3(), _v1 = new THREE.Vector3();
 function poseAvatar(pr, o) {
+  if (pr.char) return animateChar(pr.char, o);
   if (!pr.legL) return;
   const sp = o.speed, k = Math.min(1, sp / 5), runK = Math.max(0, Math.min(1, (sp - 6.5) / 3.5)), w = o.walkT, c = o.carry || {};
   const set = (j, x, z) => { if (j) { j.rotation.x = x; j.rotation.z = z || 0; } };
@@ -2463,13 +2508,39 @@ function poseAvatar(pr, o) {
   }
   if (pr.box) pr.box.visible = !!c.box; if (pr.bag) pr.bag.visible = !!c.bag && !c.box; if (pr.cup) pr.cup.visible = !!c.cup && !c.box; if (pr.flowers) pr.flowers.visible = !!c.flowers && !c.cup && !c.box;
 }
+// animated characters: choose a clip from what the person is doing, then pose arms and legs for carrying, bikes and scooters
+function animateChar(c, o) {
+  const sp = o.speed || 0, carry = o.carry || {};
+  let clip = 'Idle_A', ts = 1;
+  if (o.cheer) clip = 'Cheering';
+  else if (o.wave) clip = 'Waving';
+  else if (o.bike || o.sit) clip = 'Sit_Chair_Idle';
+  else if (o.voi) clip = 'Idle_B';
+  else if (sp > 7.6) { clip = 'Running_A'; ts = Math.min(2.2, sp / 6.2); }
+  else if (sp > 4.4 && !carry.box) { clip = 'Running_A'; ts = Math.max(.85, sp / 6.6); }
+  else if (sp > .35) { clip = 'Walking_A'; ts = Math.min(2.4, Math.max(.7, sp / (o.npc ? 1.1 : 2.4))); }
+  c.play(clip, { timeScale: ts, fade: .18 }); c.setSpeed(ts);
+  c.update(o.dt || 0);
+  const it = c.items; if (it) { it.box.visible = !!carry.box; it.bag.visible = !!carry.bag && !carry.box; it.cup.visible = !!carry.cup && !carry.box; it.flowers.visible = !!carry.flowers && !carry.cup && !carry.box; }
+  c.group.getWorldDirection(_fw); _fw.y = 0; _fw.normalize();
+  c.root.position.y = o.bike ? .5 : 0;
+  if (carry.box || o.bike || o.voi) {
+    // arms forward: to the box, the handlebars or the scooter stem
+    const down = carry.box ? -.15 : o.bike ? -.55 : -.7;
+    for (const s of ['l', 'r']) { _v1.copy(_fw).multiplyScalar(1).add(new THREE.Vector3(0, down, 0)); c.aim('upperarm' + s, 'lowerarm' + s, _v1); c.aim('lowerarm' + s, 'wrist' + s, _v1.clone().add(new THREE.Vector3(0, carry.box ? .5 : .1, 0))); }
+  }
+  if (o.bike) { // pedal
+    const ph = (o.walkT || 0) * 1.3;
+    for (const [s, k] of [['l', 0], ['r', Math.PI]]) { const a = ph + k; c.aim('upperleg' + s, 'lowerleg' + s, _v1.copy(_fw).multiplyScalar(.75 + Math.sin(a) * .35).add(new THREE.Vector3(0, -.65 + Math.cos(a) * .25, 0))); c.aim('lowerleg' + s, 'foot' + s, _v1.copy(_fw).multiplyScalar(.12 + Math.sin(a) * .25).add(new THREE.Vector3(0, -1, 0))); }
+  }
+}
 // ---------- gamepad (TV play): left stick walk, right stick camera, A action, B bike/scooter, X taxi, Y map, RT/RB sprint, Start pause
 const pad = { on: false, x: 0, y: 0, rx: 0, ry: 0, run: false, prev: [] };
 const PAD_KEYS = { 0: 'Space', 1: 'KeyF', 2: 'KeyX', 3: 'KeyM', 9: 'Escape', 8: 'Escape', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' };
 function pollPad() {
   const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null;
   if (!gp) { pad.on = false; return; }
-  pad.on = true; const dz = v => Math.abs(v) < .18 ? 0 : (v - Math.sign(v) * .18) / .82;
+  pad.on = true; pad.ps = /054c|dualshock|dualsense|wireless controller|playstation/i.test(gp.id || ''); const dz = v => Math.abs(v) < .18 ? 0 : (v - Math.sign(v) * .18) / .82;
   pad.x = dz(gp.axes[0] || 0); pad.y = dz(gp.axes[1] || 0); pad.rx = dz(gp.axes[2] || 0); pad.ry = dz(gp.axes[3] || 0);
   const pressed = i => gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > .5);
   pad.run = pressed(7) || pressed(5) || pressed(10);
@@ -2516,8 +2587,9 @@ function frame(now) {
   }
   const gy = hAt(pos.x, pos.y); pY = snapCam ? gy : pY + (gy - pY) * Math.min(1, dt * 12);
   walkT += dt * (ride.on ? speedNow * .8 : ride.voi ? 0 : Math.min(speedNow, 10.5) * 1.45);
-  poseAvatar(parts, { walkT, speed: speedNow, bike: ride.on, voi: !!ride.voi, carry: ride.carry, dt, idleT: now / 1000 });
-  player.position.set(pos.x, pY + (ride.on ? .2 : ride.voi ? .17 : Math.abs(Math.sin(walkT)) * (speedNow > 8 ? .09 : .05) * Math.min(1, speedNow / 5)), -pos.y);
+  if (ride.mesh) ride.mesh.position.y = parts.char ? 0 : -.2;
+  poseAvatar(parts, { walkT, speed: speedNow, bike: ride.on, voi: !!ride.voi, carry: ride.carry, dt, idleT: now / 1000, cheer: window.__cheer });
+  player.position.set(pos.x, pY + (parts.char ? (ride.voi ? .17 : 0) : (ride.on ? .2 : ride.voi ? .17 : Math.abs(Math.sin(walkT)) * (speedNow > 8 ? .09 : .05) * Math.min(1, speedNow / 5))), -pos.y);
   player.rotation.y = Math.PI - heading;
   if (!playing) yaw += dt * .08;
   const cd = playing ? (ride.bus ? Math.max(dist, 16) : dist) : 26, cp = playing ? pitch : .42;
@@ -2551,11 +2623,11 @@ function enterWorld(help = true) {
 go.addEventListener('click', () => enterWorld());
 // the party run lives in its own module; it gets the pieces of the world it needs
 window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, ride, keys, hAt, findFree, teleport, col, merged, instanced, hash, nearestRoad, lanePath, cumOf, pathAt, audio, startAudio, step, clock, near, grid, gridAdd, edges, inBuildingQ, BRIDGES, CAR_TYPES, carBodyMat, carDetMat,
-  buildAvatar, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
+  buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
-  collide, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=6'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
-go.disabled = false; go.textContent = 'Kliv ut';
+  collide, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
+try { const mod = await import('./missions.js?v=7'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+go.disabled = false; go.textContent = '🚶 Fri promenad';
 go.focus();
 }
 </script>

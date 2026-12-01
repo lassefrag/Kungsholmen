@@ -4,9 +4,14 @@ export async function init(K) {
   const { THREE, scene, camera, D, pos, player, ride, keys, hAt, findFree, col, merged, hash, nearestRoad, lanePath, cumOf, pathAt, audio, clock,
     near, grid, gridAdd, edges, inBuildingQ, BRIDGES, CAR_TYPES, carDetMat, buildAvatar, setLook, poseAvatar, $, pad, isTouch } = K;
   const M = await (await fetch('missions.json')).json();
+  const { createMusic } = await import('./js/music.js');
   const RUN = window.__run = { active: false, frozen: false, tick: () => { } };
   const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
   const rnd = Math.random;
+  const SET = Object.assign({ volume: .8, music: true, musicVol: .5, quality: K.QUALITY || 'mellan' }, store.get('khr_settings', {}));
+  const saveSet = () => store.set('khr_settings', SET);
+  const music = createMusic(audio);
+  const applySound = () => { if (audio.master && audio.ctx) audio.master.gain.setTargetAtTime(audio.on ? SET.volume : 0, audio.ctx.currentTime, .1); music.volume(SET.musicVol); if (SET.music && audio.on) music.start(); else music.stop(); };
   const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(1)}`; };
   const kr = v => `${Math.round(v)} kr`;
 
@@ -52,6 +57,13 @@ export async function init(K) {
   #rbox .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
   #rbox .grid .opt{justify-content:center;text-align:center;font-size:15px}
   #rbox .opt.ok{background:#dff1e3;border-color:#3f6e4f}
+  #rbox .note{background:#fff8c9;padding:8px 12px;border-radius:4px;box-shadow:0 3px 8px rgba(0,0,0,.12);font-size:15px;margin:0 0 10px;transform:rotate(-.6deg)}
+  #rbox .belt{position:relative;height:104px;border-radius:12px;overflow:hidden;margin:0 0 12px;background:repeating-linear-gradient(90deg,#3b4045 0 22px,#30343a 22px 44px);box-shadow:inset 0 6px 0 #565c62,inset 0 -6px 0 #24272b}
+  #rbox .scan{position:absolute;left:50%;top:6px;bottom:6px;width:96px;margin-left:-48px;border:4px dashed #e3a63b;border-radius:12px;display:flex;align-items:flex-start;justify-content:center;font-size:18px;padding-top:2px;pointer-events:none}
+  #rbox .bitem{position:absolute;left:0;top:18px;width:64px;text-align:center;font-size:40px;line-height:1;cursor:pointer;user-select:none;transition:opacity .25s}
+  #rbox .bitem small{display:block;font-size:11px;color:#fbf6ea;margin-top:3px}
+  #rbox .bitem.got{opacity:0}
+  #rbox .bitem.bad{animation:shake .3s}
   #rbox .grid .opt{flex-direction:column;justify-content:center;gap:2px;text-align:center}
   #rbox .grid .opt span{white-space:nowrap}
   #rbox .shelf{background:linear-gradient(#fff 0 0) padding-box;gap:0;border:6px solid #b98a5b;border-radius:8px;clear:both}
@@ -255,7 +267,7 @@ export async function init(K) {
   const nearestStore = (x, y) => { let b = STORES[0], bd = 1e9; for (const s of STORES) { const d = Math.hypot(s.p[0] - x, s.p[1] - y); if (d < bd) { bd = d; b = s; } } return b; };
 
   // make every target a spot you can actually stand on
-  for (const k of ['preem', 'mamma', 'vitec']) M.targets[k].p = findFree(M.targets[k].p[0], M.targets[k].p[1]);
+  for (const k of ['preem', 'mamma']) M.targets[k].p = findFree(M.targets[k].p[0], M.targets[k].p[1]);
   // the coffee walk: a bench on the quay a short stroll from Preem
   {
     const b0 = M.targets.preem.p, cands = (D.benches || []).map(b => [b[0] / 10, b[1] / 10]).filter(b => { const d = Math.hypot(b[0] - b0[0], b[1] - b0[1]); return d > 45 && d < 95; });
@@ -277,24 +289,22 @@ export async function init(K) {
 
   // ---------------------------------------------------------------- missions
   const LINES = {
-    home: 'Kungsklippan 14. Hemma de här åren.',
-    flowers: 'Blommor från torghandeln. Mamma blir alltid glad.',
-    food: 'Veckohandlingen, oftast på ICA Kvantum vid Scheelegatan.',
-    mamma: 'Söndagsmiddag hos mamma på Norr Mälarstrand 52.',
-    run: 'Löprundan runt ön. Sista biten längs Kungsholms Strand.',
-    preem: 'Söndagspromenad med en kaffe från Preem.',
-    vitec: 'Lasse jobbar sedan januari på Vitec i Lindhagen.',
-    box: 'Flyttbilen väntar. Sista lådan, tack för alla år Kungsholmen.',
-    bridge: 'Över S:t Eriksbron. Nästa kapitel: Vasastan.',
+    home: 'Kungsklippan 14. Här har jag bott, och här börjar rundan.',
+    flowers: 'Blommor från torghandeln på Kungsholms torg. Mamma Fia blir alltid glad.',
+    food: 'Veckohandlingen. Oftast på ICA Kvantum vid Scheelegatan.',
+    mamma: 'Söndagsmiddag hos Mamma Fia. Alltid efterrätt, alltid för mycket mat.',
+    run: 'Löprundan runt ön. Sista biten längs Kungsholms Strand är alltid tyngst.',
+    preem: 'Söndagspromenad längs Norr Mälarstrand med en kaffe från Preem.',
+    box: 'Sista lådan. Tack för alla år, Kungsholmen.',
+    bridge: 'Över bron. Nästa kapitel: Vasastan.',
   };
-  const FIVE = ['food', 'mamma', 'run', 'preem', 'vitec'];
+  const FIVE = ['food', 'mamma', 'run', 'preem'];
   const DEF = [
     { id: 'flowers', icon: '💐', title: 'Blommor från torghandeln', p: () => M.targets.flowers.p, r: 6.5 },
     { id: 'food', icon: '🛒', title: 'Handla mat (valfri butik)', p: () => nearestStore(pos.x, pos.y).p, r: 10, multi: true },
-    { id: 'mamma', icon: '🍲', title: 'Söndagsmiddag hos mamma', p: () => M.targets.mamma.p, r: 7, sub: () => (!S.have.flowers || !S.have.food) ? 'ta med blommor och mat' : (S.cream && !S.have.cream ? 'glöm inte grädden' : '') },
+    { id: 'mamma', icon: '🍲', title: 'Söndagsmiddag hos Mamma Fia', p: () => M.targets.mamma.p, r: 7, sub: () => (!S.have.flowers || !S.have.food) ? 'ta med blommor och mat' : (S.cream && !S.have.cream ? 'glöm inte grädden' : '') },
     { id: 'run', icon: '🏃', title: 'Löprundan, Kungsholms Strand', p: () => S.cp > 0 && S.cp < RUNCPS.length ? RUNCPS[S.cp] : RUNCPS[0], r: 7, sub: () => S.cp > 0 ? `${S.cp}/${RUNCPS.length}` : '' },
     { id: 'preem', icon: '☕', title: 'Promenadkaffe från Preem', p: () => S.have.cup ? M.bench : M.targets.preem.p, r: 9, sub: () => S.have.cup ? 'gå till bänken' : '' },
-    { id: 'vitec', icon: '💼', title: 'Första dagen på Vitec', p: () => M.targets.vitec.p, r: 10 },
     { id: 'box', icon: '📦', title: 'Sista flyttlådan ur flyttbilen', p: () => VAN.back, r: 6, lock: () => !FIVE.every(k => S.done[k]) },
     { id: 'bridge', icon: '🌉', title: 'Över S:t Eriksbron', p: () => [bridge.x + bdx * bridge.finishL, bridge.y + bdy * bridge.finishL], r: 0, lock: () => !S.done.box },
   ];
@@ -304,18 +314,19 @@ export async function init(K) {
   const needCream = () => S.cream && !S.have.cream && S.done.food && !S.done.mamma;
   const storeWanted = () => !S.done.food || needCream();
   let S = null;
-  const freshState = (name, look) => ({ name, look, t: 0, money: 350, done: {}, have: {}, cp: 0, cpT: 0, spill: 0, ticket: false, voiPass: false, cream: false, track: [], trackT: 0, penalty: 0, events: { mamma: 25 + rnd() * 60, granne: 20 + rnd() * 90 }, finished: false });
+  const freshState = (name, look) => ({ name, look, t: 0, money: 350, done: {}, have: {}, cp: 0, cpT: 0, spill: 0, ticket: false, voiPass: false, cream: false, track: [], trackT: 0, penalty: 0, splits: [], events: { mamma: 25 + rnd() * 60, granne: 20 + rnd() * 90 }, finished: false });
   const avail = d => !S.done[d.id] && !(d.lock && d.lock());
   const onFootFree = () => !ride.on && !ride.voi && !ride.taxi && !ride.bus;
   const memo = (id, extra) => { const d = byId[id] || { icon: '🏠', title: 'Hemma' }; hMemo.innerHTML = `<div class="ic">${d.icon}</div><b>${extra || d.title}</b><span>${LINES[id] || ''}</span>`; hMemo.style.display = 'block'; clearTimeout(memo.t); memo.t = setTimeout(() => hMemo.style.display = 'none', 3600); };
-  const complete = id => { S.done[id] = true; sfx.ok(); memo(id); renderList(); K.drawMini(); };
+  const complete = id => { S.done[id] = true; S.splits.push([id, S.t]); sfx.ok(); memo(id); renderList(); K.drawMini(); if (charOf()) charOf().smile && (charOf().smile(true), setTimeout(() => charOf() && charOf().smile(false), 2500)); };
+  const charOf = () => K.parts && K.parts.char;
   const penalty = (s, why) => { S.t += s; S.penalty += s; sfx.bad(); toast(`+${s} s ${why || ''}`.trim()); };
 
   // money: pay, or get a swish from mamma (costs time)
   const pay = (amount, what, then) => {
     if (S.money >= amount) { S.money -= amount; sfx.pay(); toast(`${what}: −${kr(amount)}`); renderList(); then && then(); return true; }
     openModal({ title: 'Pengarna räcker inte', text: `${what} kostar ${kr(amount)}, du har ${kr(S.money)}.`, opts: [
-      { label: '📱 Få en swish av mamma (150 kr)', sub: '+15 s', pick: () => { S.money += 150; penalty(15, 'mamma swishade'); closeModal(); pay(amount, what, then); } },
+      { label: '📱 Få en swish av Mamma Fia (150 kr)', sub: '+15 s', pick: () => { S.money += 150; penalty(15, 'Mamma Fia swishade'); closeModal(); pay(amount, what, then); } },
       { label: 'Avbryt', pick: closeModal }] });
     return false;
   };
@@ -353,27 +364,42 @@ export async function init(K) {
         opts: B.map(([e, n, p, c]) => ({ label: `<span style="display:block;font-size:46px;line-height:1.1">${e}${e}${e}</span><span style="display:block">${n}</span><span style="display:block;font-size:13px;color:#5b6670">${kr(p)}</span>`, pick: () => { closeModal(); pay(p, n, () => { S.have.flowers = true; ride.carry.flowers = true; complete('flowers'); }); } })) });
     },
     food(store) {
-      // a shelf picture: find the things on the note, wrong item costs 2 seconds
+      // the checkout belt: your things roll past among other people's; grab yours when they pass the bag
       const pool = PRODUCTS.slice().sort(() => rnd() - .5), list = pool.slice(0, 4);
       if (S.cream && !S.have.cream) list.push(['🍶', 'Grädde']);
-      const shelf = list.concat(pool.slice(4, 4 + (12 - list.length))).sort(() => rnd() - .5);
-      let left = new Set(list.map(q => q[1]));
-      const note = () => `<div style="float:right;background:#fff8c9;padding:8px 12px;border-radius:4px;transform:rotate(2deg);box-shadow:0 3px 8px rgba(0,0,0,.15);font-size:15px;line-height:1.5;margin:0 0 8px 10px">📝 ${list.map(q => left.has(q[1]) ? q[1] : `<s>${q[1]}</s>`).join('<br>')}</div>`;
-      openModal({ title: `🛒 ${store ? store.name : 'Mataffären'}`, text: 'Plocka det som står på lappen.', html: note(), grid: true, cols: 4, shelf: true,
-        opts: shelf.map(([e, n]) => ({ label: `<span style="display:block;font-size:40px;line-height:1.1">${e}</span><span style="display:block;font-size:12px">${n}</span><i style="display:block;font-style:normal;font-size:10px;color:#c8553d">${10 + Math.floor(hash(n.length * 7 + n.charCodeAt(0)) * 30)} kr</i>`, pick: (b) => {
-          if (b.classList.contains('ok')) return;
-          if (left.has(n)) { left.delete(n); b.classList.add('ok'); sfx.tick(); const nt = box.querySelector('[data-note]'); if (nt) nt.outerHTML = note().replace('<div ', '<div data-note '); if (!left.size) { closeModal(); pay(list.length * 18, 'Matkassen', () => { S.have.food = true; ride.carry.bag = true; if (list.some(q => q[1] === 'Grädde')) S.have.cream = true; complete('food'); }); } }
-          else { b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); penalty(2, 'fel vara'); }
-        } })),
-        open: bx => { const nt = bx.querySelector('div[style*="fff8c9"]'); if (nt) nt.setAttribute('data-note', ''); } });
+      const others = pool.slice(4, 10), left = new Set(list.map(q => q[1]));
+      let queue = [], items = [], spawnT = 0, raf = 0, last = performance.now(), speed = 150, shift = 0;
+      const refill = () => { const mine = list.filter(q => left.has(q[1])); const mix = mine.concat(others.sort(() => rnd() - .5).slice(0, Math.max(3, 7 - mine.length))).sort(() => rnd() - .5); queue.push(...mix); };
+      const note = () => `📝 ${list.map(q => left.has(q[1]) ? q[1] : `<s>${q[1]}</s>`).join(' · ')}`;
+      const grab = (it) => {
+        if (!it) { const z = belt.clientWidth / 2; it = items.filter(i => !i.gone).sort((a, b) => Math.abs(a.x + 30 - z) - Math.abs(b.x + 30 - z))[0]; if (!it || Math.abs(it.x + 30 - z) > 60) { sfx.tick(); return; } }
+        if (left.has(it.n)) { left.delete(it.n); it.gone = true; it.el.classList.add('got'); sfx.coin(); box.querySelector('.note').innerHTML = note(); if (!left.size) finish(); }
+        else { it.el.classList.remove('bad'); void it.el.offsetWidth; it.el.classList.add('bad'); penalty(2, 'inte din vara'); }
+      };
+      let belt = null;
+      const finish = () => { cancelAnimationFrame(raf); setTimeout(() => { closeModal(); pay(list.length * 18, 'Matkassen', () => { S.have.food = true; ride.carry.bag = true; if (list.some(q => q[1] === 'Grädde')) S.have.cream = true; complete('food'); }); }, 250); };
+      openModal({ title: `🛒 ${store ? store.name : 'Kassan'}`, text: 'Dina varor rullar förbi på bandet bland andras. Ta dina när de passerar påsen!', html: `<div class="note">${note()}</div><div class="belt"><div class="scan">🛍️</div></div>`, hint: pad.on ? 'Tryck ✕ eller A när din vara är vid påsen, eller klicka på varan' : 'Tryck Space när din vara är vid påsen, eller klicka på varan', opts: [{ label: '🛍️ Ta varan!', pick: () => grab() }],
+        key: c => { if (c === 'Space' || c === 'Enter') grab(); return true; },
+        open: bx => {
+          belt = bx.querySelector('.belt'); refill();
+          const step = now => {
+            const dt = Math.min(.05, (now - last) / 1000); last = now; shift += speed * dt; belt.style.backgroundPosition = `${shift}px 0`;
+            if ((spawnT -= dt) < 0) { spawnT = .72; if (!queue.length) refill(); const [e, n] = queue.shift(); const el = document.createElement('div'); el.className = 'bitem'; el.innerHTML = `${e}<small>${n}</small>`; belt.appendChild(el); const it = { e, n, x: -70, el }; el.addEventListener('pointerdown', ev => { ev.preventDefault(); if (!it.gone) grab(it); }); items.push(it); }
+            for (const it of items) { it.x += speed * dt; it.el.style.transform = `translateX(${it.x}px)${it.gone ? ' translateY(-30px) scale(.5)' : ''}`; }
+            items = items.filter(it => { if (it.x > belt.clientWidth + 10 || (it.gone && it.x > belt.clientWidth / 2 + 80)) { it.el.remove(); return false; } return true; });
+            speed = Math.min(230, speed + dt * 6);
+            raf = requestAnimationFrame(step);
+          };
+          raf = requestAnimationFrame(step);
+        }, close: () => cancelAnimationFrame(raf) });
     },
     mamma() {
-      if (!S.have.flowers || !S.have.food) { openModal({ title: '🍲 Mamma', text: `”Hej älskling! Har du inte med dig ${!S.have.flowers && !S.have.food ? 'blommor och maten' : !S.have.flowers ? 'blommor' : 'maten'}?”`, opts: [{ label: 'Oj, jag fixar det', pick: closeModal }] }); return; }
-      if (S.cream && !S.have.cream) { openModal({ title: '🍲 Mamma', text: '”Och grädden då?” Köp grädde i en matbutik först.', opts: [{ label: 'Jag springer!', pick: closeModal }] }); return; }
+      if (!S.have.flowers || !S.have.food) { openModal({ title: '🍲 Mamma Fia', text: `”Hej älskling! Har du inte med dig ${!S.have.flowers && !S.have.food ? 'blommor och maten' : !S.have.flowers ? 'blommor' : 'maten'}?”`, opts: [{ label: 'Oj, jag fixar det', pick: closeModal }] }); return; }
+      if (S.cream && !S.have.cream) { openModal({ title: '🍲 Mamma Fia', text: '”Och grädden då?” Köp grädde i en matbutik först.', opts: [{ label: 'Jag springer!', pick: closeModal }] }); return; }
       // dessert: whisk the cream, alternate left and right
       let n = 0, last = null; const need = 18;
-      const step = side => { if (side === last) return; last = side; n++; sfx.tick(); const b = box.querySelector('.bar i'); if (b) b.style.width = Math.min(100, n / need * 100) + '%'; const w = box.querySelector('.whisk'); if (w) w.style.transform = `rotate(${side === 'L' ? -25 : 25}deg)`; if (n >= need) { closeModal(); ride.carry.flowers = ride.carry.bag = false; S.money += 50; toast('”Gud vad gott!” Mamma stoppar en femtiolapp i fickan: +50 kr'); complete('mamma'); } };
-      openModal({ title: '🍲 Söndagsmiddag hos mamma', text: 'Mamma blir glad för blommorna. Nu ska grädden vispas till efterrätten!', html: `<div class="list"><span class="whisk" style="display:inline-block;transition:transform .08s">🥣</span></div><div class="bar"><i style="left:0;width:0%"></i></div>`, hint: pad.on ? 'Växla vänster och höger på styrkorset' : 'Växla ← och → så snabbt du kan',
+      const step = side => { if (side === last) return; last = side; n++; sfx.tick(); const b = box.querySelector('.bar i'); if (b) b.style.width = Math.min(100, n / need * 100) + '%'; const w = box.querySelector('.whisk'); if (w) w.style.transform = `rotate(${side === 'L' ? -25 : 25}deg)`; if (n >= need) { closeModal(); ride.carry.flowers = ride.carry.bag = false; S.money += 50; toast('”Gud vad gott!” Mamma Fia stoppar en femtiolapp i fickan: +50 kr'); complete('mamma'); } };
+      openModal({ title: '🍲 Söndagsmiddag hos Mamma Fia', text: 'Mamma Fia blir glad för blommorna. Nu ska grädden vispas till efterrätten!', html: `<div class="list"><span class="whisk" style="display:inline-block;transition:transform .08s">🥣</span></div><div class="bar"><i style="left:0;width:0%"></i></div>`, hint: pad.on ? 'Växla vänster och höger på styrkorset' : 'Växla ← och → så snabbt du kan',
         opts: [{ label: '⬅️ Vispa', pick: () => step('L') }, { label: 'Vispa ➡️', pick: () => step('R') }], cols: 2, grid: true,
         key: c => { if (c === 'ArrowLeft' || c === 'KeyA') step('L'); else if (c === 'ArrowRight' || c === 'KeyD') step('R'); return true; } });
     },
@@ -385,14 +411,6 @@ export async function init(K) {
       openModal({ title: '☕ Preem', text: 'En kaffe att ta med på söndagspromenaden. Gå sen till bänken vid kajen utan att spilla. Spring inte!', opts: [
         { label: '☕ Bryggkaffe', sub: kr(29), pick: () => { closeModal(); pay(29, 'Kaffe', () => { S.have.cup = true; S.spill = 0; ride.carry.cup = true; toast('Gå lugnt till bänken 🪑'); renderList(); }); } },
         { label: 'Inte nu', pick: closeModal }] });
-    },
-    vitec() {
-      // passport photo: smile the moment the flash goes, too early and you blink
-      let state = 'wait', flashAt = 0, to = null;
-      const arm = () => { state = 'wait'; const l = box.querySelector('.list'); if (l) l.textContent = '📷'; to = setTimeout(() => { state = 'flash'; flashAt = performance.now(); const l2 = box.querySelector('.list'); if (l2) l2.textContent = '⚡😀'; sfx.go(); to = setTimeout(() => { if (state === 'flash') { penalty(2, 'för sent'); arm(); } }, 700); }, 900 + rnd() * 1600); };
-      const hit = () => { if (state === 'wait') { clearTimeout(to); penalty(2, 'du blinkade'); arm(); } else if (state === 'flash') { state = 'done'; clearTimeout(to); closeModal(); toast('Snyggt passerkort! Välkommen till Vitec.'); complete('vitec'); } };
-      openModal({ title: '💼 Vitec, första dagen', text: 'Fotot till passerkortet. Le precis när blixten går!', html: '<div class="list" style="font-size:64px">📷</div>', opts: [{ label: '😀 Le!', pick: hit }], key: c => { if (c === 'Space' || c === 'Enter') { hit(); return true; } return true; },
-        open: () => arm(), close: () => clearTimeout(to) });
     },
     box() { S.have.box = true; ride.carry.box = true; if (ride.on) window.__dropBike(); toast('Bär lådan över S:t Eriksbron! Ingen cykel eller Voi med lådan.'); complete('box'); },
   };
@@ -409,8 +427,9 @@ export async function init(K) {
     h += `<div class="money"><span>Plånbok</span><span>${kr(S.money)}</span></div>`;
     hList.innerHTML = h;
   }
-  const PADKEY = { Space: 'A', F: 'B', X: 'X', M: 'Y' };
-  const keyName = k => pad.on ? PADKEY[k] || k : k;
+  const PADKEY = { Space: 'A', F: 'B', X: 'X', M: 'Y', Esc: 'Start' }, PSKEY = { Space: '✕', F: '○', X: '□', M: '△', Esc: 'Options' };
+  const keyName = k => pad.on ? (pad.ps ? PSKEY : PADKEY)[k] || k : k;
+  const keysLine = () => pad.on ? `${keyName('Space')} gör · ${keyName('F')} cykel/Voi · ${keyName('X')} taxi · ${keyName('M')} karta · R2 spring · ${keyName('Esc')} paus` : 'Space gör · F cykel/Voi · X taxi · M karta · Shift spring · Esc paus';
   let prompt = null;
   hAct.addEventListener('click', () => doAct());
   function doAct() {
@@ -570,7 +589,7 @@ export async function init(K) {
   function eventsTick(dt) {
     if (S.events.mamma && S.t > S.events.mamma && !MOD && !S.frozen) {
       S.events.mamma = 0;
-      if (!S.done.mamma) { S.cream = true; sfx.ring(); openModal({ title: '📱 Mamma ringer', text: '”Hej! Kan du ta med grädde till efterrätten också? Puss!”', opts: [{ label: 'Absolut!', pick: () => { closeModal(); renderList(); } }] }); }
+      if (!S.done.mamma) { S.cream = true; sfx.ring(); openModal({ title: '📱 Mamma Fia ringer', text: '”Hej! Kan du ta med grädde till efterrätten också? Puss!”', opts: [{ label: 'Absolut!', pick: () => { closeModal(); renderList(); } }] }); }
     }
     if (S.events.granne && S.t > S.events.granne && !MOD && !S.frozen && onFootFree() && !(S.cp > 0 && !S.done.run)) {
       S.events.granne = 0;
@@ -618,23 +637,23 @@ export async function init(K) {
     { k: 'mossa', label: 'Huvudbonad', vals: ['Ingen', 'Toppluva', 'Keps', 'Bucket hat'] },
     { k: 'jacka', label: 'Hoodie', sw: ['#25282d', '#2f4a63', '#c8553d', '#3f6e4f', '#e3a63b', '#efe9dc'] },
   ];
-  let look = store.get('khr_look2', { kon: 2, har: 0, harf: 1, mossa: 0, jacka: 0 }), focusRow = 0;
+  let look = store.get('khr_look2', { kon: 2, har: 0, harf: 1, mossa: 0, jacka: 0 }), focusRow = 0, nameDraft = store.get('khr_last', '');
   const homeSpot = () => { const d = M.home.door, nr = nearestRoad(d[0], d[1], [0]); const ux = nr ? (nr.cx - d[0]) / (nr.d || 1) : 0, uy = nr ? (nr.cy - d[1]) / (nr.d || 1) : -1; return { p: findFree(d[0] + ux * 2.2, d[1] + uy * 2.2), face: Math.atan2(ux, uy) }; };
   function renderSetup() {
     const pc = store.get('khr_count', 0) + 1;
-    setup.innerHTML = `<h2>Kungsholmen-rundan 🎉</h2><p>Ta dig igenom Lasses år på Kungsholmen så snabbt du kan. Sex stopp, en plånbok och sist en flyttlåda över S:t Eriksbron.</p>
-      <label>Ditt namn</label><input id="rname" maxlength="18" placeholder="Spelare ${pc}" value="${esc(store.get('khr_last', ''))}">
+    setup.innerHTML = `<h2>Kungsholmen-rundan 🎉</h2><p>Ta dig igenom Lasses år på Kungsholmen så snabbt du kan. Fem stopp, en plånbok och sist en flyttlåda över S:t Eriksbron.</p>
+      <label>Ditt namn</label><input id="rname" maxlength="18" placeholder="Spelare ${pc}" value="${esc(nameDraft)}">
       ${OPTS.map((o, i) => `<label>${o.label}</label><div class="seg${i + 1 === focusRow ? ' f' : ''}" data-k="${o.k}">${(o.vals || o.sw).map((v, j) => o.sw ? `<button class="sw${look[o.k] === j ? ' on' : ''}" data-v="${j}" style="background:${v}" aria-label="${o.label} ${j + 1}"></button>` : `<button class="${look[o.k] === j ? 'on' : ''}" data-v="${j}">${v}</button>`).join('')}</div>`).join('')}
       <label>Spöke (bästa rundan springer bredvid)</label><div class="seg${focusRow === OPTS.length + 1 ? ' f' : ''}" data-k="ghost"><button class="${ghostOn() ? 'on' : ''}" data-v="1">På</button><button class="${ghostOn() ? '' : 'on'}" data-v="0">Av</button></div>
       <div class="row2"><button class="btn" id="rback">Tillbaka</button><button class="btn" id="rstart" style="background:#c8553d">Starta rundan</button></div>
       <div class="top"><b>Topplista</b>${topTable(null, 5)}<button class="btn" id="rclear" style="background:#8d98a1;min-height:34px;font-size:13px;padding:4px 10px">Rensa topplistan</button></div>
-      <p class="hint" style="margin-top:10px;font-size:12px">Handkontroll: vänster spak går, A gör saker, B cykel/Voi, X taxi, Y karta, RT springer. Pilar och A fungerar här också.</p>`;
+      <p class="hint" style="margin-top:10px;font-size:12px">Handkontroll (PS4 eller Xbox): vänster spak går, ✕/A gör saker, ○/B cykel och Voi, □/X taxi, △/Y karta, R2 springer. Styrkors och ✕ fungerar här också.</p>`;
     setup.querySelectorAll('.seg').forEach(sg => sg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { const k = sg.dataset.k, v = +b.dataset.v; if (k === 'ghost') store.set('khr_ghost_on', !!v); else { look[k] = v; setLook(look); store.set('khr_look2', look); } renderSetup(); })));
     setup.querySelector('#rstart').addEventListener('click', startRun);
     setup.querySelector('#rback').addEventListener('click', () => { setup.classList.remove('on'); RUN.setupOpen = false; $('title').style.display = ''; });
     const cl = setup.querySelector('#rclear'); cl.addEventListener('click', () => { if (cl.dataset.c) { store.set('khr_top', []); store.set('khr_ghost', null); renderSetup(); } else { cl.dataset.c = 1; cl.textContent = 'Säker? Klicka igen'; } });
-    const nm = setup.querySelector('#rname'); nm.addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Enter') startRun(); if (e.code === 'ArrowDown') { nm.blur(); focusRow = 1; renderSetup(); } }); nm.addEventListener('keyup', e => e.stopPropagation());
-    if (focusRow === 0 && !isTouch) setTimeout(() => nm.focus(), 0);
+    const nm = setup.querySelector('#rname'); nm.addEventListener('input', () => { nameDraft = nm.value; }); nm.addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Enter') startRun(); if (e.code === 'ArrowDown') { nm.blur(); focusRow = 1; renderSetup(); } }); nm.addEventListener('keyup', e => e.stopPropagation());
+    if (focusRow === 0 && !isTouch) setTimeout(() => { nm.focus(); nm.setSelectionRange(nm.value.length, nm.value.length); }, 0);
   }
   addEventListener('keydown', e => {
     if (!RUN.setupOpen || MOD) return;
@@ -658,7 +677,7 @@ export async function init(K) {
 
   // ---------------------------------------------------------------- run lifecycle
   function startRun() {
-    const nmEl = setup.querySelector('#rname'), pc = store.get('khr_count', 0) + 1, name = (nmEl && nmEl.value.trim()) || `Spelare ${pc}`;
+    const nmEl = setup.querySelector('#rname'), pc = store.get('khr_count', 0) + 1, name = ((nmEl && nmEl.value) || nameDraft || '').trim() || `Spelare ${pc}`; nameDraft = name;
     store.set('khr_last', name); store.set('khr_count', pc);
     setup.classList.remove('on'); RUN.setupOpen = false;
     S = freshState(name, { ...look });
@@ -668,14 +687,19 @@ export async function init(K) {
     clock.t = 12; K.applyTime(); if (RUN.season == null) RUN.season = K.getSeason(); K.setSeason('sommar'); // bright summer day for the party round
     RUN.active = true; RUN.frozen = true; S.counting = true;
     [hTime, hList, hKeys].forEach(e => e.style.display = 'block'); hTaxi.style.display = 'block'; $('help').style.display = 'none';
-    hKeys.textContent = pad.on ? 'A gör · B cykel/Voi · X taxi · Y karta · RT spring · Start paus' : 'Space gör · F cykel/Voi · X taxi · M karta · Shift spring · Esc paus';
+    hKeys.textContent = keysLine();
     renderList(); startGhost(); memo('home', 'Kungsklippan 14');
     $('chips').style.display = 'none'; document.querySelector('#bigbox .bh b').textContent = 'Kartan: dina uppdrag'; document.querySelector('#bigbox .hint').firstChild.textContent = 'Orange ringar är uppdrag, röda P är Voi-zoner. ';
+    hPause.style.display = 'block'; hMenu.style.display = 'none'; applySound();
+    if (!store.get('khr_intro', false)) { store.set('khr_intro', true); openModal({ title: 'Så spelar du', html: introHtml(), opts: [{ label: 'Kör!', pick: () => { closeModal(); countdown(); } }] }); return; }
+    countdown();
+  }
+  function countdown() {
     let n = 3; countEl.style.display = 'flex'; countEl.textContent = n; sfx.tick();
     const iv = setInterval(() => { n--; if (n > 0) { countEl.textContent = n; sfx.tick(); } else { clearInterval(iv); countEl.textContent = 'Kör!'; sfx.go(); RUN.frozen = false; S.counting = false; setTimeout(() => countEl.style.display = 'none', 700); } }, 800);
   }
   function endRun(toFree) {
-    RUN.active = false; RUN.frozen = false; S = null; closeModal();
+    RUN.active = false; RUN.frozen = false; S = null; closeModal(); window.__cheer = false; crowd.cheer = false; arrow.visible = false; hPause.style.display = 'none';
     [hTime, hList, hKeys, hStam, hSpill, hTaxi, hAct, hMemo].forEach(e => e.style.display = 'none');
     DEF.forEach(d => { d.beacon.visible = false; d.ring.visible = false; }); storeBeacons.forEach(b => b.visible = false); gateBeacon.visible = false; cpMeshes.forEach(m => m.visible = false); for (const c of coins) c.m.visible = false;
     for (const k in ride.carry) delete ride.carry[k];
@@ -683,39 +707,138 @@ export async function init(K) {
     if (ghost) { scene.remove(ghost.av.g); ghost = null; }
     if (ride.taxi) { ride.taxi = null; player.visible = true; } taxi.state = null; taxiG.visible = false;
     if (RUN.season != null && toFree) { K.setSeason(RUN.season); RUN.season = null; }
-    if (toFree) { if (!isTouch) $('help').style.display = 'block'; } else openSetup();
+    if (toFree) { if (!isTouch) $('help').style.display = 'block'; hMenu.style.display = 'block'; } else openSetup();
   }
+  const MEDALS = [[180, '🥇', 'Guld'], [240, '🥈', 'Silver'], [300, '🥉', 'Brons']];
+  const medalOf = t => MEDALS.find(m => t < m[0]) || null;
+  const SPLIT_NAME = { flowers: '💐 Blommor', food: '🛒 Handlat', mamma: '🍲 Mamma Fia', run: '🏃 Löprundan', preem: '☕ Kaffet', box: '📦 Flyttlådan', bridge: '🌉 Bron' };
   function finishRun() {
-    S.finished = true; RUN.frozen = true; sfx.win(); confetti(); K.setDist(15); K.setPitch(.5);
+    S.finished = true; RUN.frozen = true; sfx.win(); confetti(); K.setDist(11); K.setPitch(.35); K.setYaw(Math.PI - K.getHeading()); window.__cheer = true; crowd.cheer = true;
     const id = Date.now(), rec = { id, n: S.name, t: S.t, kr: S.money, d: new Date().toISOString().slice(0, 16) };
     const list = top().concat([rec]).sort((a, b) => a.t - b.t).slice(0, 50); store.set('khr_top', list);
     const place = list.findIndex(r => r.id === id) + 1, best = place === 1;
     if (best) store.set('khr_ghost', { name: S.name, look: S.look, t: S.t, tr: S.track });
-    setTimeout(() => openModal({ title: best ? '🏆 Nytt rekord!' : '🌉 Välkommen till Vasastan!', text: `${esc(S.name)}: <b>${fmt(S.t)}</b>${S.penalty ? ` (varav ${S.penalty} s straff)` : ''} · ${kr(S.money)} kvar i plånboken · plats ${place}`, html: topTable(id), opts: [
+    const md = medalOf(S.t);
+    const splits = '<table class="splits">' + S.splits.map(([k, t], i) => `<tr><td>${SPLIT_NAME[k] || k}</td><td class="t">${fmt(t)}</td><td class="t" style="color:#7a848c;font-weight:400">+${fmt(t - (i ? S.splits[i - 1][1] : 0))}</td></tr>`).join('') + '</table>';
+    setTimeout(() => openModal({ title: best ? '🏆 Nytt rekord!' : '🌉 Välkommen till Vasastan!', text: `${esc(S.name)}: <b>${fmt(S.t)}</b>${S.penalty ? ` (varav ${S.penalty} s straff)` : ''} · plats ${place} av ${list.length}`, html: `<div class="medal">${md ? `${md[1]} <b>${md[2]}</b>` : '🙂 Ingen medalj den här gången'}<small>Guld under 3:00 · Silver under 4:00 · Brons under 5:00</small></div><details><summary>Dina delsträckor</summary>${splits}</details>${topTable(id, 8)}`, opts: [
       { label: '🎉 Nästa spelare', pick: () => { closeModal(); endRun(false); } },
-      { label: '🔁 Samma spelare igen', pick: () => { closeModal(); const nm = S.name; endRun(false); const e = setup.querySelector('#rname'); if (e) e.value = nm; startRun(); } },
+      { label: '🔁 Samma spelare igen', pick: () => { closeModal(); nameDraft = S.name; endRun(false); startRun(); } },
       { label: '🚶 Fri promenad', pick: () => { closeModal(); endRun(true); } }] }), 2600);
   }
-  // pause
-  addEventListener('keydown', e => {
-    if (e.code !== 'Escape' || !RUN.active || K.bigOpen() || !S || S.finished) return;
+  // pause (Esc, Options/Start on a pad, or the button on screen)
+  function pauseMenu() {
+    if (!RUN.active || !S || S.finished) return;
     if (MOD) { if (MOD.pause) closeModal(); return; }
     openModal({ title: '⏸ Paus', text: `${esc(S.name)} · ${fmt(S.t)}`, pause: true, opts: [
-      { label: 'Fortsätt', pick: closeModal }, { label: 'Börja om', pick: () => { closeModal(); const nm = S.name; endRun(false); const el2 = setup.querySelector('#rname'); if (el2) el2.value = nm; startRun(); } },
-      { label: 'Avsluta rundan', pick: () => { closeModal(); endRun(true); } }] });
-  });
+      { label: '▶️ Fortsätt', pick: closeModal },
+      { label: '🔁 Börja om', pick: () => { closeModal(); nameDraft = S.name; endRun(false); startRun(); } },
+      { label: '🏆 Topplista', pick: () => { showTop(() => pauseMenu()); } },
+      { label: '⚙️ Inställningar', pick: () => { settingsMenu(() => pauseMenu()); } },
+      { label: '🚪 Avsluta rundan', pick: () => { closeModal(); endRun(true); } }] });
+  }
+  addEventListener('keydown', e => { if (e.code === 'Escape' && RUN.active && !K.bigOpen()) pauseMenu(); });
 
   // confetti
   const conf = []; const confGeo = new THREE.PlaneGeometry(.18, .28);
   function confetti() { const C = ['#e3a63b', '#c8553d', '#3f7fa6', '#7bb39b', '#f39bb0', '#fbf6ea']; for (let i = 0; i < 160; i++) { const m = new THREE.Mesh(confGeo, new THREE.MeshBasicMaterial({ color: C[i % C.length], side: THREE.DoubleSide })); const a = rnd() * 6.28, r = rnd() * 3; m.position.set(pos.x + Math.cos(a) * r, hAt(pos.x, pos.y) + 3 + rnd() * 2, -(pos.y + Math.sin(a) * r)); m.userData.v = [Math.cos(a) * (1 + rnd() * 3), 5 + rnd() * 5, -Math.sin(a) * (1 + rnd() * 3), rnd() * 8]; scene.add(m); conf.push(m); } }
   function confTick(dt) { for (let i = conf.length - 1; i >= 0; i--) { const m = conf[i], v = m.userData.v; v[1] -= 9 * dt * .5; m.position.x += v[0] * dt; m.position.y += v[1] * dt; m.position.z += v[2] * dt; m.rotation.x += v[3] * dt; m.rotation.y += v[3] * dt * .7; if (m.position.y < hAt(m.position.x, -m.position.z) - 1) { scene.remove(m); conf.splice(i, 1); } } }
 
+  // ---------------------------------------------------------------- menus: title, settings, leaderboard, help
+  const introHtml = () => `<table class="keys"><tr><th></th><th>Tangentbord</th><th>Handkontroll</th></tr>
+    <tr><td>Gå och spring</td><td>WASD, håll Shift</td><td>Vänster spak, R2</td></tr><tr><td>Gör saker</td><td>Space</td><td>✕ / A</td></tr>
+    <tr><td>Cykel och Voi</td><td>F</td><td>○ / B</td></tr><tr><td>Ring taxi</td><td>X</td><td>□ / X</td></tr><tr><td>Karta</td><td>M</td><td>△ / Y</td></tr><tr><td>Paus</td><td>Esc</td><td>Options / Start</td></tr></table>
+    <p style="margin-top:10px">Pilen vid dina fötter pekar mot närmaste uppdrag. Bussen kostar 42 kr och gäller hela rundan, Voi har dagspass. Guld under 3:00!</p>`;
+  function showTop(back) {
+    const t = top();
+    openModal({ title: '🏆 Topplista', html: t.length ? '<table class="toptab">' + t.slice(0, 15).map((r, i) => { const md = medalOf(r.t); return `<tr><td>${i + 1}</td><td>${md ? md[1] : ''}</td><td>${esc(r.n)}</td><td class="t">${fmt(r.t)}</td></tr>`; }).join('') + '</table>' : '<p>Ingen har sprungit rundan än.</p>', opts: [
+      { label: '↩️ Tillbaka', pick: () => { closeModal(); back && back(); } },
+      { label: '🗑️ Rensa topplistan', pick: (b) => { if (b.dataset.c) { store.set('khr_top', []); store.set('khr_ghost', null); closeModal(); showTop(back); } else { b.dataset.c = 1; b.innerHTML = 'Säker? Tryck igen för att rensa'; } } }] });
+  }
+  function settingsMenu(back) {
+    const Q = ['låg', 'mellan', 'hög'];
+    const draw = () => openModal({ title: '⚙️ Inställningar', html: `<div class="sets">
+      <label>Ljudvolym <input type="range" min="0" max="100" value="${Math.round(SET.volume * 100)}" data-k="volume"></label>
+      <label>Musikvolym <input type="range" min="0" max="100" value="${Math.round(SET.musicVol * 100)}" data-k="musicVol"></label></div>`, opts: [
+      { label: `🎵 Musik: ${SET.music ? 'på' : 'av'}`, pick: () => { SET.music = !SET.music; saveSet(); applySound(); draw(); } },
+      { label: `👻 Spöke: ${ghostOn() ? 'på' : 'av'}`, pick: () => { store.set('khr_ghost_on', !ghostOn()); draw(); } },
+      { label: `🖥️ Grafik: ${SET.quality}`, sub: SET.quality !== (K.QUALITY || 'mellan') ? 'gäller när sidan laddas om' : '', pick: () => { SET.quality = Q[(Q.indexOf(SET.quality) + 1) % 3]; saveSet(); draw(); } },
+      { label: '🎮 Kontroller', pick: () => openModal({ title: '🎮 Kontroller', html: introHtml(), opts: [{ label: '↩️ Tillbaka', pick: () => draw() }] }) },
+      { label: '↩️ Tillbaka', pick: () => { closeModal(); back && back(); } }],
+      open: bx => bx.querySelectorAll('input[type=range]').forEach(r => { r.addEventListener('input', () => { SET[r.dataset.k] = r.value / 100; saveSet(); if (!audio.ctx && K.startAudio) K.startAudio(); applySound(); }); r.addEventListener('keydown', e => e.stopPropagation()); }) });
+    draw();
+  }
+  // title screen: run, free walk, leaderboard, settings
+  {
+    const ext = $('menuext'), go = $('go');
+    go.textContent = go.disabled ? go.textContent : '🚶 Fri promenad';
+    const mk = (txt, cls, fn) => { const b = document.createElement('button'); b.className = 'btn ' + (cls || ''); b.innerHTML = txt; b.addEventListener('click', fn); ext.appendChild(b); return b; };
+    runBtn.remove(); ext.appendChild(runBtn); runBtn.textContent = '🎉 Kungsholmen-rundan';
+    go.parentNode.insertBefore(runBtn, go);
+    const row = document.createElement('div'); row.className = 'trow'; ext.appendChild(row);
+    const b1 = mk('🏆 Topplista', 'sec', () => showTop()), b2 = mk('⚙️ Inställningar', 'sec', () => settingsMenu()); row.append(b1, b2);
+    const tt = document.createElement('div'); tt.className = 'ttop'; ext.appendChild(tt);
+    const refreshTop = () => { const t = top().slice(0, 3); tt.innerHTML = t.length ? '<b>Kvällens bästa</b>' + t.map((r, i) => `<span>${['🥇', '🥈', '🥉'][i]} ${esc(r.n)} <i>${fmt(r.t)}</i></span>`).join('') : ''; };
+    refreshTop(); RUN.refreshTop = refreshTop;
+    const st = document.createElement('style'); st.textContent = `#card .trow{display:flex;gap:8px;margin-top:8px}#card .trow .btn{flex:1}#card .btn.sec{background:#e9e1cf;color:#1f2a33}#card #go{margin-top:8px;background:#2f4a63}
+      #card .ttop{margin-top:12px;font-size:14px;display:flex;flex-direction:column;gap:2px}#card .ttop span{display:flex;gap:6px}#card .ttop i{margin-left:auto;font-style:normal;font-variant-numeric:tabular-nums}
+      #rbox .medal{font-size:26px;text-align:center;margin:4px 0 10px}#rbox .medal small{display:block;font-size:12px;color:#7a848c}
+      #rbox details{margin:0 0 8px;font-size:14px}#rbox summary{cursor:pointer;color:#5b6670}#rbox .keys{width:100%;font-size:14px}#rbox .keys th{text-align:left;color:#7a848c;font-weight:500;padding:3px 6px}#rbox .keys td{padding:4px 6px;border-top:1px dashed rgba(31,42,51,.14)}#rbox .keys td:first-child{width:34%;color:#1f2a33;white-space:nowrap}
+      #rbox .toptab td:nth-child(2){width:28px}#rbox .sets label{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:15px}#rbox .sets input{flex:1}
+      #rpause,#rmenu{position:fixed;z-index:7;top:max(14px,env(safe-area-inset-top));border:0;cursor:pointer;font:600 16px Fredoka,sans-serif;padding:8px 12px;color:#1f2a33;display:none}
+      #rpause{left:calc(50% + 86px);font-size:14px}#rmenu{right:178px}`;
+    document.head.appendChild(st);
+  }
+  const hPause = el('button', 'rpause', 'chip', '❚❚ Paus'); hPause.addEventListener('click', () => pauseMenu());
+  const hMenu = el('button', 'rmenu', 'chip', '☰ Meny'); hMenu.addEventListener('click', () => { if (MOD) return; openModal({ title: 'Meny', opts: [
+    { label: '🎉 Kungsholmen-rundan', pick: () => { closeModal(); hMenu.style.display = 'none'; openSetup(); } },
+    { label: '🏆 Topplista', pick: () => showTop() }, { label: '⚙️ Inställningar', pick: () => settingsMenu() },
+    { label: '🏠 Till startskärmen', pick: () => { location.reload(); } }, { label: '↩️ Tillbaka', pick: closeModal }] }); });
+  // the free walk shows the menu chip; music follows the settings
+  const goBtn = $('go'); goBtn.addEventListener('click', () => { hMenu.style.display = 'block'; setTimeout(applySound, 300); });
+
+  // ---------------------------------------------------------------- arrow at your feet towards the next goal
+  const arrow = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, .75), new THREE.Vector2(.5, 0), new THREE.Vector2(.18, .05), new THREE.Vector2(.18, -.55), new THREE.Vector2(-.18, -.55), new THREE.Vector2(-.18, .05), new THREE.Vector2(-.5, 0)])).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe3a63b, transparent: true, opacity: .85, depthWrite: false }));
+  arrow.renderOrder = 3; arrow.visible = false; scene.add(arrow);
+  const nextGoal = () => {
+    if (S.done.box) return [bridge.x + bdx * bridge.finishL, bridge.y + bdy * bridge.finishL];
+    if (!S.done.run && S.cp > 0) return RUNCPS[Math.min(S.cp, RUNCPS.length - 1)];
+    const c = []; for (const d of DEF) if (avail(d) && !d.multi && d.id !== 'bridge') c.push(d.p()); if (storeWanted()) c.push(nearestStore(pos.x, pos.y).p);
+    if (S.have.food && S.have.flowers && !S.done.mamma && !(S.cream && !S.have.cream)) return M.targets.mamma.p;
+    let best = null, bd = 1e9; for (const p of c) { const d = Math.hypot(p[0] - pos.x, p[1] - pos.y); if (d < bd) { bd = d; best = p; } } return best;
+  };
+
+  // ---------------------------------------------------------------- Mamma Fia at her door, a cheering crowd by the bridge
+  const mkChar = (look) => { const a = K.buildAvatar(look); scene.add(a.g); return a; };
+  const nameTag = (txt) => { const c = document.createElement('canvas'); c.width = 320; c.height = 72; const x = c.getContext('2d'); x.fillStyle = 'rgba(251,246,234,.95)'; x.beginPath(); x.roundRect(4, 6, 312, 60, 30); x.fill(); x.fillStyle = '#1f2a33'; x.font = '600 34px Fredoka, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 160, 38); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); sp.scale.set(2.2, .5, 1); sp.renderOrder = 997; return sp; };
+  const fia = (() => {
+    if (!K.CH) return null;
+    const a = mkChar({ fem: true, hair: 4, hairColour: '#c9a066', top: '#d98c9e', trousers: '#2b2f36', shoes: '#f4f4f2', skin: '#f3c7a2' });
+    const d = M.targets.mamma.p, nr = nearestRoad(d[0], d[1], [0]); const ux = nr ? (nr.cx - d[0]) / (nr.d || 1) : 0, uy = nr ? (nr.cy - d[1]) / (nr.d || 1) : 1;
+    const door = findFree(d[0] - ux * 1.5, d[1] - uy * 1.5); a.g.position.set(door[0], hAt(door[0], door[1]), -door[1]); a.g.rotation.y = Math.PI - Math.atan2(ux, uy);
+    const tag = nameTag('Mamma Fia'); tag.position.y = 2.6; a.g.add(tag);
+    return a;
+  })();
+  const crowd = { people: [], cheer: false };
+  if (K.CH) for (let i = 0; i < 9; i++) {
+    const side = i % 2 ? 1 : -1, l = bridge.finishL + 4 + Math.floor(i / 2) * 2.2, s = side * (bridge.w / 2 - 1.6 - (i % 3) * .5);
+    const x = bridge.x + bdx * l + bdy * s, y = bridge.y + bdy * l - bdx * s;
+    const a = K.buildAvatar({ fem: i % 3 === 0, beard: i % 4 === 1, hair: [0, 2, 1, 3, 4][i % 5], hairColour: ['#2b2420', '#e9c77b', '#8a5a34', '#b8582f', '#5a3b26'][i % 5], top: ['#2f4a63', '#c8553d', '#3f6e4f', '#e3a63b', '#efe9dc', '#6b4f7a'][i % 6], trousers: ['#c9ab80', '#3d5a80', '#2b2f36'][i % 3], skin: ['#f3c7a2', '#e9b58e', '#a8714c', '#f6d6bd'][i % 4], hat: i === 4 ? 1 : 0 });
+    a.g.position.set(x, hAt(x, y), -y); a.g.rotation.y = Math.PI - Math.atan2(-bdy * side, bdx * side) ; scene.add(a.g); crowd.people.push(a);
+  }
+  let peopleT = 0;
+  const peopleTick = dt => {
+    if (fia) { const d = Math.hypot(pos.x - fia.g.position.x, pos.y + fia.g.position.z); poseAvatar(fia.parts, { dt, speed: 0, wave: d < 35 && !(S && S.done.mamma) }); }
+    if (crowd.people.length) { const d = Math.hypot(pos.x - bridge.x, pos.y - bridge.y); if (d < 160) crowd.people.forEach((a, i) => poseAvatar(a.parts, { dt: dt * (1 + i * .03), speed: 0, cheer: crowd.cheer || (S && S.done.box && d < 70), wave: false })); }
+    if (granne) poseAvatar(granne.parts, { dt, speed: 0, wave: true });
+  };
+
   window.__rdbg = { get S() { return S; }, ACT, STORES, VAN, RUNCPS, taxi, callTaxi, M, zones, scooters, byId, enterTaxi, openSetup, startRun, get MOD() { return MOD; }, bridge };
   // ---------------------------------------------------------------- per frame
   let uiT = 0, lastHead = 0;
   RUN.pre = dt => taxiTick(dt); // before the camera, so riding in the taxi is smooth
   RUN.tick = (dt, now) => {
-    confTick(dt); voiUI(dt);
+    confTick(dt); voiUI(dt); peopleTick(dt);
+    if (S && RUN.active && !S.finished && !ride.taxi && !ride.bus) { const g = nextGoal(); if (g) { const dx = g[0] - pos.x, dy = g[1] - pos.y, d = Math.hypot(dx, dy); arrow.visible = d > 14; arrow.position.set(pos.x + dx / d * 1.6, hAt(pos.x, pos.y) + .08, -(pos.y + dy / d * 1.6)); arrow.rotation.y = Math.atan2(dx, dy) * -1; arrow.material.opacity = .65 + Math.sin(now * 5) * .2; } else arrow.visible = false; } else arrow.visible = false;
     if (ride.voi) { voiMesh.rotation.y = 0; }
     if (!RUN.active || !S) { if (ride.voi && ride.voi.t != null) ride.voi.t += dt; return; }
     const paused = MOD && MOD.pause;
@@ -771,7 +894,7 @@ export async function init(K) {
       for (const d of DEF) { if (!avail(d) || !d.r || d.id === 'run' || d.id === 'bridge' || d.multi) continue; const [x, y] = d.p(); if (Math.hypot(pos.x - x, pos.y - y) < d.r) { pr = d; break; } }
       if (!pr && storeWanted()) { const st = nearestStore(pos.x, pos.y); if (Math.hypot(pos.x - st.p[0], pos.y - st.p[1]) < 10 || Math.hypot(pos.x - st.sign[0], pos.y - st.sign[1]) < 9) pr = needCream() ? { id: 'cream', icon: '🥛', st } : { id: 'food', icon: '🛒', st }; }
     }
-    const T = { flowers: 'Köp blommor', food: `Handla på ${pr && pr.st ? pr.st.name : 'butiken'}`, mamma: 'Knacka på hos mamma', preem: S.have.cup ? 'Sätt dig på bänken' : 'Köp kaffe', vitec: 'Gå in i receptionen', box: 'Ta flyttlådan', cream: 'Köp grädde' };
+    const T = { flowers: 'Köp blommor', food: `Handla på ${pr && pr.st ? pr.st.name : 'butiken'}`, mamma: 'Knacka på hos Mamma Fia', preem: S.have.cup ? 'Sätt dig på bänken' : 'Köp kaffe', box: 'Ta flyttlådan', cream: 'Köp grädde' };
     if (taxi.state === 'waiting' && !ride.taxi && Math.hypot(taxi.x - pos.x, taxi.y - pos.y) < 7) prompt = { text: `🚕 Kliv in i taxin (${keyName('Space')})`, go: enterTaxi };
     else if (pr && (ride.on || ride.voi)) prompt = { text: `Kliv av först (${keyName('F')})`, go: () => { } };
     else if (pr && onFootFree()) prompt = { text: `${pr.icon} ${T[pr.id]} (${keyName('Space')})`, go: () => pr.id === 'cream' ? pay(19, 'Grädde', () => { S.have.cream = true; toast('Grädden är köpt 🥛'); renderList(); }) : ACT[pr.id](pr.st) };
