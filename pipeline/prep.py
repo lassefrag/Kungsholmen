@@ -90,6 +90,7 @@ for f in feats:
         buildings.append({'p': ring(poly.exterior.coords), 'o': [ring(i.coords) for i in poly.interiors],
                           'h': round(h, 1), 'l': lvls, 'k': kind, 'c': col, 's': hval(p.get('@id', '')) % 997,
                           'rc': p.get('roof:colour', ''), 'b': b, 'sd': sd or 0, 'mat': p.get('building:material', ''),
+                          **({'rs': p['roof:shape']} if p.get('roof:shape') else {}), **({'rl': num(p.get('roof:levels'))} if num(p.get('roof:levels')) else {}),
                           **({'n': p['name']} if p.get('name') else {})})
         fp_union.append(poly)
 print('buildings', len(buildings))

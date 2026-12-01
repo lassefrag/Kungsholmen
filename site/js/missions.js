@@ -4,7 +4,7 @@ export async function init(K) {
   const { THREE, scene, camera, D, pos, player, ride, keys, hAt, findFree, col, merged, hash, nearestRoad, lanePath, cumOf, pathAt, audio, clock,
     near, grid, gridAdd, edges, inBuildingQ, BRIDGES, CAR_TYPES, carDetMat, buildAvatar, setLook, poseAvatar, $, pad, isTouch } = K;
   const M = await (await fetch('missions.json')).json();
-  const { createMusic } = await import('./js/music.js');
+  const { createMusic } = await import('./music.js');
   const RUN = window.__run = { active: false, frozen: false, tick: () => { } };
   const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
   const rnd = Math.random;
@@ -284,7 +284,7 @@ export async function init(K) {
     for (const sx of [-1, 1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.2, .55), new THREE.MeshLambertMaterial({ map: tx })); pl.position.set(sx * 1.0, 1.55, -.6); pl.rotation.y = sx * Math.PI / 2; g.add(pl); }
     const boxes = new THREE.Mesh(new THREE.BoxGeometry(.6, .45, .45), new THREE.MeshLambertMaterial({ color: 0xc79a63 })); for (const [bx, by, bz] of [[-.4, .25, -2.9], [.35, .25, -2.95], [0, .7, -2.9]]) { const m = boxes.clone(); m.position.set(bx, by, bz); m.rotation.y = bx; g.add(m); }
     g.position.set(VAN.x, hAt(VAN.x, VAN.y), -VAN.y); g.rotation.y = VAN.a; scene.add(g); K.addBox && K.addBox(VAN.x, VAN.y, VAN.a, 2.6, 1.05);
-    const fx = Math.sin(VAN.a), fy = -Math.cos(VAN.a); VAN.back = [VAN.x - fx * 3.8, VAN.y - fy * 3.8];
+    const fx = Math.sin(VAN.a), fy = -Math.cos(VAN.a); VAN.back = findFree(VAN.x - fx * 4 + (VAN.ux || 0) * 1.5, VAN.y - fy * 4 + (VAN.uy || 0) * 1.5);
   }
 
   // ---------------------------------------------------------------- missions
@@ -305,7 +305,7 @@ export async function init(K) {
     { id: 'mamma', icon: '🍲', title: 'Söndagsmiddag hos Mamma Fia', p: () => M.targets.mamma.p, r: 7, sub: () => (!S.have.flowers || !S.have.food) ? 'ta med blommor och mat' : (S.cream && !S.have.cream ? 'glöm inte grädden' : '') },
     { id: 'run', icon: '🏃', title: 'Löprundan, Kungsholms Strand', p: () => S.cp > 0 && S.cp < RUNCPS.length ? RUNCPS[S.cp] : RUNCPS[0], r: 7, sub: () => S.cp > 0 ? `${S.cp}/${RUNCPS.length}` : '' },
     { id: 'preem', icon: '☕', title: 'Promenadkaffe från Preem', p: () => S.have.cup ? M.bench : M.targets.preem.p, r: 9, sub: () => S.have.cup ? 'gå till bänken' : '' },
-    { id: 'box', icon: '📦', title: 'Sista flyttlådan ur flyttbilen', p: () => VAN.back, r: 6, lock: () => !FIVE.every(k => S.done[k]) },
+    { id: 'box', icon: '📦', title: 'Sista flyttlådan ur flyttbilen', p: () => VAN.back, r: 8, lock: () => !FIVE.every(k => S.done[k]) },
     { id: 'bridge', icon: '🌉', title: 'Över S:t Eriksbron', p: () => [bridge.x + bdx * bridge.finishL, bridge.y + bdy * bridge.finishL], r: 0, lock: () => !S.done.box },
   ];
   const byId = Object.fromEntries(DEF.map(d => [d.id, d]));

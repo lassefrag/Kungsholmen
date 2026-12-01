@@ -15,13 +15,13 @@ python3 -m http.server 8000
 
 ## Mappar
 
-- `site/` spelet: `index.html`, `js/` (moduler), `assets/`, och färdiga datafiler (`kungsholmen.json`, `buses.json`, `missions.json`).
+- `site/` spelet: `index.html`, `css/app.css`, `js/` (moduler: `world.js` staden, `missions.js` rundan och menyerna, `characters.js` gubbarna, `music.js` musiken), `assets/`, och färdiga datafiler (`kungsholmen.json`, `buses.json`, `missions.json`).
 - `pipeline/` Python-skript som bygger datafilerna:
   - `prep.py` OSM-export + punkter + höjddata till `site/kungsholmen.json`
   - `prep_gtfs.py` SL GTFS till `site/buses.json`
   - `prep_missions.py` uppdragens platser till `site/missions.json`
 - `data/raw/` OSM-exporter (Overpass), `data/dem/` höjddata för ön.
-- `test/` webbläsartester (Playwright) som spelar rundan och tar skärmdumpar.
+- `test/` webbläsartester (Playwright). `playthrough.py` spelar hela rundan automatiskt och avslutar med kod 0 om den går i mål.
 
 ## Bygga om data
 
