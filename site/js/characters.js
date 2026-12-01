@@ -3,7 +3,7 @@
 // CC0 mannequin; the head, face, hair and hats are our own and ride on the head bone.
 export async function initCharacters(THREE, GLTFLoader, SkeletonUtils, base, mergeGeometries) {
   const loader = new GLTFLoader(), load = u => new Promise((a, b) => loader.load(base + u, a, null, b));
-  const [man, mb, gen, sim] = await Promise.all(['Mannequin_Medium.glb', 'Rig_Medium_MovementBasic.glb', 'Rig_Medium_General.glb', 'Rig_Medium_Simulation.glb'].map(load));
+  const [man, mb, gen, sim] = await Promise.all(['Mannequin_Medium.gltf.json', 'Rig_Medium_MovementBasic.gltf.json', 'Rig_Medium_General.gltf.json', 'Rig_Medium_Simulation.gltf.json'].map(load));
   const clips = {};
   for (const a of [...mb.animations, ...gen.animations, ...sim.animations]) {
     a.tracks = a.tracks.filter(t => !/handslot/.test(t.name) && !(/^root\./.test(t.name) && t.name.endsWith('.position')));
