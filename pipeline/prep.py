@@ -1,0 +1,564 @@
+"""Convert the Overpass GeoJSON export of Kungsholmen into a compact game data file.
+Coordinates: local metres, x east, y north (game uses z = -y), rounded to 0.1 m."""
+import json, math, random, sys, hashlib
+from shapely.geometry import shape, Polygon, MultiPolygon, LineString, Point, mapping
+from shapely.ops import unary_union
+from shapely.prepared import prep
+from shapely.geometry.polygon import orient
+from shapely.strtree import STRtree
+from shapely import contains_xy, distance, points
+import numpy as np
+
+SRC, OUT = sys.argv[1], sys.argv[2]
+feats = json.load(open(SRC))['features']
+random.seed(7)
+
+island_f = [f for f in feats if f['properties'].get('place') == 'island' and f['properties'].get('name') == 'Kungsholmen'][0]
+isl_ll = shape(island_f['geometry'])
+LON0, LAT0 = isl_ll.centroid.x, isl_ll.centroid.y
+KX = 111320 * math.cos(math.radians(LAT0)); KY = 110574
+
+def proj_coords(cs):
+    return [((lon - LON0) * KX, (lat - LAT0) * KY) for lon, lat, *_ in cs]
+
+def proj(g):
+    t = g['type']; c = g['coordinates']
+    if t == 'Point': return Point(proj_coords([c])[0])
+    if t == 'LineString': return LineString(proj_coords(c))
+    if t == 'Polygon': return Polygon(proj_coords(c[0]), [proj_coords(r) for r in c[1:]])
+    if t == 'MultiPolygon': return MultiPolygon([Polygon(proj_coords(p[0]), [proj_coords(r) for r in p[1:]]) for p in c])
+    return None
+
+island = proj(island_f['geometry']).buffer(0).simplify(0.4)
+island_p = prep(island)
+island_wide = prep(island.buffer(4))
+
+def r(v): return round(v * 10)  # decimetres as ints
+
+def ring(cs):
+    cs = list(cs)[:-1]
+    return [r(v) for xy in cs for v in xy]
+
+def polys(g):
+    if g.is_empty: return []
+    if isinstance(g, Polygon): return [g]
+    if isinstance(g, MultiPolygon): return list(g.geoms)
+    if hasattr(g, 'geoms'): return [p for p in g.geoms if isinstance(p, Polygon)]
+    return []
+
+def hval(s):
+    return int(hashlib.md5(s.encode()).hexdigest()[:8], 16)
+
+def num(v):
+    try: return float(str(v).replace(',', '.').split(';')[0].replace('m', '').strip())
+    except Exception: return None
+
+# ---------------- buildings
+DEF_LEVELS = {'apartments': 6, 'residential': 5, 'office': 6, 'commercial': 5, 'hotel': 6, 'yes': 4,
+              'house': 2, 'detached': 2, 'semidetached_house': 2, 'terrace': 3, 'school': 3, 'university': 4,
+              'retail': 2, 'church': 4, 'hospital': 5, 'public': 4, 'civic': 4, 'government': 5,
+              'shed': 1, 'allotment_house': 1, 'garage': 1, 'garages': 1, 'hut': 1, 'cabin': 1,
+              'service': 1, 'kiosk': 1, 'transportation': 1, 'industrial': 3, 'greenhouse': 1}
+SKIP_B = {'roof', 'houseboat', 'construction', 'ruins', 'bridge'}
+buildings = []
+fp_union = []
+for f in feats:
+    p = f['properties']; b = p.get('building')
+    if not b or f['geometry']['type'] not in ('Polygon', 'MultiPolygon'): continue
+    if b in SKIP_B or p.get('location') == 'underground' or (num(p.get('layer')) or 0) < 0: continue
+    g = proj(f['geometry']).buffer(0)
+    if g.is_empty or g.area < 6 or not island_p.contains(g.representative_point()): continue
+    h = num(p.get('height'))
+    lv = num(p.get('building:levels'))
+    if h is None:
+        lv = lv if lv else DEF_LEVELS.get(b, 4)
+        h = lv * 3.1 + (1.2 if lv >= 3 else 0.6)
+    h = max(2.6, min(h, 90))
+    lvls = max(1, round(lv if lv else h / 3.2))
+    # colour class: -1 = from tag, else palette index chosen in client
+    col = p.get('building:colour') or p.get('building:color') or ''
+    kind = 0  # 0 town house, 1 office/modern, 2 small hut, 3 landmark/brick
+    if b in ('office', 'commercial', 'university', 'hospital', 'retail', 'industrial', 'transportation', 'service', 'government'): kind = 1
+    if b in ('shed', 'allotment_house', 'garage', 'garages', 'hut', 'cabin', 'kiosk', 'greenhouse') or h < 4: kind = 2
+    if b in ('church', 'townhall', 'cathedral', 'chapel') or p.get('building:material') == 'brick': kind = 3
+    for poly in polys(g.simplify(0.25)):
+        if poly.area < 6: continue
+        poly = poly.buffer(0)
+        if not isinstance(poly, Polygon): continue
+        poly = orient(Polygon(poly.exterior.coords, [i.coords for i in poly.interiors if Polygon(i).area > 8]), 1.0)
+        sd = num((p.get('start_date') or '')[:4])
+        buildings.append({'p': ring(poly.exterior.coords), 'o': [ring(i.coords) for i in poly.interiors],
+                          'h': round(h, 1), 'l': lvls, 'k': kind, 'c': col, 's': hval(p.get('@id', '')) % 997,
+                          'rc': p.get('roof:colour', ''), 'b': b, 'sd': sd or 0, 'mat': p.get('building:material', ''),
+                          **({'n': p['name']} if p.get('name') else {})})
+        fp_union.append(poly)
+print('buildings', len(buildings))
+tree = STRtree(fp_union)
+clusters = [c for c in polys(unary_union([q.buffer(.4) for q in fp_union]))]
+ctree = STRtree(clusters)
+def cluster_info(poly):
+    cs = [clusters[j] for j in ctree.query(poly.representative_point())]
+    c = next((c for c in cs if c.contains(poly.representative_point())), poly)
+    m = c.minimum_rotated_rectangle; xy = list(m.exterior.coords)
+    a1, a2 = math.dist(xy[0], xy[1]), math.dist(xy[1], xy[2])
+    return c, min(a1, a2), max(a1, a2), c.area / (m.area or 1)
+def slab(poly):
+    c, cs, cl, cf = cluster_info(poly)
+    if c.interiors or c.area > 2600 or b_sd_block(poly): return False
+    lam = cf > .7 and cl / max(cs, 1) >= 2.0 and cs < 18
+    return lam or poly.centroid.x < 250 or c.area < 700
+def b_sd_block(poly): return False
+for i, (b, poly) in enumerate(zip(buildings, fp_union)):
+    rings = [list(poly.exterior.coords)[:-1]] + [list(r.coords)[:-1] for r in poly.interiors]
+    party = []; ei = 0
+    cand = [fp_union[j] for j in tree.query(poly.buffer(1)) if j != i]
+    for rg in rings:
+        for k in range(len(rg)):
+            a, c = rg[k], rg[(k + 1) % len(rg)]
+            L = math.hypot(c[0] - a[0], c[1] - a[1]) or 1
+            mx, my = (a[0] + c[0]) / 2 + (c[1] - a[1]) / L * .8, (a[1] + c[1]) / 2 - (c[0] - a[0]) / L * .8
+            if any(q.contains(Point(mx, my)) for q in cand): party.append(ei)
+            ei += 1
+    b['pe'] = party
+    mrr = poly.minimum_rotated_rectangle
+    xy = list(mrr.exterior.coords)
+    s1, s2 = math.dist(xy[0], xy[1]), math.dist(xy[1], xy[2])
+    short, long_ = min(s1, s2), max(s1, s2)
+    b['w'] = round(short, 1)
+    fill = poly.area / (mrr.area or 1)
+    cx = poly.centroid.x
+    res = b['b'] in ('apartments', 'residential', 'yes', 'terrace', 'dormitory')
+    if b['k'] == 3 or b['mat'] == 'brick': st = 4
+    elif b['k'] == 2: st = 3
+    elif b['k'] == 1: st = 2
+    elif res and (1925 <= b['sd'] <= 1965 or slab(poly)): st = 1
+    elif res and b['sd'] >= 1966: st = 2
+    else: st = 0
+    b['st'] = st
+    for k_ in ('b', 'sd', 'mat'): b.pop(k_)
+from collections import Counter
+print('styles', Counter(b['st'] for b in buildings))
+footprints = prep(unary_union(fp_union).buffer(1.5))
+
+# ---------------- roads
+W = {'motorway': 14, 'motorway_link': 7, 'trunk': 12, 'trunk_link': 7, 'primary': 12, 'primary_link': 7,
+     'secondary': 11, 'secondary_link': 7, 'tertiary': 9, 'tertiary_link': 6, 'residential': 7,
+     'unclassified': 7, 'living_street': 6, 'service': 4, 'busway': 7, 'pedestrian': 4,
+     'footway': 2.2, 'cycleway': 2.4, 'path': 1.8, 'steps': 2.2, 'track': 3, 'bridleway': 2}
+PED = {'pedestrian', 'footway', 'path', 'steps', 'track', 'bridleway'}
+CARW = {'motorway', 'motorway_link', 'trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'secondary_link',
+        'tertiary', 'tertiary_link', 'residential', 'unclassified', 'living_street', 'busway'}
+PARK_OK = {'lane', 'street_side', 'on_street', 'half_on_kerb', 'on_kerb', 'shoulder'}
+fp_all = unary_union(fp_union); fp_tree = STRtree(fp_union)
+def clearance(line):
+    if line.is_empty or line.length < 1: return 99
+    ds = []
+    for i in range(int(line.length // 5) + 1):
+        pt = line.interpolate(min(line.length, i * 5))
+        j = fp_tree.nearest(pt); ds.append(fp_union[j].distance(pt))
+    ds.sort(); return ds[max(0, len(ds) // 10)] if ds else 99
+def car_profile(p, hw, line):
+    ow = 1 if (p.get('oneway') in ('yes', '1', 'true') or p.get('junction') == 'roundabout') else (-1 if p.get('oneway') == '-1' else 0)
+    ln = int(num(p.get('lanes')) or (1 if ow else 2))
+    sides = {}
+    for side in ('left', 'right'):
+        v = p.get(f'parking:{side}') or p.get('parking:both')
+        if v in PARK_OK: sides[side] = {'parallel': 0, 'diagonal': 1, 'perpendicular': 2}.get(p.get(f'parking:{side}:orientation') or p.get('parking:both:orientation') or 'parallel', 0)
+    tagged = any(k.startswith('parking:') for k in p)
+    if not sides and not tagged and p.get('bridge') != 'yes' and hw in ('residential', 'tertiary', 'unclassified', 'living_street', 'secondary') and ln <= 2:
+        sides = {'left': 0, 'right': 0}
+    pw = lambda o: 2.1 if o == 0 else 4.6
+    lw = 3.0 if hw in ('primary', 'secondary', 'trunk') else 2.9
+    tw = num(p.get('width'))
+    w = tw if (tw and 4 <= tw <= 30) else ln * lw + sum(pw(o) for o in sides.values())
+    allowed = 2 * (clearance(line) - 1.9)
+    for side in ('right', 'left'):
+        if w > allowed and side in sides: w -= pw(sides.pop(side))
+    w = max(min(w, allowed), ln * 2.7, 3.2)
+    return {'ow': ow, 'ln': ln, 'pl': 1 if 'left' in sides else 0, 'pr': 1 if 'right' in sides else 0,
+            'po': max(sides.values()) if sides else 0, 'w': round(w, 2)}
+names = []; name_ix = {}
+roads = []; plazas = []; car_ways = []; crossings_raw = []
+passages = []
+for f in feats:
+    p = f['properties']; hw = p.get('highway'); gt = f['geometry']['type']
+    if not hw: continue
+    if gt == 'Polygon' and hw in ('pedestrian', 'footway', 'service', 'platform'):
+        g = proj(f['geometry']).buffer(0).intersection(island)
+        for poly in polys(g):
+            if poly.area > 10: plazas.append({'p': ring(poly.exterior.coords), 'o': [ring(i.coords) for i in poly.interiors]})
+        continue
+    if gt != 'LineString' or hw not in W: continue
+    if p.get('tunnel') == 'building_passage' and (num(p.get('layer')) or 0) >= 0:
+        pl = proj(f['geometry'])
+        if island_wide.intersects(pl): passages.append([round(v, 1) for xy in pl.coords for v in xy])
+    if p.get('tunnel') in ('yes', 'building_passage') or (num(p.get('layer')) or 0) < 0 or p.get('indoor') == 'yes': continue
+    if p.get('footway') == 'crossing' or p.get('cycleway') == 'crossing':
+        crossings_raw.append((proj(f['geometry']), p)); continue
+    if p.get('footway') == 'sidewalk' or p.get('path') == 'sidewalk': continue
+    line = proj(f['geometry'])
+    clipped = line.intersection(island.buffer(3))
+    segs = [clipped] if isinstance(clipped, LineString) else [s for s in getattr(clipped, 'geoms', []) if isinstance(s, LineString)]
+    nm = p.get('name')
+    ni = -1
+    if nm and hw not in ('footway', 'path', 'steps', 'cycleway'):
+        if nm not in name_ix: name_ix[nm] = len(names); names.append(nm)
+        ni = name_ix[nm]
+    kind = 1 if hw in PED or hw == 'cycleway' else 0
+    if hw == 'steps': kind = 2
+    prof = None
+    if hw in CARW and segs:
+        prof = car_profile(p, hw, max(segs, key=lambda q: q.length))
+        car_ways.append((line, prof, hw, p))
+        w = prof['w']
+    else:
+        w = num(p.get('width')) if hw not in PED else None
+        w = w if (w and 3 <= w <= 30) else W[hw]
+    for s in segs:
+        if s.length < 1: continue
+        s = s.simplify(0.3)
+        rd = {'p': [r(v) for xy in s.coords for v in xy], 'w': w, 'k': kind, 'n': ni, 'b': 1 if p.get('bridge') == 'yes' else 0}
+        if prof: rd.update({k: prof[k] for k in ('ow', 'ln', 'pl', 'pr', 'po')}); rd['car'] = 1
+        if hw == 'service': rd['sv'] = 1
+        roads.append(rd)
+print('roads', len(roads), 'plazas', len(plazas), 'names', len(names), 'car ways', len(car_ways))
+
+asph_parts = []
+for rd in roads:
+    if rd['k'] != 0: continue
+    ln_ = LineString([(rd['p'][i] / 10, rd['p'][i + 1] / 10) for i in range(0, len(rd['p']), 2)])
+    asph_parts.append(ln_.buffer(rd['w'] / 2, cap_style=2, join_style=1))
+asph = unary_union(asph_parts).buffer(2.2, join_style=1).buffer(-2.2, join_style=1).intersection(island.buffer(-.3))
+asph_polys = [q for q in polys(asph) if q.area > 20]
+asph_out = [{'p': ring(q.exterior.coords), 'o': [ring(i.coords) for i in q.interiors]} for q in asph_polys]
+def dens(coords, step):
+    out = []
+    for i in range(len(coords) - 1):
+        a_, b_ = coords[i], coords[i + 1]; n = max(1, int(math.dist(a_, b_) // step))
+        for k in range(n): out.append((a_[0] + (b_[0] - a_[0]) * k / n, a_[1] + (b_[1] - a_[1]) * k / n))
+    out.append(coords[-1]); return out
+curbs = []
+shore_near = prep(island.exterior.buffer(1.2))
+for q in asph_polys:
+    for rg in [q.exterior] + list(q.interiors):
+        pts = dens(list(rg.simplify(.15).coords), 2.5)
+        cur = []
+        for pt in pts:
+            if shore_near.contains(Point(pt)):
+                if len(cur) > 1: curbs.append([r(v) for xy in cur for v in xy])
+                cur = []
+            else: cur.append(pt)
+        if len(cur) > 1: curbs.append([r(v) for xy in cur for v in xy])
+print('asphalt polys', len(asph_out), 'curb runs', len(curbs))
+
+crossings = []
+for line, p in crossings_raw:
+    cl = line.intersection(asph)
+    for sg in ([cl] if isinstance(cl, LineString) else [s_ for s_ in getattr(cl, 'geoms', []) if isinstance(s_, LineString)]):
+        if sg.length < 2.5: continue
+        a_, b_ = sg.coords[0], sg.coords[-1]
+        sig = 1 if (p.get('crossing') == 'traffic_signals' or p.get('crossing_ref') == 'traffic_signals') else 0
+        zeb = 1 if (p.get('crossing:markings') in ('zebra', 'yes') or p.get('crossing') in ('marked', 'zebra', 'uncontrolled') or p.get('crossing_ref') == 'zebra') else 0
+        crossings.append([round(a_[0], 1), round(a_[1], 1), round(b_[0], 1), round(b_[1], 1), sig, zeb])
+print('crossings', len(crossings), 'signalised', sum(c[4] for c in crossings))
+
+key = lambda xy: (round(xy[0], 1), round(xy[1], 1))
+cnt = {}
+for line, prof, hw, p in car_ways:
+    cs = list(line.coords)
+    for i, c in enumerate(cs): cnt[key(c)] = cnt.get(key(c), 0) + (2 if i in (0, len(cs) - 1) else 1)
+gnodes = {}; edges_out = []
+isl_in = prep(island.buffer(4)); isl_far = prep(island.buffer(120))
+def nid(c):
+    k = key(c)
+    if k not in gnodes: gnodes[k] = len(gnodes)
+    return gnodes[k]
+for line, prof, hw, p in car_ways:
+    cs = list(line.coords); start = 0
+    for i in range(1, len(cs)):
+        if cnt[key(cs[i])] >= 2 or i == len(cs) - 1:
+            seg = LineString(cs[start:i + 1])
+            if seg.length > .5 and isl_far.contains(seg.interpolate(.5, normalized=True)):
+                mid_in = isl_in.contains(seg.interpolate(.5, normalized=True))
+                sp = seg.simplify(.3)
+                edges_out.append({'a': nid(cs[start]), 'b': nid(cs[i]), 'p': [round(v, 1) for xy in sp.coords for v in xy],
+                                  'w': prof['w'], 'ow': prof['ow'], 'ln': prof['ln'], 'pl': prof['pl'], 'pr': prof['pr'], 'out': 0 if mid_in else 1,
+                                  'v': num(p.get('maxspeed')) or 30})
+            start = i
+node_xy = [None] * len(gnodes)
+for k, i in gnodes.items(): node_xy[i] = [k[0], k[1]]
+deg = {}
+for e in edges_out: deg[e['a']] = deg.get(e['a'], 0) + 1; deg[e['b']] = deg.get(e['b'], 0) + 1
+sig_pts = [((c[0] + c[2]) / 2, (c[1] + c[3]) / 2) for c in crossings if c[4]]
+node_sig = [1 if deg.get(i, 0) >= 3 and any(math.dist(n, s_) < 28 for s_ in sig_pts) else 0 for i, n in enumerate(node_xy)]
+graph = {'n': node_xy, 'sig': node_sig, 'e': edges_out}
+print('graph nodes', len(node_xy), 'edges', len(edges_out), 'signalised junctions', sum(node_sig))
+junctions = [n for i, n in enumerate(node_xy) if deg.get(i, 0) >= 3]
+
+# ---------------- ground areas
+AREA = [
+    ('leisure', {'park', 'garden', 'dog_park', 'common'}, 'park'),
+    ('landuse', {'grass', 'meadow', 'recreation_ground', 'village_green', 'cemetery', 'allotments', 'flowerbed', 'forest'}, 'park'),
+    ('natural', {'wood', 'scrub', 'grassland', 'heath'}, 'park'),
+    ('leisure', {'pitch', 'sports_centre', 'golf_course', 'track'}, 'pitch'),
+    ('leisure', {'playground'}, 'sand'),
+    ('natural', {'beach', 'sand'}, 'sand'),
+    ('natural', {'bare_rock'}, 'rock'),
+    ('natural', {'water'}, 'water'),
+]
+ORDER = {'park': 0, 'pitch': 1, 'sand': 2, 'rock': 3, 'water': 4}
+areas = []; woods = []; parks_geo = []
+for f in feats:
+    p = f['properties']
+    if f['geometry']['type'] not in ('Polygon', 'MultiPolygon'): continue
+    cls = None
+    for k, vals, c in AREA:
+        if p.get(k) in vals: cls = c; break
+    if not cls: continue
+    g = proj(f['geometry']).buffer(0)
+    if cls != 'water': g = g.intersection(island)
+    elif not island_p.contains(g.representative_point()): continue
+    for poly in polys(g):
+        if poly.area < 12: continue
+        poly = poly.simplify(0.4)
+        if not isinstance(poly, Polygon) or poly.is_empty: continue
+        areas.append({'p': ring(poly.exterior.coords), 'o': [ring(i.coords) for i in poly.interiors], 'c': cls,
+                      **({'n': p['name']} if p.get('name') and cls in ('park', 'pitch') else {})})
+        if p.get('natural') == 'wood' or p.get('landuse') == 'forest': woods.append(poly)
+        elif cls == 'park' and p.get('name') not in ('Stadshusträdgården',): parks_geo.append(poly)
+areas.sort(key=lambda a: ORDER[a['c']])
+print('areas', len(areas))
+
+# ---------------- trees and benches
+trees = []
+road_buf = prep(unary_union([LineString([(rd['p'][i] / 10, rd['p'][i + 1] / 10) for i in range(0, len(rd['p']), 2)]).buffer(rd['w'] / 2 + 0.8)
+                             for rd in roads if len(rd['p']) >= 4]))
+def ok(x, y):
+    pt = Point(x, y)
+    return island_p.contains(pt) and not footprints.contains(pt) and not asph_p.contains(pt)
+asph_p = prep(asph.buffer(.6))
+for f in feats:
+    p = f['properties']; g = f['geometry']
+    if p.get('natural') == 'tree' and g['type'] == 'Point':
+        pt = proj(g)
+        if ok(pt.x, pt.y): trees.append((pt.x, pt.y))
+    elif p.get('natural') == 'tree_row' and g['type'] == 'LineString':
+        ln = proj(g); n = int(ln.length // 7)
+        for i in range(n + 1):
+            pt = ln.interpolate(i * 7)
+            if ok(pt.x, pt.y): trees.append((pt.x, pt.y))
+def scatter(poly, spacing, keep):
+    minx, miny, maxx, maxy = poly.bounds; pp = prep(poly)
+    y = miny
+    while y < maxy:
+        x = minx
+        while x < maxx:
+            jx, jy = x + random.uniform(-.4, .4) * spacing, y + random.uniform(-.4, .4) * spacing
+            pt = Point(jx, jy)
+            if random.random() < keep and pp.contains(pt) and ok(jx, jy) and not road_buf.contains(pt): trees.append((jx, jy))
+            x += spacing
+        y += spacing
+for w_ in woods: scatter(w_, 6.5, 0.9)
+for pk in parks_geo: scatter(pk, 10, 0.6)
+for f in feats:
+    if f['properties'].get('@id') == 'way/35278611':
+        edge = proj(f['geometry']).buffer(-3.5).exterior
+        for i in range(int(edge.length // 8)):
+            pt = edge.interpolate(i * 8)
+            if ok(pt.x, pt.y) and not road_buf.contains(pt): trees.append((pt.x, pt.y))
+print('trees', len(trees))
+benches = []
+for f in feats:
+    p = f['properties']; g = f['geometry']
+    if p.get('amenity') == 'bench' and g['type'] == 'Point':
+        pt = proj(g)
+        if island_p.contains(pt): benches.append((r(pt.x), r(pt.y), num(p.get('direction')) or -1))
+
+SHOPS = {'restaurant', 'cafe', 'fast_food', 'pub', 'bar', 'pharmacy', 'ice_cream', 'bank', 'dentist', 'clinic', 'doctors', 'theatre', 'cinema', 'library', 'post_office'}
+shops = []; shop_signs = []
+for f in feats:
+    p = f['properties']; g = f['geometry']
+    if g['type'] == 'Point' and p.get('amenity') in SHOPS:
+        pt = proj(g)
+        if island_p.contains(pt):
+            shops.append(r(pt.x)); shops.append(r(pt.y))
+            if p.get('name'): shop_signs.append([round(pt.x, 1), round(pt.y, 1), p['name'], p['amenity']])
+print('shop signs', len(shop_signs))
+PLACES = [('Kungsholms torg', 'way/35278611'), ('Fridhemsplan', 'way/168918574'), ('Stadshuset', 'relation/29368'),
+          ('Rådhuset', None), ('Kronobergsparken', None), ('Rålambshovsparken', None), ('Norr Mälarstrand', None),
+          ('Kungsholms kyrka', None), ('Fredhällsparken', None), ('Mariebergsparken', None), ('Kristinebergs strandpark', None),
+          ('Stadshagens idrottsplats', None), ('Lindhagens Centrum', None), ('Konradsbergsparken', None)]
+places = []
+for label, oid in PLACES:
+    best = None
+    for f in feats:
+        p = f['properties']
+        if f['geometry']['type'] not in ('Polygon', 'MultiPolygon'): continue
+        if (oid and p.get('@id') == oid) or (not oid and p.get('name') in (label, 'Stockholms stadshus' if label == 'Stadshuset' else label)):
+            g = proj(f['geometry']).buffer(0)
+            if not island_p.contains(g.representative_point()): continue
+            if best is None or g.area > best.area: best = g
+    if best is not None:
+        c = best.representative_point(); places.append([label, round(c.x, 1), round(c.y, 1)])
+places += [['Grubbensringen', 1078.0, 236.0], ['Kungsklippan', 1440.0, -238.0], ['Landstingshuset', 999.5, -385.0]]
+print('places', [p[0] for p in places])
+import os
+dem = json.load(open(os.path.join(os.path.dirname(SRC), '..', 'dem', 'k_r9.json')))
+hx = np.array([(o[1] - LON0) * KX for o in dem]); hy = np.array([(o[0] - LAT0) * KY for o in dem]); hv = np.array([o[2] for o in dem])
+minx, miny, maxx, maxy = island.bounds
+GX0, GY0, GC = math.floor(minx / 20) * 20 - 40, math.floor(miny / 20) * 20 - 40, 20
+xs = np.arange(GX0, maxx + 60, GC); ys = np.arange(GY0, maxy + 60, GC)
+X, Y = np.meshgrid(xs, ys)
+wgt = np.exp(-((X[..., None] - hx) ** 2 + (Y[..., None] - hy) ** 2) / (2 * 170 ** 2))
+raw = (wgt * hv).sum(-1) / wgt.sum(-1)
+inside = contains_xy(island, X, Y)
+dist = distance(points(X.ravel(), Y.ravel()), island.exterior).reshape(X.shape)
+t = np.clip(dist / 70, 0, 1); t = t * t * (3 - 2 * t)
+H = np.where(inside, 1.5 + np.maximum(raw - 1.5, 0) * 1.35 * t, 1.5)
+print('height range', H.min(), H.max())
+heights = {'x0': float(GX0), 'y0': float(GY0), 'c': GC, 'nx': len(xs), 'ny': len(ys), 'v': [round(float(v), 1) for v in H.ravel()]}
+spawn = None
+for f in feats:
+    if f['properties'].get('@id') == 'way/35278611':
+        c = proj(f['geometry']).centroid; spawn = [round(c.x, 1), round(c.y, 1)]
+print('spawn', spawn)
+
+# ---------------- street furniture from real tags
+park_lines = []
+for rd in roads:
+    if rd.get('k') != 0 or not (rd.get('pl') or rd.get('pr')): continue
+    pts = [(rd['p'][i] / 10, rd['p'][i + 1] / 10) for i in range(0, len(rd['p']), 2)]
+    if LineString(pts).length < 12: continue
+    for side, flag in ((1, rd.get('pl')), (-1, rd.get('pr'))):
+        if flag: park_lines.append({'p': [round(v, 1) for xy in pts for v in xy], 's': side, 'o': rd.get('po', 0), 'w': rd['w'], 'ow': rd.get('ow', 0), 'ln': rd.get('ln', 2), 'pl': rd.get('pl', 0), 'pr': rd.get('pr', 0)})
+print('parking lines', len(park_lines))
+bikes = []
+for f in feats:
+    p = f['properties']
+    if p.get('amenity') == 'bicycle_parking' and f['geometry']['type'] == 'Point':
+        pt = proj(f['geometry'])
+        if island_p.contains(pt) and not footprints.contains(pt): bikes.append([round(pt.x, 1), round(pt.y, 1), int(num(p.get('capacity')) or 6)])
+seating = []
+for f in feats:
+    p = f['properties']
+    if p.get('amenity') in ('restaurant', 'cafe', 'bar', 'pub', 'fast_food', 'ice_cream') and p.get('outdoor_seating') == 'yes' and f['geometry']['type'] == 'Point':
+        pt = proj(f['geometry'])
+        if island_p.contains(pt): seating.append([round(pt.x, 1), round(pt.y, 1), {'cafe': 1, 'ice_cream': 1}.get(p['amenity'], 0), hval(p.get('@id', '')) % 6])
+print('bike racks', len(bikes), 'outdoor seating', len(seating))
+cycle_routes = []
+for f in feats:
+    p = f['properties']
+    if f['geometry']['type'] != 'LineString': continue
+    hw = p.get('highway')
+    if hw == 'cycleway' or (hw in W and hw not in PED and any(p.get(k) in ('lane', 'track') for k in ('cycleway', 'cycleway:both', 'cycleway:right', 'cycleway:left'))):
+        line = proj(f['geometry']).intersection(island)
+        segs = [line] if isinstance(line, LineString) else [s_ for s_ in getattr(line, 'geoms', []) if isinstance(s_, LineString)]
+        for sg in segs:
+            if sg.length > 40: cycle_routes.append({'p': [round(v, 1) for xy in sg.simplify(.5).coords for v in xy], 'o': 0 if hw == 'cycleway' else (W[hw] / 2 - .8)})
+print('cycle routes', len(cycle_routes))
+
+# ---------------- point data: crossings, signals, lamps, doors, shops, bus stops
+import os as _os
+PTS = json.load(open(_os.path.join(_os.path.dirname(SRC), 'points.json')))['elements']
+car_segs = []
+for i_, rd in enumerate(roads):
+    if not rd.get('car'): continue
+    pts_ = [(rd['p'][i] / 10, rd['p'][i + 1] / 10) for i in range(0, len(rd['p']), 2)]
+    for k in range(len(pts_) - 1): car_segs.append((LineString([pts_[k], pts_[k + 1]]), rd))
+seg_tree = STRtree([q[0] for q in car_segs])
+def near_road(pt, maxd):
+    j = seg_tree.nearest(pt); ls, rd = car_segs[j]
+    d = ls.distance(pt)
+    if d > maxd: return None
+    (x1, y1), (x2, y2) = ls.coords; L = math.hypot(x2 - x1, y2 - y1) or 1
+    pr_ = ls.interpolate(ls.project(pt))
+    return rd, (x2 - x1) / L, (y2 - y1) / L, pr_, d
+xcross = []; xsig = []; lamps = []; doors = []; signs_all = []; stops = []
+fp_tree2 = STRtree(fp_union)
+for e in PTS:
+    if e['type'] != 'node': continue
+    t = e.get('tags', {}); x, y = (e['lon'] - LON0) * KX, (e['lat'] - LAT0) * KY; pt = Point(x, y)
+    if not island_p.contains(pt): continue
+    hw = t.get('highway')
+    if hw == 'crossing' or (t.get('crossing') and hw != 'traffic_signals'):
+        nr = near_road(pt, 2.5)
+        if nr:
+            rd, dx, dy, pr_, d = nr
+            kind = {'traffic_signals': 3, 'zebra': 2, 'marked': 2, 'uncontrolled': 2}.get(t.get('crossing') or t.get('crossing_ref'), 1 if t.get('crossing') in ('unmarked', 'informal') else 2)
+            if t.get('crossing:markings') == 'zebra' or t.get('crossing_ref') == 'zebra': kind = 2
+            if t.get('crossing') == 'traffic_signals' and t.get('crossing:markings') in (None, 'dashes', 'lines'): kind = 3
+            if t.get('crossing') in ('unmarked', 'informal', 'no'): kind = 0
+            if kind: xcross.append([round(pr_.x, 1), round(pr_.y, 1), round(math.atan2(dx, dy), 3), rd['w'], kind])
+    elif hw == 'traffic_signals':
+        nr = near_road(pt, 3)
+        if nr:
+            rd, dx, dy, pr_, d = nr
+            xsig.append([round(pr_.x, 1), round(pr_.y, 1), round(math.atan2(dx, dy), 3), rd['w'], {'forward': 1, 'backward': -1}.get(t.get('traffic_signals:direction') or t.get('direction'), 0)])
+    elif hw == 'street_lamp':
+        lamps.append([round(x, 1), round(y, 1), 1 if t.get('lamp_mount') == 'bent_mast' else 0])
+    elif hw == 'bus_stop':
+        stops.append([round(x, 1), round(y, 1), t.get('name', ''), t.get('route_ref', ''), 1 if t.get('shelter') == 'yes' else 0, 1 if t.get('bench') == 'yes' else 0, t.get('ref', '')])
+    if 'entrance' in t:
+        j = fp_tree2.nearest(pt); fpp = fp_union[j]
+        if fpp.exterior.distance(pt) < 1.5:
+            hn = t.get('addr:housenumber', '')
+            doors.append([round(x, 1), round(y, 1), {'main': 1, 'shop': 2, 'garage': 3, 'service': 3}.get(t['entrance'], 0), hn])
+    nm = t.get('name')
+    cat = 'shop:' + t['shop'] if 'shop' in t else ('amenity:' + t['amenity'] if 'amenity' in t else ('office' if 'office' in t else ('craft' if 'craft' in t else None)))
+    if nm and cat and t.get('amenity') not in ('bench', 'parking', 'bicycle_parking', 'waste_basket', 'recycling', 'post_box', 'vending_machine', 'parking_entrance', 'charging_station', 'atm', 'toilets', 'bicycle_rental', 'telephone', 'drinking_water') and t.get('shop') != 'vacant':
+        signs_all.append([round(x, 1), round(y, 1), nm, cat])
+print('crossings', len(xcross), 'signals', len(xsig), 'lamps', len(lamps), 'doors', len(doors), 'signs', len(signs_all), 'stops', len(stops))
+# signalised junctions from real signal nodes
+sig_xy = [(s_[0], s_[1]) for s_ in xsig]
+graph['sig'] = [1 if deg.get(i, 0) >= 3 and any(math.dist(n, s_) < 30 for s_ in sig_xy) else 0 for i, n in enumerate(node_xy)]
+print('signalised junctions', sum(graph['sig']))
+
+# ---------------- hand-made landmarks
+road_lines = {}
+for rd in roads:
+    if rd['n'] >= 0: road_lines.setdefault(names[rd['n']], []).append(LineString([(rd['p'][i] / 10, rd['p'][i + 1] / 10) for i in range(0, len(rd['p']), 2)]))
+nms_line = unary_union(road_lines.get('Norr Mälarstrand', []))
+kk_line = unary_union(road_lines.get('Kungsklippan', []))
+for b in buildings:
+    pts = [(b['p'][i] / 10, b['p'][i + 1] / 10) for i in range(0, len(b['p']), 2)]
+    poly = Polygon(pts); c = poly.centroid
+    if b.get('n') == 'Stockholms stadshus': b['lm'] = 'stadshus'
+    elif b.get('n') == 'Landstingshuset': b['lm'] = 'landsting'; b['port'] = [999.5, -393.5]
+    elif c.distance(Point(1078, 215)) < 70 and b['l'] >= 3 and b['h'] > 8 and len(pts) >= 16: b['lm'] = 'grubben'
+    elif b['h'] >= 28 and kk_line.distance(c) < 60 and b['st'] in (0, 1): b['lm'] = 'klippan'
+    elif nms_line.distance(poly) < 22 and b['h'] > 8 and b['st'] in (0, 1, 2):
+        best = None
+        for k in range(len(pts)):
+            a_, c_ = pts[k], pts[(k + 1) % len(pts)]
+            L = math.dist(a_, c_)
+            if L < 6: continue
+            mx, my = (a_[0] + c_[0]) / 2 + (c_[1] - a_[1]) / L * 3, (a_[1] + c_[1]) / 2 - (c_[0] - a_[0]) / L * 3
+            d = nms_line.distance(Point(mx, my))
+            if d < 25 and (best is None or d < best[0]): best = (d, k)
+        if best: b['lm'] = 'nms'; b['fe'] = best[1]
+print('landmarks', Counter(b.get('lm') for b in buildings if b.get('lm')))
+# boats along the Norr Mälarstrand quay
+boats = []
+shore_line = island.exterior
+for i in range(int(shore_line.length // 9)):
+    pt = shore_line.interpolate(i * 9)
+    if nms_line.distance(pt) > 45 or pt.x < 150: continue
+    nxt = shore_line.interpolate(i * 9 + 1); tx, ty = nxt.x - pt.x, nxt.y - pt.y; L = math.hypot(tx, ty) or 1
+    for sgn in (1, -1):
+        ox, oy = pt.x + ty / L * 7 * sgn, pt.y - tx / L * 7 * sgn
+        if not island.buffer(2).contains(Point(ox, oy)): break
+    else: continue
+    if hval(f'boat{i}') % 10 < 4: continue
+    if boats and math.dist(boats[-1][:2], (ox, oy)) < 16: continue
+    boats.append([round(ox, 1), round(oy, 1), round(math.atan2(tx, ty), 3), hval(f'b{i}') % 5])
+print('boats', len(boats))
+bp = island.buffer(48).exterior.simplify(6)
+boat_path = [[round(x, 1), round(y, 1)] for x, y in list(bp.coords)[:-1]]
+print('boat path pts', len(boat_path))
+extra_trees = [[1078 + math.cos(a) * r, 215 + math.sin(a) * r] for a, r in [(0.3, 22), (1.4, 18), (2.5, 24), (3.6, 20), (4.7, 23), (5.6, 17), (0.9, 30), (3.0, 31)]]
+
+out = {'island': {'p': ring(island.exterior.coords), 'o': [ring(i.coords) for i in island.interiors]},
+       'buildings': buildings, 'roads': roads, 'plazas': plazas, 'areas': areas, 'names': names,
+       'trees': [r(v) for t in trees for v in t], 'benches': benches, 'spawn': spawn, 'shops': shops, 'shopSigns': shop_signs, 'places': places, 'heights': heights, 'boats': boats, 'boatPath': boat_path, 'parking': park_lines, 'asph': asph_out, 'curbs': curbs, 'crossings': crossings, 'xcross': xcross, 'xsig': xsig, 'lamps': lamps, 'doors': doors, 'signsAll': signs_all, 'stops': stops, 'graph': graph, 'junctions': [[round(x, 1), round(y, 1)] for x, y in junctions], 'bikes': bikes, 'seating': seating, 'cycle': cycle_routes, 'xtrees': [[round(x, 1), round(y, 1)] for x, y in extra_trees],
+       'passages': passages, 'origin': [LON0, LAT0]}
+json.dump(out, open(OUT, 'w'), separators=(',', ':'), ensure_ascii=False)

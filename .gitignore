@@ -1,0 +1,8 @@
+# local downloads and generated debug output
+data/gtfs/
+data/raw/bus.json
+*.parquet
+test/**/*.png
+node_modules/
+.DS_Store
+__pycache__/
