@@ -960,6 +960,17 @@ const streetTrees = [];
   });
   tiled(benchGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), B, b => M4.compose(V3.set(b[0], hAt(b[0], b[1]), -b[1]), Q4.setFromAxisAngle(Y_UP, b[2]), S3.set(1, 1, 1)));
 }
+{ // gravestones in the churchyard: three shapes, rows facing south
+  const st = c => () => col(c);
+  const shapes = [
+    merged([[new THREE.BoxGeometry(.55, .6, .12).translate(0, .3, 0), st('#9a978f')], [new THREE.CylinderGeometry(.275, .275, .12, 10, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).translate(0, .6, 0), st('#9a978f')]]),
+    merged([[new THREE.BoxGeometry(.5, .9, .14).translate(0, .45, 0), st('#6f6d68')], [new THREE.BoxGeometry(.62, .1, .22).translate(0, .05, 0), st('#6f6d68')]]),
+    merged([[new THREE.BoxGeometry(.1, 1, .1).translate(0, .5, 0), st('#3d3b38')], [new THREE.BoxGeometry(.5, .1, .1).translate(0, .72, 0), st('#3d3b38')]]),
+  ];
+  const G = D.graves || [], mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  shapes.forEach((geo, k) => tiled(geo, mat, G.filter(g => g[2] === k), g => M4.compose(V3.set(g[0], hAt(g[0], g[1]), -g[1]), Q4.setFromAxisAngle(Y_UP, hash(g[0] * 7 + g[1]) * .2 - .1), S3.set(1, 1, 1))));
+  G.forEach(g => addBox(g[0], g[1], 0, .12, .32));
+}
 { // parks: hedges along busy streets, flower beds and bushes
   const hedges = [], beds = [], flowers = [], bushes = [];
   const T = P(D.trees), tgrid = new Map(); T.forEach(t => gridAdd(tgrid, t[0], t[1], t[0], t[1], t));
@@ -2581,7 +2592,7 @@ window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, rid
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=8'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const mod = await import('./missions.js?v=9'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
 go.disabled = false; go.textContent = '🚶 Fri promenad';
 go.focus();
 }

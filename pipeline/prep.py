@@ -139,7 +139,8 @@ for i, (b, poly) in enumerate(zip(buildings, fp_union)):
     for k_ in ('b', 'sd', 'mat'): b.pop(k_)
 from collections import Counter
 print('styles', Counter(b['st'] for b in buildings))
-footprints = prep(unary_union(fp_union).buffer(1.5))
+footprints_union = unary_union(fp_union)
+footprints = prep(footprints_union.buffer(1.5))
 
 # ---------------- roads
 W = {'motorway': 14, 'motorway_link': 7, 'trunk': 12, 'trunk_link': 7, 'primary': 12, 'primary_link': 7,
@@ -327,6 +328,25 @@ for f in feats:
                       **({'n': p['name']} if p.get('name') and cls in ('park', 'pitch') else {})})
         if p.get('natural') == 'wood' or p.get('landuse') == 'forest': woods.append(poly)
         elif cls == 'park' and p.get('name') not in ('Stadshusträdgården',): parks_geo.append(poly)
+# churchyards are missing from the export: take the street block around each church, minus buildings
+from shapely.ops import polygonize
+_streets = unary_union([ln for ln, prof, hw, pp in car_ways if hw != 'service'] + [island.exterior])
+_faces = list(polygonize(_streets))
+churchyards = []
+for f in feats:
+    p = f['properties']
+    if p.get('building') == 'church' or (p.get('amenity') == 'place_of_worship' and p.get('building')):
+        if f['geometry']['type'] not in ('Polygon', 'MultiPolygon'): continue
+        c = proj(f['geometry']).buffer(0)
+        for face in _faces:
+            if face.contains(c.centroid) and face.area < 40000:
+                yard = face.buffer(-4).difference(footprints_union.buffer(2)).intersection(island)
+                for poly in polys(yard):
+                    if poly.area < 60: continue
+                    poly = poly.simplify(0.4)
+                    areas.append({'p': ring(poly.exterior.coords), 'o': [ring(i.coords) for i in poly.interiors], 'c': 'park', 'n': (p.get('name') or 'Kyrkogården').replace('kyrka', 'kyrkogård')})
+                    churchyards.append(poly)
+print('churchyards', len(churchyards), [round(c.area) for c in churchyards])
 areas.sort(key=lambda a: ORDER[a['c']])
 print('areas', len(areas))
 
@@ -361,6 +381,20 @@ def scatter(poly, spacing, keep):
         y += spacing
 for w_ in woods: scatter(w_, 6.5, 0.9)
 for pk in parks_geo: scatter(pk, 10, 0.6)
+for cy in churchyards: scatter(cy, 8, 0.75)
+graves = []  # rows of gravestones in the churchyards, clear of paths and trees
+_tp = prep(unary_union([Point(t).buffer(1.6) for t in trees]) if trees else Polygon())
+for cy in churchyards:
+    cp = prep(cy.buffer(-1.5)); minx, miny, maxx, maxy = cy.bounds; yy = miny
+    while yy < maxy:
+        xx = minx + (hash(round(yy)) % 3) * .6
+        while xx < maxx:
+            pt = Point(xx, yy)
+            if random.random() < .32 and cp.contains(pt) and not road_buf.contains(pt) and not _tp.contains(pt) and not footprints.contains(pt):
+                graves.append([round(xx, 1), round(yy, 1), random.randint(0, 2)])
+            xx += 2.4
+        yy += 3.2
+print('graves', len(graves))
 for f in feats:
     if f['properties'].get('@id') == 'way/35278611':
         edge = proj(f['geometry']).buffer(-3.5).exterior
@@ -560,6 +594,6 @@ extra_trees = [[1078 + math.cos(a) * r, 215 + math.sin(a) * r] for a, r in [(0.3
 
 out = {'island': {'p': ring(island.exterior.coords), 'o': [ring(i.coords) for i in island.interiors]},
        'buildings': buildings, 'roads': roads, 'plazas': plazas, 'areas': areas, 'names': names,
-       'trees': [r(v) for t in trees for v in t], 'benches': benches, 'spawn': spawn, 'shops': shops, 'shopSigns': shop_signs, 'places': places, 'heights': heights, 'boats': boats, 'boatPath': boat_path, 'parking': park_lines, 'asph': asph_out, 'curbs': curbs, 'crossings': crossings, 'xcross': xcross, 'xsig': xsig, 'lamps': lamps, 'doors': doors, 'signsAll': signs_all, 'stops': stops, 'graph': graph, 'junctions': [[round(x, 1), round(y, 1)] for x, y in junctions], 'bikes': bikes, 'seating': seating, 'cycle': cycle_routes, 'xtrees': [[round(x, 1), round(y, 1)] for x, y in extra_trees],
+       'trees': [r(v) for t in trees for v in t], 'benches': benches, 'spawn': spawn, 'shops': shops, 'shopSigns': shop_signs, 'places': places, 'heights': heights, 'boats': boats, 'boatPath': boat_path, 'parking': park_lines, 'asph': asph_out, 'curbs': curbs, 'crossings': crossings, 'xcross': xcross, 'xsig': xsig, 'lamps': lamps, 'doors': doors, 'signsAll': signs_all, 'stops': stops, 'graph': graph, 'junctions': [[round(x, 1), round(y, 1)] for x, y in junctions], 'bikes': bikes, 'seating': seating, 'cycle': cycle_routes, 'graves': graves, 'xtrees': [[round(x, 1), round(y, 1)] for x, y in extra_trees],
        'passages': passages, 'origin': [LON0, LAT0]}
 json.dump(out, open(OUT, 'w'), separators=(',', ':'), ensure_ascii=False)

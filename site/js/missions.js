@@ -242,7 +242,7 @@ export async function init(K) {
   const voiMesh = new THREE.Mesh(VOI_GEO, voiMat); voiMesh.visible = false; voiMesh.position.y = -.17; player.add(voiMesh);
 
   // run: four big gates along the quay, numbered, the next one glowing
-  const RUNCPS = M.runCps.slice(0, 4);
+  const RUNCPS = M.runCps.slice(0, 4).reverse(); // österut-in, slutar vid bron
   const gateTex = n => { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#c8553d'; x.beginPath(); x.roundRect(0, 0, 256, 96, 18); x.fill(); x.fillStyle = '#fbf6ea'; x.font = '700 60px Fredoka, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n < RUNCPS.length ? `${n + 1}/${RUNCPS.length}` : 'MÅL', 128, 52); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const gateGeo = merged([
     [new THREE.CylinderGeometry(.22, .26, 4.6, 10).translate(-3.2, 2.3, 0), () => col('#fbf6ea')], [new THREE.CylinderGeometry(.22, .26, 4.6, 10).translate(3.2, 2.3, 0), () => col('#fbf6ea')],
@@ -709,7 +709,9 @@ export async function init(K) {
     if (RUN.season != null && toFree) { K.setSeason(RUN.season); RUN.season = null; }
     if (toFree) { if (!isTouch) $('help').style.display = 'block'; hMenu.style.display = 'block'; } else openSetup();
   }
-  const MEDALS = [[180, '🥇', 'Guld'], [240, '🥈', 'Silver'], [300, '🥉', 'Brons']];
+  const MEDALS = [[210, '🥇', 'Guld'], [270, '🥈', 'Silver'], [330, '🥉', 'Brons']];
+  const fmtM = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+  const medalLine = MEDALS.map(m => `${m[2]} under ${fmtM(m[0])}`).join(' · ');
   const medalOf = t => MEDALS.find(m => t < m[0]) || null;
   const SPLIT_NAME = { flowers: '💐 Blommor', food: '🛒 Handlat', mamma: '🍲 Mamma Fia', run: '🏃 Löprundan', preem: '☕ Kaffet', box: '📦 Flyttlådan', bridge: '🌉 Bron' };
   function finishRun() {
@@ -720,7 +722,7 @@ export async function init(K) {
     if (best) store.set('khr_ghost', { name: S.name, look: S.look, t: S.t, tr: S.track });
     const md = medalOf(S.t);
     const splits = '<table class="splits">' + S.splits.map(([k, t], i) => `<tr><td>${SPLIT_NAME[k] || k}</td><td class="t">${fmt(t)}</td><td class="t" style="color:#7a848c;font-weight:400">+${fmt(t - (i ? S.splits[i - 1][1] : 0))}</td></tr>`).join('') + '</table>';
-    setTimeout(() => openModal({ title: best ? '🏆 Nytt rekord!' : '🌉 Välkommen till Vasastan!', text: `${esc(S.name)}: <b>${fmt(S.t)}</b>${S.penalty ? ` (varav ${S.penalty} s straff)` : ''} · plats ${place} av ${list.length}`, html: `<div class="medal">${md ? `${md[1]} <b>${md[2]}</b>` : '🙂 Ingen medalj den här gången'}<small>Guld under 3:00 · Silver under 4:00 · Brons under 5:00</small></div><details><summary>Dina delsträckor</summary>${splits}</details>${topTable(id, 8)}`, opts: [
+    setTimeout(() => openModal({ title: best ? '🏆 Nytt rekord!' : '🌉 Välkommen till Vasastan!', text: `${esc(S.name)}: <b>${fmt(S.t)}</b>${S.penalty ? ` (varav ${S.penalty} s straff)` : ''} · plats ${place} av ${list.length}`, html: `<div class="medal">${md ? `${md[1]} <b>${md[2]}</b>` : '🙂 Ingen medalj den här gången'}<small>${medalLine}</small></div><details><summary>Dina delsträckor</summary>${splits}</details>${topTable(id, 8)}`, opts: [
       { label: '🎉 Nästa spelare', pick: () => { closeModal(); endRun(false); } },
       { label: '🔁 Samma spelare igen', pick: () => { closeModal(); nameDraft = S.name; endRun(false); startRun(); } },
       { label: '🚶 Fri promenad', pick: () => { closeModal(); endRun(true); } }] }), 2600);
@@ -747,7 +749,7 @@ export async function init(K) {
   const introHtml = () => `<table class="keys"><tr><th></th><th>Tangentbord</th><th>Handkontroll</th></tr>
     <tr><td>Gå och spring</td><td>WASD, håll Shift</td><td>Vänster spak, R2</td></tr><tr><td>Gör saker</td><td>Space</td><td>✕ / A</td></tr>
     <tr><td>Cykel och Voi</td><td>F</td><td>○ / B</td></tr><tr><td>Ring taxi</td><td>X</td><td>□ / X</td></tr><tr><td>Karta</td><td>M</td><td>△ / Y</td></tr><tr><td>Paus</td><td>Esc</td><td>Options / Start</td></tr></table>
-    <p style="margin-top:10px">Pilen vid dina fötter pekar mot närmaste uppdrag. Bussen kostar 42 kr och gäller hela rundan, Voi har dagspass. Guld under 3:00!</p>`;
+    <p style="margin-top:10px">Pilen vid dina fötter pekar mot närmaste uppdrag. Bussen kostar 42 kr och gäller hela rundan, Voi har dagspass. Guld under ${fmtM(MEDALS[0][0])}!</p>`;
   function showTop(back) {
     const t = top();
     openModal({ title: '🏆 Topplista', html: t.length ? '<table class="toptab">' + t.slice(0, 15).map((r, i) => { const md = medalOf(r.t); return `<tr><td>${i + 1}</td><td>${md ? md[1] : ''}</td><td>${esc(r.n)}</td><td class="t">${fmt(r.t)}</td></tr>`; }).join('') + '</table>' : '<p>Ingen har sprungit rundan än.</p>', opts: [
