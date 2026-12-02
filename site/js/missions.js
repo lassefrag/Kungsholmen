@@ -212,7 +212,7 @@ export async function init(K) {
   {
     const J = (D.junctions || []).slice().sort((a, b) => hash(Math.round(a[0] * 3 + a[1] * 7)) - hash(Math.round(b[0] * 3 + b[1] * 7)));
     for (const j of J) {
-      if (zones.some(z => Math.hypot(z.x - j[0], z.y - j[1]) < 150)) continue;
+      if (zones.some(z => Math.hypot(z.x - j[0], z.y - j[1]) < 70)) continue;
       const nr = nearestRoad(j[0] + 12, j[1] + 9, [0]); if (!nr) continue;
       const ux = (j[0] + 12 - nr.cx) / (nr.d || 1), uy = (j[1] + 9 - nr.cy) / (nr.d || 1), x = nr.cx + ux * (nr.w / 2 + 2.2), y = nr.cy + uy * (nr.w / 2 + 2.2);
       if (inBuildingQ(x, y) || inBuildingQ(x + ux, y + uy) || !K.pip(K.shore, x, y)) continue;
@@ -234,7 +234,7 @@ export async function init(K) {
     [new THREE.BoxGeometry(.5, .04, .04).translate(0, 1.1, .6), () => col('#2b2f33')],
     [new THREE.BoxGeometry(.12, .06, .04).translate(0, .98, .62), () => col('#fff6d8')]]);
   const voiMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const scooters = []; const MAXV = 140;
+  const scooters = []; const MAXV = 300;
   const voiIM = new THREE.InstancedMesh(VOI_GEO, voiMat, MAXV); voiIM.castShadow = true; voiIM.count = 0; scene.add(voiIM);
   const refreshVoi = () => { let n = 0; for (const s of scooters) { if (s.hidden) continue; K.M4.compose(K.V3.set(s.x, hAt(s.x, s.y), -s.y), K.Q4.setFromAxisAngle(K.Y_UP, s.a), K.S3.set(1, 1, 1)); voiIM.setMatrixAt(n++, K.M4); } voiIM.count = n; voiIM.instanceMatrix.needsUpdate = true; };
   const placeScooters = () => { scooters.length = 0; for (const z of zones) { const n = rnd() < .25 ? 0 : 1 + Math.floor(rnd() * 2.4); for (let i = 0; i < n && scooters.length < MAXV; i++) { const o = (i - (n - 1) / 2) * .7; scooters.push({ x: z.x + Math.cos(z.a) * o, y: z.y - Math.sin(z.a) * o, a: z.a + Math.PI / 2 + (rnd() - .5) * .3 }); } } refreshVoi(); };
@@ -270,8 +270,20 @@ export async function init(K) {
   for (const k of ['preem', 'mamma']) M.targets[k].p = findFree(M.targets[k].p[0], M.targets[k].p[1]);
   // the coffee walk: a bench on the quay a short stroll from Preem
   {
-    const b0 = M.targets.preem.p, cands = (D.benches || []).map(b => [b[0] / 10, b[1] / 10]).filter(b => { const d = Math.hypot(b[0] - b0[0], b[1] - b0[1]); return d > 45 && d < 95; });
-    M.bench = cands.length ? cands.sort((a, b) => Math.abs(Math.hypot(a[0] - b0[0], a[1] - b0[1]) - 65) - Math.abs(Math.hypot(b[0] - b0[0], b[1] - b0[1]) - 65))[0] : findFree(b0[0] - 65, b0[1] + 8);
+    // walk along the shoreline to a spot ~65 m from Preem, step 2.4 m in from the edge, and put a bench there facing the water
+    const b0 = M.targets.preem.p, sh = K.shore; let best = null, bd = 1e9;
+    for (let i = 0; i < sh.length; i++) { const a = sh[i], b = sh[(i + 1) % sh.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .5) continue;
+      for (let t = 0; t < L; t += 1.5) { const x = a[0] + (b[0] - a[0]) * t / L, y = a[1] + (b[1] - a[1]) * t / L, d = Math.hypot(x - b0[0], y - b0[1]); if (d < 45 || d > 95) continue;
+        let nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L; if (!K.pip(sh, x + nx * 2.4, y + ny * 2.4)) { nx = -nx; ny = -ny; }
+        const bx = x + nx * 2.4, by = y + ny * 2.4; if (!K.pip(sh, bx, by) || inBuildingQ(bx, by)) continue;
+        const nr = nearestRoad(bx, by, [0]); if (nr && nr.d < nr.w / 2 + 2) continue;
+        const sc = Math.abs(d - 65) + (bx > b0[0] ? 25 : 0); // prefer the promenade westwards, towards the city hall view
+        if (sc < bd) { bd = sc; best = { x: bx, y: by, a: Math.atan2(-nx, -ny) }; } } } // heading towards the water
+    if (best) {
+      M.bench = [best.x, best.y]; M.benchA = best.a;
+      const g = merged([[new THREE.BoxGeometry(1.8, .07, .45).translate(0, .45, 0), () => col('#8a6a4a')], [new THREE.BoxGeometry(1.8, .3, .06).translate(0, .78, -.24), () => col('#8a6a4a')], [new THREE.BoxGeometry(.08, .45, .45).translate(-.8, .22, 0), () => col('#33373b')], [new THREE.BoxGeometry(.08, .45, .45).translate(.8, .22, 0), () => col('#33373b')]]);
+      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })); m.position.set(best.x, hAt(best.x, best.y), -best.y); m.rotation.y = Math.PI - best.a; m.castShadow = true; scene.add(m);
+    } else M.bench = findFree(b0[0] - 65, b0[1] + 8);
   }
 
   // the moving van waits on Kungsholms Strand by the bridge; the last box comes out of it
@@ -405,7 +417,7 @@ export async function init(K) {
     },
     preem() {
       if (S.have.cup) { // at the bench
-        S.frozen = true; RUN.frozen = true; toast('Du sätter dig en stund vid vattnet…');
+        S.frozen = true; RUN.frozen = true; toast('Du sätter dig en stund vid vattnet…'); if (M.benchA != null) { pos.x = M.bench[0]; pos.y = M.bench[1]; K.setHeading(M.benchA); }
         setTimeout(() => { S.frozen = RUN.frozen = false; S.have.cup = false; ride.carry.cup = false; hSpill.style.display = 'none'; complete('preem'); }, 1500); return;
       }
       openModal({ title: '☕ Preem', text: 'En kaffe att ta med på söndagspromenaden. Gå sen till bänken vid kajen utan att spilla. Spring inte!', opts: [
@@ -463,7 +475,7 @@ export async function init(K) {
     if (MOD || (RUN.active && S && S.frozen)) return true;
     if (ride.voi) { // park
       const z = zones.find(z => Math.hypot(z.x - pos.x, z.y - pos.y) < 7);
-      if (!z) { toast('🛴 Du kan bara parkera i en Voi-zon (röda P)'); sfx.bad(); return true; }
+      if (!z && !RUN.active) { toast('🛴 Du kan bara parkera i en Voi-zon (röda P)'); sfx.bad(); return true; } // under rundan: var som helst
       const s = ride.voi.s; s.x = pos.x; s.y = pos.y; s.a = Math.PI - K.getHeading(); s.hidden = false; ride.voi = null; voiMesh.visible = false; refreshVoi();
       toast('Voi parkerad');
       return true;
@@ -570,7 +582,7 @@ export async function init(K) {
   }
   function arriveTaxi() {
     ride.taxi = null; player.visible = true; K.setDist(taxi.camWas ? taxi.camWas[0] : 8.5); K.setPitch(.32);
-    const nx = taxi.hy, ny = -taxi.hx, l = Math.hypot(nx, ny) || 1; const [fx, fy] = findFree(taxi.x + nx / l * 3.2, taxi.y + ny / l * 3.2); pos.x = fx; pos.y = fy; K.snap();
+    const nx = taxi.hy, ny = -taxi.hx, l = Math.hypot(nx, ny) || 1; const [fx, fy] = findFree(taxi.x + nx / l * 4, taxi.y + ny / l * 4, { sidewalk: true }); pos.x = fx; pos.y = fy; K.snap();
     S.money -= taxi.f; sfx.pay(); toast(`Taxi: −${kr(taxi.f)}`); renderList();
     const n = G.n[Math.floor(rnd() * G.n.length)]; const A = snapG(taxi.x, taxi.y), r = A && route(A, snapG(n[0], n[1]));
     taxi.state = 'leaving'; setTaxiPath(r && r.length > 2 ? r.slice(0, 30) : [[taxi.x, taxi.y], [taxi.x + taxi.hx * 25, taxi.y + taxi.hy * 25]]); taxi.v = 3;

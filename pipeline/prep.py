@@ -70,6 +70,9 @@ for f in feats:
     if g.is_empty or g.area < 6 or not island_p.contains(g.representative_point()): continue
     h = num(p.get('height'))
     lv = num(p.get('building:levels'))
+    guessed = h is None and not lv
+    # untagged small buildings down on the quay (Preem, kiosks, Mälarpaviljongen) are one storey, not town houses
+    if guessed and g.area < 1500 and island.exterior.distance(g) < 22: lv = 1
     if h is None:
         lv = lv if lv else DEF_LEVELS.get(b, 4)
         h = lv * 3.1 + (1.2 if lv >= 3 else 0.6)
@@ -167,8 +170,12 @@ def car_profile(p, hw, line):
         v = p.get(f'parking:{side}') or p.get('parking:both')
         if v in PARK_OK: sides[side] = {'parallel': 0, 'diagonal': 1, 'perpendicular': 2}.get(p.get(f'parking:{side}:orientation') or p.get('parking:both:orientation') or 'parallel', 0)
     tagged = any(k.startswith('parking:') for k in p)
-    if not sides and not tagged and p.get('bridge') != 'yes' and hw in ('residential', 'tertiary', 'unclassified', 'living_street', 'secondary') and ln <= 2:
-        sides = {'left': 0, 'right': 0}
+    # assume kerbside parking only on ordinary town streets: never on one-way main roads (dual carriageways like Rålambshovsleden)
+    main = hw in ('secondary', 'primary', 'trunk', 'motorway')
+    if not sides and not tagged and p.get('bridge') != 'yes' and hw in ('residential', 'tertiary', 'unclassified', 'living_street', 'secondary') and ln <= 2 and not (main and ow) and not (ow and ln >= 2):
+        # one-way through roads are mostly halves of dual carriageways: park only at the kerb on the right
+        sides = {'right': 0} if (ow and hw in ('tertiary', 'secondary')) else {'left': 0, 'right': 0}
+        if ow == -1 and 'right' in sides and len(sides) == 1: sides = {'left': 0}
     pw = lambda o: 2.1 if o == 0 else 4.6
     lw = 3.0 if hw in ('primary', 'secondary', 'trunk') else 2.9
     tw = num(p.get('width'))
@@ -180,7 +187,7 @@ def car_profile(p, hw, line):
     return {'ow': ow, 'ln': ln, 'pl': 1 if 'left' in sides else 0, 'pr': 1 if 'right' in sides else 0,
             'po': max(sides.values()) if sides else 0, 'w': round(w, 2)}
 names = []; name_ix = {}
-roads = []; plazas = []; car_ways = []; crossings_raw = []
+roads = []; plazas = []; car_ways = []; crossings_raw = []; mways = []
 passages = []
 for f in feats:
     p = f['properties']; hw = p.get('highway'); gt = f['geometry']['type']
@@ -199,6 +206,13 @@ for f in feats:
         crossings_raw.append((proj(f['geometry']), p)); continue
     if p.get('footway') == 'sidewalk' or p.get('path') == 'sidewalk': continue
     line = proj(f['geometry'])
+    if hw in ('motorway', 'motorway_link'):  # Essingeleden and its ramps: drawn as a viaduct, kept out of the street network
+        cl = line.intersection(island.buffer(40))
+        for sg_ in ([cl] if isinstance(cl, LineString) else [q for q in getattr(cl, 'geoms', []) if isinstance(q, LineString)]):
+            if sg_.length < 2: continue
+            ln_ = int(num(p.get('lanes')) or (1 if hw == 'motorway_link' else 3))
+            mways.append({'line': sg_.simplify(.3), 'w': round(ln_ * 3.4 + 1.2, 1), 'ln': ln_, 'br': p.get('bridge') == 'yes', 'layer': int(num(p.get('layer')) or 0)})
+        continue
     clipped = line.intersection(island.buffer(3))
     segs = [clipped] if isinstance(clipped, LineString) else [s for s in getattr(clipped, 'geoms', []) if isinstance(s, LineString)]
     nm = p.get('name')
@@ -224,6 +238,28 @@ for f in feats:
         if hw == 'service': rd['sv'] = 1
         roads.append(rd)
 print('roads', len(roads), 'plazas', len(plazas), 'names', len(names), 'car ways', len(car_ways))
+# viaduct heights: bridges stand on their layer, ramps and approaches blend between their ends
+DECK = lambda layer: 4.5 + 2.6 * max(1, layer)
+_bridge_pts = [(c, DECK(m['layer'])) for m in mways if m['br'] for c in m['line'].coords]
+def _end_h(c, own):
+    best = 0
+    for q, h in _bridge_pts:
+        if abs(q[0] - c[0]) < 2.5 and abs(q[1] - c[1]) < 2.5: best = max(best, h)
+    return best
+for _pass in range(3):  # let heights travel along chains of non-bridge pieces
+    ends = {}
+    for m in mways:
+        cs = list(m['line'].coords)
+        if m['br']: m['el'] = [DECK(m['layer'])] * len(cs); continue
+        h0 = _end_h(cs[0], m); h1 = _end_h(cs[-1], m)
+        L = m['line'].length; acc = 0; el = []
+        for i, c in enumerate(cs):
+            if i: acc += math.dist(cs[i - 1], c)
+            f = acc / L if L else 0; f = f * f * (3 - 2 * f); el.append(round(h0 + (h1 - h0) * f, 2))
+        m['el'] = el
+    _bridge_pts = [(c, e) for m in mways for c, e in zip(m['line'].coords, m['el']) if e > 0]
+mways_out = [{'p': [r(v) for xy in m['line'].coords for v in xy], 'w': m['w'], 'ln': m['ln'], 'el': m['el']} for m in mways]
+print('viaduct pieces', len(mways_out), 'elevated', sum(1 for m in mways if max(m['el']) > 1))
 
 asph_parts = []
 for rd in roads:
@@ -460,13 +496,32 @@ print('spawn', spawn)
 
 # ---------------- street furniture from real tags
 park_lines = []
-for rd in roads:
+_car_lines = [(LineString([(rd['p'][i] / 10, rd['p'][i + 1] / 10) for i in range(0, len(rd['p']), 2)]), rd['w'], j) for j, rd in enumerate(roads) if rd.get('k') == 0 and rd.get('car') and len(rd['p']) >= 4]
+_car_tree = STRtree([c[0] for c in _car_lines])
+def side_clear(line, side, off, own):
+    # parked cars on this side must not stand in another carriageway (the other half of a dual carriageway, a slip road)
+    bad = n = 0
+    for k in range(int(line.length // 4) + 1):
+        d = min(line.length, k * 4 + 2); a = line.interpolate(max(0, d - .5)); b = line.interpolate(min(line.length, d + .5))
+        dx, dy = b.x - a.x, b.y - a.y; l = math.hypot(dx, dy) or 1
+        pt = Point((a.x + b.x) / 2 - dy / l * off * side, (a.y + b.y) / 2 + dx / l * off * side); n += 1
+        for qi in _car_tree.query(pt.buffer(12)):
+            ln_, w_, j = _car_lines[qi]
+            if j == own: continue
+            if ln_.distance(pt) < w_ / 2 + 1.0:
+                t = ln_.project(pt); u = ln_.interpolate(max(0, t - 1)); v = ln_.interpolate(min(ln_.length, t + 1))
+                ox, oy = v.x - u.x, v.y - u.y; ol = math.hypot(ox, oy) or 1
+                if abs(ox * dx + oy * dy) / (ol * l) > .8: bad += 1; break  # only roughly parallel roads count; crossings are fine
+    return bad <= n * .15
+_dropped = 0
+for j, rd in enumerate(roads):
     if rd.get('k') != 0 or not (rd.get('pl') or rd.get('pr')): continue
     pts = [(rd['p'][i] / 10, rd['p'][i + 1] / 10) for i in range(0, len(rd['p']), 2)]
     if LineString(pts).length < 12: continue
     for side, flag in ((1, rd.get('pl')), (-1, rd.get('pr'))):
+        if flag and not side_clear(LineString(pts), side, rd['w'] / 2 - (1.05 if rd.get('po', 0) == 0 else 2.3), j): _dropped += 1; continue
         if flag: park_lines.append({'p': [round(v, 1) for xy in pts for v in xy], 's': side, 'o': rd.get('po', 0), 'w': rd['w'], 'ow': rd.get('ow', 0), 'ln': rd.get('ln', 2), 'pl': rd.get('pl', 0), 'pr': rd.get('pr', 0)})
-print('parking lines', len(park_lines))
+print('parking lines', len(park_lines), 'dropped (in another carriageway)', _dropped)
 bikes = []
 for f in feats:
     p = f['properties']
@@ -548,6 +603,25 @@ sig_xy = [(s_[0], s_[1]) for s_ in xsig]
 graph['sig'] = [1 if deg.get(i, 0) >= 3 and any(math.dist(n, s_) < 30 for s_ in sig_xy) else 0 for i, n in enumerate(node_xy)]
 print('signalised junctions', sum(graph['sig']))
 
+# Mälarpaviljongen: the little pavilions on the quay are white glass-and-timber, not town-house render
+for f in feats:
+    p = f['properties']
+    if p.get('name') == 'Mälarpaviljongen' and f['geometry']['type'] == 'Point':
+        pv = proj(f['geometry'])
+        for b in buildings:
+            bp = Polygon([(b['p'][i] / 10, b['p'][i + 1] / 10) for i in range(0, len(b['p']), 2)])
+            if bp.distance(pv) < 25 and bp.area < 300: b['c'] = '#f3f0e6'; b['h'] = 3.6; b['l'] = 1; b['k'] = 2; b['rc'] = '#5d7f52'
+# ---------------- canopies (building=roof: the Preem forecourt) and floating piers with outdoor seating
+canopies = []; piers = []
+for f in feats:
+    p = f['properties']
+    if f['geometry']['type'] not in ('Polygon', 'MultiPolygon'): continue
+    g = proj(f['geometry']).buffer(0)
+    if p.get('building') == 'roof' and island_p.contains(g.representative_point()) and 20 < g.area < 3000:
+        for poly in polys(g.simplify(.3)): canopies.append({'p': ring(poly.exterior.coords), 'h': round(num(p.get('height')) or 5.2, 1)})
+    elif p.get('man_made') == 'pier' and island.buffer(60).contains(g.representative_point()) and g.area > 20:
+        for poly in polys(g.simplify(.3)): piers.append({'p': ring(poly.exterior.coords), 'f': 1 if p.get('floating') == 'yes' else 0, 's': 1 if p.get('leisure') == 'outdoor_seating' else 0})
+print('canopies', len(canopies), 'piers', len(piers))
 # ---------------- hand-made landmarks
 road_lines = {}
 for rd in roads:
@@ -594,6 +668,6 @@ extra_trees = [[1078 + math.cos(a) * r, 215 + math.sin(a) * r] for a, r in [(0.3
 
 out = {'island': {'p': ring(island.exterior.coords), 'o': [ring(i.coords) for i in island.interiors]},
        'buildings': buildings, 'roads': roads, 'plazas': plazas, 'areas': areas, 'names': names,
-       'trees': [r(v) for t in trees for v in t], 'benches': benches, 'spawn': spawn, 'shops': shops, 'shopSigns': shop_signs, 'places': places, 'heights': heights, 'boats': boats, 'boatPath': boat_path, 'parking': park_lines, 'asph': asph_out, 'curbs': curbs, 'crossings': crossings, 'xcross': xcross, 'xsig': xsig, 'lamps': lamps, 'doors': doors, 'signsAll': signs_all, 'stops': stops, 'graph': graph, 'junctions': [[round(x, 1), round(y, 1)] for x, y in junctions], 'bikes': bikes, 'seating': seating, 'cycle': cycle_routes, 'graves': graves, 'xtrees': [[round(x, 1), round(y, 1)] for x, y in extra_trees],
+       'trees': [r(v) for t in trees for v in t], 'benches': benches, 'spawn': spawn, 'shops': shops, 'shopSigns': shop_signs, 'places': places, 'heights': heights, 'boats': boats, 'boatPath': boat_path, 'parking': park_lines, 'asph': asph_out, 'curbs': curbs, 'crossings': crossings, 'xcross': xcross, 'xsig': xsig, 'lamps': lamps, 'doors': doors, 'signsAll': signs_all, 'stops': stops, 'graph': graph, 'junctions': [[round(x, 1), round(y, 1)] for x, y in junctions], 'bikes': bikes, 'seating': seating, 'cycle': cycle_routes, 'graves': graves, 'mways': mways_out, 'canopies': canopies, 'piers': piers, 'xtrees': [[round(x, 1), round(y, 1)] for x, y in extra_trees],
        'passages': passages, 'origin': [LON0, LAT0]}
 json.dump(out, open(OUT, 'w'), separators=(',', ':'), ensure_ascii=False)

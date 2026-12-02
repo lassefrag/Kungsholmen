@@ -192,17 +192,23 @@ function densify(pts, max) {
 const markG = new Geo(false);
 const lane0 = r => 1.05 * ((r.pr || 0) - (r.pl || 0)); // centre of the free carriageway, in the road's left-normal coordinate
 for (const r of D.roads) {
-  if (r.k === 0) { // centre line on two-way streets
-    if (r.ow || r.sv) continue;
-    const raw = P(r.p), o = lane0(r);
+  if (r.k === 0) { // centre line on two-way streets, lane lines between lanes in the same direction
+    if (r.sv) continue;
+    const raw = P(r.p), o = lane0(r), ln = Math.max(r.ow ? 1 : 2, r.ln || (r.ow ? 1 : 2));
+    const pw = (r.po ? 4.6 : 2.1), fw = Math.max(2.8 * ln, r.w - pw * ((r.pl || 0) + (r.pr || 0))), lw = fw / ln;
+    const lines = []; // [offset, solid]
+    for (let k = 1; k < ln; k++) { const centre = !r.ow && k * 2 === ln; lines.push([o + (k - ln / 2) * lw, centre && r.w >= 13]); }
+    if (!lines.length) continue;
     for (let i = 0; i < raw.length - 1; i++) {
-      const a = raw[i], b = raw[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < .5) continue; const dx = (b[0] - a[0]) / len, dy = (b[1] - a[1]) / len, ox = -dy * o, oy = dx * o;
-      const solid = r.w >= 12;
-      for (let t = solid ? 0 : 1.5; t < len - (solid ? 0 : 2); t += solid ? len : 6) {
-        const e2 = solid ? len : Math.min(len, t + 3);
-        const s0 = [a[0] + dx * t + ox, a[1] + dy * t + oy], e = [a[0] + dx * e2 + ox, a[1] + dy * e2 + oy], nx = -dy * .07, ny = dx * .07;
-        const q = [[s0[0] + nx, s0[1] + ny], [s0[0] - nx, s0[1] - ny], [e[0] - nx, e[1] - ny], [e[0] + nx, e[1] + ny]].map(p => [p[0], hAt(p[0], p[1]) + .05, -p[1]]);
-        markG.tri(q[0], q[1], q[2], DASH); markG.tri(q[0], q[2], q[3], DASH);
+      const a = raw[i], b = raw[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < .5) continue; const dx = (b[0] - a[0]) / len, dy = (b[1] - a[1]) / len;
+      for (const [lo, solid] of lines) {
+        const ox = -dy * lo, oy = dx * lo;
+        for (let t = solid ? 0 : 1; t < len - (solid ? 0 : 1); t += solid ? len : 6) {
+          const e2 = solid ? len : Math.min(len, t + 3);
+          const s0 = [a[0] + dx * t + ox, a[1] + dy * t + oy], e = [a[0] + dx * e2 + ox, a[1] + dy * e2 + oy], nx = -dy * .1, ny = dx * .1;
+          const q = [[s0[0] + nx, s0[1] + ny], [s0[0] - nx, s0[1] - ny], [e[0] - nx, e[1] - ny], [e[0] + nx, e[1] + ny]].map(p => [p[0], hAt(p[0], p[1]) + .05, -p[1]]);
+          markG.tri(q[0], q[1], q[2], DASH); markG.tri(q[0], q[2], q[3], DASH);
+        }
       }
     }
     continue;
@@ -236,6 +242,52 @@ for (const [cx, cy, a, w, kind] of D.xcross || []) {
   else if (kind === 3) for (const sgn of [-1, 1]) for (let t = -half; t < half; t += .9) quad([cx + nx * t + dx * 1.6 * sgn, cy + ny * t + dy * 1.6 * sgn], [cx + nx * (t + .45) + dx * 1.6 * sgn, cy + ny * (t + .45) + dy * 1.6 * sgn], .1, DASH);
 }
 { const m = new THREE.Mesh(markG.build(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.receiveShadow = true; scene.add(m); }
+// Essingeleden: a concrete viaduct on pillars above the streets, with ramps down; no traffic, not walkable
+const PILLARS = [];
+{
+  const G = new Geo(false), A = col('#5d636b'), C = col('#b9b6ae'), Cd = col('#9d9a93'), W_ = col('#f4f1e8');
+  for (const m of D.mways || []) {
+    const pts = P(m.p), el = m.el, n = pts.length; if (n < 2) continue;
+    const hw = m.w / 2, L = [], R = [], Y = [];
+    for (let i = 0; i < n; i++) {
+      const a = pts[Math.max(0, i - 1)], b = pts[i], d = pts[Math.min(n - 1, i + 1)];
+      let tx = d[0] - a[0], ty = d[1] - a[1]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+      L.push([b[0] - ty * hw, b[1] + tx * hw]); R.push([b[0] + ty * hw, b[1] - tx * hw]);
+      Y.push(hAt(b[0], b[1]) + Math.max(.12, el[i]));
+    }
+    const V = (p, y) => [p[0], y, -p[1]];
+    for (let i = 0; i < n - 1; i++) {
+      const y0 = Y[i], y1 = Y[i + 1];
+      G.tri(V(L[i], y0), V(R[i], y0), V(R[i + 1], y1), A); G.tri(V(L[i], y0), V(R[i + 1], y1), V(L[i + 1], y1), A); // deck
+      if (Math.max(el[i], el[i + 1]) > .6) for (const [S, sg] of [[L, 1], [R, -1]]) { // fascia below and a parapet on top
+        const a = S[i], b = S[i + 1];
+        G.tri(V(a, y0 - 1.1), V(b, y1 - 1.1), V(b, y1 + .9), Cd); G.tri(V(a, y0 - 1.1), V(b, y1 + .9), V(a, y0 + .9), Cd);
+        G.tri(V(L[i], y0 - 1.1), V(R[i + 1], y1 - 1.1), V(R[i], y0 - 1.1), C); G.tri(V(L[i], y0 - 1.1), V(L[i + 1], y1 - 1.1), V(R[i + 1], y1 - 1.1), C);
+      }
+      // lane lines on the deck
+      const a = pts[i], b = pts[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < .5) continue; const dx = (b[0] - a[0]) / len, dy = (b[1] - a[1]) / len;
+      for (let k = 1; k < m.ln; k++) { const lo = -hw + .6 + k * (m.w - 1.2) / m.ln, ox = -dy * lo, oy = dx * lo;
+        for (let t = 1; t < len - 1; t += 9) { const e2 = Math.min(len, t + 3), f0 = t / len, f1 = e2 / len, ya = y0 + (y1 - y0) * f0 + .03, yb = y0 + (y1 - y0) * f1 + .03;
+          const s0 = [a[0] + dx * t + ox, a[1] + dy * t + oy], e = [a[0] + dx * e2 + ox, a[1] + dy * e2 + oy], nx = -dy * .1, ny = dx * .1;
+          G.tri(V([s0[0] + nx, s0[1] + ny], ya), V([s0[0] - nx, s0[1] - ny], ya), V([e[0] - nx, e[1] - ny], yb), W_); G.tri(V([s0[0] + nx, s0[1] + ny], ya), V([e[0] - nx, e[1] - ny], yb), V([e[0] + nx, e[1] + ny], yb), W_); } }
+    }
+    // pillars every ~24 m where the deck is high enough to walk under
+    let acc = 12;
+    for (let i = 0; i < n - 1; i++) { const a = pts[i], b = pts[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      while (acc < len) { const f = acc / len, x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f, e = el[i] + (el[i + 1] - el[i]) * f;
+        if (e > 3 && pip(shore, x, y)) { const dx = (b[0] - a[0]) / len, dy = (b[1] - a[1]) / len, sp = m.w > 9 ? [-m.w / 4, m.w / 4] : [0];
+          for (const o of sp) PILLARS.push([x - dy * o, y + dx * o, e - 1.1]); }
+        acc += 24; }
+      acc -= len; }
+  }
+  const mesh = new THREE.Mesh(G.build(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh);
+  if (PILLARS.length) {
+    const pm = new THREE.InstancedMesh(new THREE.CylinderGeometry(.7, .8, 1, 12).translate(0, .5, 0), new THREE.MeshLambertMaterial({ color: col('#aeaba3') }), PILLARS.length);
+    const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3();
+    PILLARS.forEach((q, i) => { const g = hAt(q[0], q[1]); m4.compose(v3.set(q[0], g, -q[1]), q4, s3.set(1, q[2] + .2, 1)); pm.setMatrixAt(i, m4); });
+    pm.castShadow = true; pm.receiveShadow = true; scene.add(pm);
+  }
+}
 // kerbs along the asphalt edge
 {
   const g = new Geo(false), top = col('#d9d6cf'), side = col('#b9b5ad');
@@ -742,6 +794,7 @@ const addBox = (x, y, a, hl, hw) => { // collision rectangle, data coords, a = h
   for (let i = 0; i < 4; i++) { const e = [c[i][0], c[i][1], c[(i + 1) % 4][0], c[(i + 1) % 4][1]]; e.tree = 1; edges.push(e); gridAdd(grid, e[0], e[1], e[2], e[3], e); }
 };
 const ang = (dx, dy) => Math.atan2(dx, -dy); // rotation that points local +z along data direction (dx, dy)
+for (const q of PILLARS) addBox(q[0], q[1], 0, .8, .8);
 const inBuilding = (x, y) => near(bgrid, x, y).some(q => x >= q[0] && x <= q[2] && y >= q[1] && y <= q[3] && pip(q[4], x, y));
 const nearSign = (x, y, r) => (BUS.signs || []).some(s => Math.abs(s[0] - x) < r && Math.abs(s[1] - y) < r);
 const inBuildingQ = (x, y) => near(bgrid, x, y).some(q => x >= q[0] && x <= q[2] && y >= q[1] && y <= q[3] && pip(q[4], x, y));
@@ -959,6 +1012,27 @@ const streetTrees = [];
     B.push([x, y, ang]);
   });
   tiled(benchGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), B, b => M4.compose(V3.set(b[0], hAt(b[0], b[1]), -b[1]), Q4.setFromAxisAngle(Y_UP, b[2]), S3.set(1, 1, 1)));
+}
+{ // forecourt canopies (Preem on Norr Mälarstrand): slab on columns, pumps underneath, a price sign
+  const G = new Geo(false), white = col('#f3f2ee'), band = col('#2f8f4e'), under = col('#d9d8d2'), pumps = [], cols = [];
+  for (const c of D.canopies || []) {
+    const ring = ccw(P(c.p)), gy = Math.min(...ring.map(q => hAt(q[0], q[1]))), top = gy + c.h, bot = top - .7;
+    const tris = THREE.ShapeUtils.triangulateShape(ring.map(q => new THREE.Vector2(q[0], q[1])), []);
+    for (const t of tris) { const a = ring[t[0]], b = ring[t[1]], d = ring[t[2]]; G.tri([a[0], top, -a[1]], [b[0], top, -b[1]], [d[0], top, -d[1]], white); G.tri([a[0], bot, -a[1]], [d[0], bot, -d[1]], [b[0], bot, -b[1]], under); }
+    for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length]; G.tri([a[0], top, -a[1]], [a[0], bot, -a[1]], [b[0], bot, -b[1]], band); G.tri([a[0], top, -a[1]], [b[0], bot, -b[1]], [b[0], top, -b[1]], band); }
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; ring.forEach(q => { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); });
+    const lx = x1 - x0 > y1 - y0, n = Math.max(1, Math.round((lx ? x1 - x0 : y1 - y0) / 8));
+    for (let k = 0; k < n; k++) { const f = (k + .5) / n, x = lx ? x0 + (x1 - x0) * f : (x0 + x1) / 2, y = lx ? (y0 + y1) / 2 : y0 + (y1 - y0) * f;
+      if (!pip(ring, x, y)) continue; cols.push([x, y, gy, c.h - .7]); pumps.push([x + (lx ? 0 : 0), y, gy, lx ? 0 : Math.PI / 2]); }
+  }
+  if (G.p.length) {
+    const m = new THREE.Mesh(G.build(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; scene.add(m);
+    const lam = new THREE.MeshLambertMaterial({ vertexColors: true });
+    instanced(new THREE.BoxGeometry(.35, 1, .35).translate(0, .5, 0), new THREE.MeshLambertMaterial({ color: col('#e9e8e3') }), cols, q => M4.compose(V3.set(q[0], q[2], -q[1]), Q4.identity(), S3.set(1, q[3], 1)));
+    const pumpGeo = merged([[new THREE.BoxGeometry(2.6, .2, .9).translate(0, .1, 0), () => col('#c9c7bf')], [new THREE.BoxGeometry(.7, 1.7, .5).translate(-.75, 1.05, 0), () => col('#f4f3ef')], [new THREE.BoxGeometry(.72, .35, .52).translate(-.75, 1.75, 0), () => col('#2f8f4e')], [new THREE.BoxGeometry(.7, 1.7, .5).translate(.75, 1.05, 0), () => col('#f4f3ef')], [new THREE.BoxGeometry(.72, .35, .52).translate(.75, 1.75, 0), () => col('#2f8f4e')]]);
+    instanced(pumpGeo, lam, pumps, q => M4.compose(V3.set(q[0], q[2], -q[1]), Q4.setFromAxisAngle(Y_UP, q[3]), S3.set(1, 1, 1)));
+    pumps.forEach(q => addBox(q[0], q[1], q[3] + Math.PI / 2, .5, 1.35)); cols.forEach(q => addBox(q[0], q[1], 0, .25, .25));
+  }
 }
 { // gravestones in the churchyard: three shapes, rows facing south
   const st = c => () => col(c);
@@ -1232,10 +1306,15 @@ function segHit(ax, ay, bx, by) {
   return best;
 }
 const free = (x, y) => pip(shore, x, y) && nearRoad(x, y) && !near(bgrid, x, y).some(b => x >= b[0] - 1 && x <= b[2] + 1 && y >= b[1] - 1 && y <= b[3] + 1 && (pip(b[4], x, y) || pip(b[4], x + .8, y) || pip(b[4], x - .8, y) || pip(b[4], x, y + .8) || pip(b[4], x, y - .8)));
-function findFree(x, y) {
-  if (free(x, y)) return [x, y];
-  for (let r = 2; r < 200; r += 2) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (free(px, py)) return [px, py]; }
-  return spawn;
+// a spot is clear when no wall, fence, parked car or moving vehicle is within reach
+const clearOfEdges = (x, y, r = .75) => !near(grid, x, y).some(e => { if (e.gap) return false; const ex = e[2] - e[0], ey = e[3] - e[1], l2 = ex * ex + ey * ey || 1, t = Math.max(0, Math.min(1, ((x - e[0]) * ex + (y - e[1]) * ey) / l2)); return Math.hypot(x - e[0] - ex * t, y - e[1] - ey * t) < r; });
+const clearOfVehicles = (x, y) => { try { const q = { x, y }; pushOutOfVehicles(q, .9); return Math.hypot(q.x - x, q.y - y) < .01; } catch (e) { return true; } }; // traffic may not exist yet
+const offCarriageway = (x, y) => { const nr = nearestRoad(x, y, [0]); return !nr || nr.d > nr.w / 2 + .4; };
+function findFree(x, y, opts = {}) {
+  const ok = (px, py) => free(px, py) && clearOfEdges(px, py) && clearOfVehicles(px, py) && (!opts.sidewalk || offCarriageway(px, py));
+  if (ok(x, y)) return [x, y];
+  for (let r = 1; r < 200; r += 1) for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (ok(px, py)) return [px, py]; }
+  return opts.sidewalk ? findFree(x, y) : spawn;
 }
 function teleport(x, y) { const [fx, fy] = findFree(x, y); pos.set(fx, fy); snapCam = true; updateSign(); drawMini(); }
 
@@ -1950,12 +2029,18 @@ const BUS = await (await fetch('buses.json')).json().catch(() => ({ lines: [], s
         let dwell = -1; for (let i = 1; i < l.K.length; i++) if (tau <= l.K[i][0]) { if (l.K[i - 1][1] === l.K[i][1] && i > 1) dwell = stopAtS(l, l.K[i][1]); break; }
         const e = { x, y, hx: q[2], hy: q[3], len: 12, l, id, s, dwell };
         list.push(e); if (mine) riding = e;
+        // speed follows traffic smoothly (no stop-go every other frame); a bus never waits for cars more than a few seconds
+        if (!l.vel) l.vel = new Map(), l.jam = new Map();
+        let v = l.vel.has(id) ? l.vel.get(id) : 1, want = 1;
         if (dwell < 0) {
           const fx = px - x, fy = py - y, ahead = fx * q[2] + fy * q[3], lat = Math.abs(fx * ox + fy * oy);
-          let wait = !mine && !ride.bus && ahead > 0 && ahead < 10 && lat < 2;
-          if (traffic.blocked && traffic.blocked(x + q[2] * 2, y + q[3] * 2, q[2], q[3], 12, null) < 3.5) wait = true;
-          if (wait) l.delays.set(id, delay + dt);
+          if (!mine && !ride.bus && ahead > 0 && ahead < 12 && lat < 2) want = Math.max(0, (ahead - 4) / 8);
+          const jam = l.jam.get(id) || 0;
+          if (jam < 5 && traffic.blocked) { const gap = traffic.blocked(x + q[2] * 2, y + q[3] * 2, q[2], q[3], 14, null); if (gap < 9) { want = Math.min(want, Math.max(0, (gap - 3) / 6)); } }
+          l.jam.set(id, want < .3 ? (jam + dt >= 5 ? 9 : jam + dt) : Math.max(0, jam - dt * .5)); // stuck 5 s: drive on for 8 s
         }
+        v += (want - v) * Math.min(1, dt * (want < v ? 4 : 1.6)); l.vel.set(id, v);
+        if (v < .999) l.delays.set(id, delay + dt * (1 - v));
         const b = getBus(l);
         if (b.key !== l.ref + l.to) { b.key = l.ref + l.to; b.front.material.map = sign(l, 256, 52); b.side.material.map = sign(l, 256, 44); b.front.material.needsUpdate = b.side.material.needsUpdate = true; }
         b.g.position.set(x, hAt(x, y), -y); b.g.rotation.y = Math.atan2(q[2], q[3]) * -1 + Math.PI;
@@ -2319,6 +2404,30 @@ const seats = []; // [x, y, angle] chairs people can sit on
   instanced(tGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), tables, t => M4.compose(V3.set(t[0], hAt(t[0], t[1]), -t[1]), Q4.identity(), S3.set(1, 1, 1)));
   instanced(cGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), chairs, c => M4.compose(V3.set(c[0], hAt(c[0], c[1]), -c[1]), Q4.setFromAxisAngle(Y_UP, c[2]), S3.set(1, 1, 1)), (c, i) => col(['#c8553d', '#3f6e4f', '#2f4a63', '#e3a63b'][Math.floor(hash(Math.floor(c[0] * 7)) * 4)]));
   for (const t of tables) { const e = [t[0] - .3, t[1], t[0] + .3, t[1]]; e.tree = 1; edges.push(e); gridAdd(grid, e[0], e[1], e[2], e[3], e); }
+  // floating piers (Mälarpaviljongen): a wooden deck on the water with tables, parasols and planters
+  { const G = new Geo(false), wood = col('#b98b5e'), side = col('#7d5a3c'), DY = .5, ptab = [], pch = [], plant = [], para = [];
+    for (const pr of D.piers || []) {
+      const ring = ccw(P(pr.p)); const tris = THREE.ShapeUtils.triangulateShape(ring.map(q => new THREE.Vector2(q[0], q[1])), []);
+      for (const t of tris) G.tri([ring[t[0]][0], DY, -ring[t[0]][1]], [ring[t[1]][0], DY, -ring[t[1]][1]], [ring[t[2]][0], DY, -ring[t[2]][1]], wood);
+      for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length]; G.tri([a[0], DY, -a[1]], [b[0], -.2, -b[1]], [b[0], DY, -b[1]], side); G.tri([a[0], DY, -a[1]], [a[0], -.2, -a[1]], [b[0], -.2, -b[1]], side); }
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; ring.forEach(q => { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); });
+      if (pr.s) for (let x = x0 + 2; x < x1 - 1.5; x += 3.2) for (let y = y0 + 2; y < y1 - 1.5; y += 3.2) {
+        if (!pip(ring, x, y) || !pip(ring, x + 1.2, y) || !pip(ring, x - 1.2, y) || !pip(ring, x, y + 1.2) || !pip(ring, x, y - 1.2)) continue;
+        const k = hash(Math.round(x * 3 + y * 7)); if (k < .18) { plant.push([x, y]); continue; }
+        ptab.push([x, y]); if (k > .6) para.push([x, y, Math.floor(k * 6)]);
+        for (const sg of [-1, 1]) pch.push([x + .55 * sg, y, ang(-sg, 0)]);
+      }
+      for (let i = 0; i < ring.length; i += 2) plant.push([ring[i][0] + (ring[(i + 1) % ring.length][0] - ring[i][0]) * .5, ring[i][1] + (ring[(i + 1) % ring.length][1] - ring[i][1]) * .5, 1]);
+    }
+    if (G.p.length) { const m = new THREE.Mesh(G.build(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.receiveShadow = true; scene.add(m);
+      const lam = new THREE.MeshLambertMaterial({ vertexColors: true });
+      instanced(tGeo, lam, ptab, t => M4.compose(V3.set(t[0], DY, -t[1]), Q4.identity(), S3.set(1, 1, 1)));
+      instanced(cGeo, lam, pch, c => M4.compose(V3.set(c[0], DY, -c[1]), Q4.setFromAxisAngle(Y_UP, c[2]), S3.set(1, 1, 1)), () => col('#f4f1ea'));
+      const RB = ['#e8504a', '#f39a3a', '#f4d34a', '#5cb85c', '#3d8fd6', '#8e5cc2']; // the rainbow parasols
+      instanced(merged([[new THREE.ConeGeometry(1.25, .55, 10).translate(0, 2.45, 0), () => col('#ffffff')], [new THREE.CylinderGeometry(.03, .03, 2.4, 6).translate(0, 1.2, 0), () => col('#e9e4d8')]]), lam, para, q => M4.compose(V3.set(q[0], DY, -q[1]), Q4.identity(), S3.set(1, 1, 1)), q => col(RB[q[2]]));
+      instanced(merged([[new THREE.BoxGeometry(.9, .5, .9).translate(0, .25, 0), () => col('#8a6a4a')], [new THREE.IcosahedronGeometry(.62, 0).translate(0, .85, 0), () => col('#4e8a43')], [new THREE.IcosahedronGeometry(.3, 0).translate(.25, 1.25, .1), () => col('#e86fa0')]]), lam, plant, q => M4.compose(V3.set(q[0], DY, -q[1]), Q4.setFromAxisAngle(Y_UP, hash(q[0]) * 6), S3.set(1, 1, 1)));
+    }
+  }
 }
 
 // ---------- people who stay put: at bus stops, on benches, at café tables
@@ -2515,6 +2624,7 @@ function pollPad() {
   }
 }
 // ---------- loop
+let stuckT = 0, stuckLog = [];
 let todT = 0, heading = 0, walkT = 0, speedNow = 0, last = performance.now(), signT = 0, pY = hAt(pos.x, pos.y);
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 68 : 55; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
@@ -2547,8 +2657,13 @@ function frame(now) {
     const dx = (fx * my + fy * mx) / ml, dy = (fy * my - fx * mx) / ml;
     let dh = Math.atan2(dx, dy) - heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); heading += dh * Math.min(1, dt * 12);
     const stepLen = speedNow * dt, n = Math.max(1, Math.ceil(stepLen / .22)), rr = ride.on || ride.voi ? .55 : .38;
+    const x0 = pos.x, y0 = pos.y;
     for (let k = 0; k < n; k++) { pos.x += dx * stepLen / n; pos.y += dy * stepLen / n; if (!ride.bus) { collide(pos, rr); pushOutOfVehicles(pos, rr); } }
-  }
+    // stuck guard: pushing for a second without getting anywhere means we are boxed in; hop to the nearest clear spot
+    stuckT = Math.hypot(pos.x - x0, pos.y - y0) < stepLen * .15 && stepLen > .01 ? stuckT + dt : Math.max(0, stuckT - dt * 2);
+    if (stuckT > 1.2) { stuckT = 0; stuckLog.push(now); stuckLog = stuckLog.filter(t => now - t < 8000);
+      if (stuckLog.length >= 3 || !clearOfEdges(pos.x, pos.y, rr * .9) || !clearOfVehicles(pos.x, pos.y)) { const [fx, fy] = findFree(pos.x, pos.y, { sidewalk: !ride.on }); pos.x = fx; pos.y = fy; stuckLog = []; } }
+  } else stuckT = 0;
   const gy = hAt(pos.x, pos.y); pY = snapCam ? gy : pY + (gy - pY) * Math.min(1, dt * 12);
   walkT += dt * (ride.on ? speedNow * .8 : ride.voi ? 0 : Math.min(speedNow, 10.5) * 1.45);
   if (ride.mesh) ride.mesh.position.y = parts.char ? 0 : -.2;
@@ -2581,6 +2696,7 @@ requestAnimationFrame(frame);
 
 window.__k = { pos, teleport, soon: () => window.__dbgSoon(), dbgStops: () => window.__dbgStops(), setSeason: x => { season.s = x; applySeason(); }, traffic, parkedN: () => window.__nCars, dbg: { scene, CAR_TYPES, THREE, carBodyMat, carDetMat, hAt, col },  nearBike: () => { let b = null, d = 1e9; for (const q of parkedBikes) { const e = Math.hypot(q.x - pos.x, q.y - pos.y); if (e < d) { d = e; b = q; } } return b; }, ride, setTime: h => { clock.t = h; applyTime(); }, clock, nBoxes: () => boxes.length, view: (y, p, d) => { yaw = y; pitch = p; dist = d; } };
 function enterWorld(help = true) {
+  { const [fx, fy] = findFree(pos.x, pos.y); pos.set(fx, fy); } // never start inside a stall, hedge or car
   playing = true; $('title').style.display = 'none'; sign.style.opacity = 1;
   if (!isTouch && help) $('help').style.display = 'block';
   yaw = 0.6; snapCam = true; updateSign(); drawMini();
@@ -2592,7 +2708,7 @@ window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, rid
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=9'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const mod = await import('./missions.js?v=10'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
 go.disabled = false; go.textContent = '🚶 Fri promenad';
 go.focus();
 }
