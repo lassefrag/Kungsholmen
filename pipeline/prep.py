@@ -461,8 +461,16 @@ _lmt = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lm', 'trees.jso
 if os.path.exists(_lmt):
     # the real trees from the laser scan (lm/trees.py): where they stand, how tall, how wide
     trees = []; tree_sz = []
+    # roof edges and eaves just outside a footprint read as tall, narrow "trees" standing on the pavement
+    _bp = [Polygon([(b['p'][i] / 10, b['p'][i + 1] / 10) for i in range(0, len(b['p']), 2)]).buffer(0) for b in buildings]
+    _bh = [b['h'] + b.get('rr', 0) for b in buildings]; _bt = STRtree(_bp); _roofy = 0; _echoes = []
+    def _roof_echo(x, y, h, rad):
+        if h <= 9 or rad > 5: return False
+        pt = Point(x, y)
+        return any((d < 2.5 and h >= .4 * _bh[i]) or (d < 4 and h >= .78 * _bh[i]) for i in _bt.query(pt.buffer(4)) for d in (_bp[i].distance(pt),))
     for x, y, h, rad, *_ in json.load(open(_lmt)):
         if not ok(x, y): continue
+        if _roof_echo(x, y, h, rad): _roofy += 1; _echoes.append((x, y)); continue
         if road_buf.contains(Point(x, y)):  # crown over a path or street: the trunk stands beside it
             for d in (1.2, 2.4):
                 cand = [(x + dx * d, y + dy * d) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (.7, .7), (-.7, .7), (.7, -.7), (-.7, -.7))]
@@ -470,7 +478,7 @@ if os.path.exists(_lmt):
                 if cand: x, y = cand[0]; break
             else: continue
         trees.append((x, y)); tree_sz.append((h, rad))
-    print('trees from laser scan', len(trees))
+    print('trees from laser scan', len(trees), 'roof echoes dropped', _roofy); json.dump(_echoes, open('/tmp/echoes.json', 'w'))
 else:
     for w_ in woods: scatter(w_, 6.5, 0.9)
     for pk in parks_geo: scatter(pk, 10, 0.6)
@@ -713,10 +721,9 @@ KK_LOOK = [
     ((1382, -234), {'c': '#b8443b', 'rc': '#8f3730'}),                      # Rådhuset metro entrance, red pavilion
     ((1528, -324), {'c': '#e9d59c'}),                                       # yellow classical house facing the church street
     ((1532, -307), {'c': '#efebe2'}),                                       # white 1930s house with balconies
-    ((1522, -346), {'c': '#f1ece1', 'rc': '#33373b'}),                      # white house with gable and oculus
-    ((1536, -352), {'c': '#eee5d3', 'rc': '#2e3236'}),                      # cream house, black mansard
-    ((1561, -342), {'c': '#e9a46f', 'rc': '#2e3236'}),                      # orange house, black mansard and corner tower
-    ((1488, -284), {'c': '#ece8de'}), ((1481, -318), {'c': '#ece5d4'}),     # white houses with green balconies (west side of the church street)
+    ((1488, -284), {'c': '#f1ece1', 'rc': '#33373b'}),                      # Kungsklippan 5: white, gable with an oculus, cream part with black mansard
+    ((1453, -279), {'c': '#e9a46f', 'rc': '#2e3236', 'ctw': 'w'}),           # Kungsklippan 7-9 (opposite nr 12): orange, black mansard, corner tower at the west end
+    ((1481, -318), {'c': '#ece5d4'}),                                       # white house with green balconies (west side of the church street)
 ]
 for b in buildings:
     pts = [(b['p'][i] / 10, b['p'][i + 1] / 10) for i in range(0, len(b['p']), 2)]
@@ -751,8 +758,37 @@ _deck = unary_union([m['line'].buffer(m['w'] / 2 + 1.5) for m in mways if max(m[
 if not _deck.is_empty and tree_sz is not None:
     _dp = prep(_deck); keep = [i for i, t in enumerate(trees) if not _dp.contains(Point(t))]
     print('trees under viaducts removed', len(trees) - len(keep)); trees = [trees[i] for i in keep]; tree_sz = [tree_sz[i] for i in keep]
+# ---------------- the lilac park on Kungsklippan, planted from Lars's photo: the laser scan misses lilacs and the
+# pollarded limes (too low, bare in April). Pink lilac thicket at the west end, dark purple and white lilacs through the
+# middle, small white tree lilacs along the north edge and a few knobbly pollarded limes.
+lilacs = []
+for a in areas:
+    if a['c'] != 'park': continue
+    pg = Polygon([(a['p'][i] / 10, a['p'][i + 1] / 10) for i in range(0, len(a['p']), 2)])
+    if not pg.contains(Point(1474, -257)) or pg.area > 3000: continue
+    a['hp'] = 1
+    rc = list(pg.minimum_rotated_rectangle.exterior.coords)[:4]
+    e0 = (rc[1][0] - rc[0][0], rc[1][1] - rc[0][1]); e1 = (rc[2][0] - rc[1][0], rc[2][1] - rc[1][1])
+    if math.hypot(*e0) < math.hypot(*e1): rc = rc[1:] + rc[:1]
+    # long axis west to east, cross axis north to south
+    pts = sorted(rc, key=lambda p: p[0]); w2 = sorted(pts[:2], key=lambda p: -p[1]); e2 = sorted(pts[2:], key=lambda p: -p[1])
+    NW, SW, NE = w2[0], w2[1], e2[0]
+    def at(s_, t_):
+        x = NW[0] + (NE[0] - NW[0]) * s_ + (SW[0] - NW[0]) * t_; y = NW[1] + (NE[1] - NW[1]) * s_ + (SW[1] - NW[1]) * t_
+        return round(x, 1), round(y, 1)
+    PLAN = [  # s along, t across, kind (0 dark purple, 1 pale pink-lilac, 2 white), form (0 bush, 1 tree lilac), size
+        (.06, .72, 1, 0, 1.15), (.12, .52, 1, 0, 1.0), (.15, .86, 1, 0, 1.2), (.22, .68, 1, 0, 1.1), (.28, .88, 1, 0, 1.05), (.34, .74, 1, 0, .9),
+        (.07, .36, 2, 0, .75), (.40, .30, 0, 0, 1.2), (.47, .44, 0, 0, 1.15), (.58, .80, 0, 0, 1.25), (.84, .55, 0, 0, 1.0), (.27, .34, 0, 0, .95),
+        (.36, .14, 2, 1, 1.0), (.56, .18, 2, 1, .95), (.70, .30, 2, 1, 1.05), (.76, .62, 2, 1, .9), (.92, .30, 2, 1, .95), (.96, .72, 2, 1, .85),
+    ]
+    for i, (s_, t_, k_, f_, z_) in enumerate(PLAN):
+        x, y = at(s_, t_); lilacs.append([x, y, k_, f_, z_, round((i * 2.39) % 6.28, 2)])
+    if tree_sz is not None:
+        for s_, t_ in ((.10, .14), (.19, .40), (.48, .10), (.66, .55), (.88, .12)):  # pollarded limes
+            x, y = at(s_, t_); trees.append((x, y)); tree_sz.append((4.6, 1.5))
+    print('lilac park planted', len(lilacs))
 out = {'island': {'p': ring(island.exterior.coords), 'o': [ring(i.coords) for i in island.interiors]},
        'buildings': buildings, 'roads': roads, 'plazas': plazas, 'areas': areas, 'names': names,
        'trees': [r(v) for t in trees for v in t], 'benches': benches, 'spawn': spawn, 'shops': shops, 'shopSigns': shop_signs, 'places': places, 'heights': heights, 'boats': boats, 'boatPath': boat_path, 'parking': park_lines, 'asph': asph_out, 'curbs': curbs, 'crossings': crossings, 'xcross': xcross, 'xsig': xsig, 'lamps': lamps, 'doors': doors, 'signsAll': signs_all, 'stops': stops, 'graph': graph, 'junctions': [[round(x, 1), round(y, 1)] for x, y in junctions], 'bikes': bikes, 'seating': seating, 'cycle': cycle_routes, 'graves': graves, 'mways': mways_out, 'canopies': canopies, 'piers': piers, 'xtrees': [] if tree_sz is not None else [[round(x, 1), round(y, 1)] for x, y in extra_trees], **({'tsz': [round(v * 10) for t in tree_sz for v in t]} if tree_sz is not None else {}),
-       'passages': passages, 'origin': [LON0, LAT0]}
+       'passages': passages, 'lilacs': lilacs, 'origin': [LON0, LAT0]}
 json.dump(out, open(OUT, 'w'), separators=(',', ':'), ensure_ascii=False)

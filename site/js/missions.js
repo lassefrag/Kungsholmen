@@ -808,7 +808,9 @@ export async function init(K) {
   const hMenu = el('button', 'rmenu', 'chip', '☰ Meny'); hMenu.addEventListener('click', () => { if (MOD) return; openModal({ title: 'Meny', opts: [
     { label: '🎉 Kungsholmen-rundan', pick: () => { closeModal(); hMenu.style.display = 'none'; openSetup(); } },
     { label: '🏆 Topplista', pick: () => showTop() }, { label: '⚙️ Inställningar', pick: () => settingsMenu() },
+    ...(window.__owMenu ? window.__owMenu() : []),
     { label: '🏠 Till startskärmen', pick: () => { location.reload(); } }, { label: '↩️ Tillbaka', pick: closeModal }] }); });
+  window.__ui = { openModal, closeModal, toast, sfx, kr, RUN, isModal: () => !!MOD, keyName, keysLine };
   // the free walk shows the menu chip; music follows the settings
   const goBtn = $('go'); goBtn.addEventListener('click', () => { hMenu.style.display = 'block'; setTimeout(applySound, 300); });
 

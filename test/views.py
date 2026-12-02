@@ -18,6 +18,7 @@ async def main():
         await pg.evaluate("document.querySelectorAll('#menuext button, #card button').forEach(b=>{ if(/Fri promenad/.test(b.textContent)) b.click(); })"); await pg.wait_for_timeout(2500)
         await pg.evaluate("__k.setTime(13)")
         for v in V:
+            if len(v) > 6: await pg.evaluate(f"window.__ctx.setSeason('{v[6]}')"); await pg.wait_for_timeout(800)
             await pg.evaluate(f"__k.teleport({v[1]},{v[2]})"); await pg.wait_for_timeout(600)
             await pg.evaluate(f"__k.view({v[3]},{v[4]},{v[5]})")
             await pg.evaluate(f"(() => {{ let now = performance.now() / 1000; for (let i = 0; i < 1800; i++) {{ now += 1 / 30; window.__buses(1 / 30, {v[1]}, {v[2]}); window.__traffic(1 / 30, {v[1]}, {v[2]}, now, window.__busList); }} }})()")

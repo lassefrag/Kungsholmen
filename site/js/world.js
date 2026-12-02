@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import * as SkeletonUtils from '../utils/SkeletonUtils.js';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initCharacters } from './characters.js?v=15';
+import { initCharacters } from './characters.js?v=16';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -464,12 +464,13 @@ const landmarkJobs = [];
 const NMS_E = TS && !GOLD ? ['#f4a27f', '#f7c58a', '#f2b5a4', '#f5d79a', '#e98f7a', '#f6c2a2'] : ['#d9573f', '#e07b4a', '#f0b25a', '#e89a6a', '#c8463a', '#f2c46d', '#e48a5f', '#d96b4c'];
 const NMS_W = ['#f0d48a', '#efe6cf', '#f3dca0', '#ebe3cf', '#f2cf7f'];
 const GRUB = ['#e8955a', '#f4f0e8', '#efc56a', '#d9644f', '#e9a77d', '#f1ddb0'];
-const kkJobs = [], radhusJobs = [];
+const kkJobs = [], radhusJobs = [], ctwJobs = [];
 for (const b of D.buildings) {
   const outer = P(b.p), holes = b.o.map(P), rings = [outer, ...holes];
   const party = new Set(b.pe || []), s = b.s, A = Math.abs(area2(outer)), L = b.lm;
   if (L === 'kkyrka') { for (let i = 0; i < outer.length; i++) { const a = outer[i], c = outer[(i + 1) % outer.length]; edges.push([a[0], a[1], c[0], c[1]]); } kkJobs.push({ outer }); continue; } // modelled by hand below
   if (b.twr === 'radhus') radhusJobs.push({ outer });
+  if (b.ctw) ctwJobs.push({ outer, b });
   let cxB = 0, cyB = 0; outer.forEach(p => { cxB += p[0]; cyB += p[1]; }); cxB /= outer.length; cyB /= outer.length;
   let st = b.st, h = b.h, lv = Math.max(1, b.l), bay = TS ? 4.2 : 3;
   const tower = !L && b.h > 40 && A < 420;
@@ -816,7 +817,8 @@ const parks = D.areas.filter(a => a.n).map(a => { const r = P(a.p); let x0 = 1e9
 const addBox = (x, y, a, hl, hw) => { // collision rectangle, data coords, a = heading of local +z
   const fx = Math.sin(a), fy = -Math.cos(a), rx = -fy, ry = fx;
   const c = [[hl, hw], [hl, -hw], [-hl, -hw], [-hl, hw]].map(([l, w]) => [x + fx * l + rx * w, y + fy * l + ry * w]);
-  for (let i = 0; i < 4; i++) { const e = [c[i][0], c[i][1], c[(i + 1) % 4][0], c[(i + 1) % 4][1]]; e.tree = 1; edges.push(e); gridAdd(grid, e[0], e[1], e[2], e[3], e); }
+  const out = []; for (let i = 0; i < 4; i++) { const e = [c[i][0], c[i][1], c[(i + 1) % 4][0], c[(i + 1) % 4][1]]; e.tree = 1; edges.push(e); gridAdd(grid, e[0], e[1], e[2], e[3], e); out.push(e); }
+  return out;
 };
 const ang = (dx, dy) => Math.atan2(dx, -dy); // rotation that points local +z along data direction (dx, dy)
 for (const q of PILLARS) addBox(q[0], q[1], 0, .8, .8);
@@ -918,6 +920,7 @@ const crownMat = fade(new THREE.MeshLambertMaterial({ vertexColors: true }));
 const TINT = new THREE.Color();
 const SNOW = { value: 0 };
 function addSnow(m) {
+  if (m.userData.snowy) return m; m.userData.snowy = true; // once per material, or the shader gets the snow code twice
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     if (prev) prev(sh, r);
@@ -954,6 +957,7 @@ const SEASON_CROWN = {
   host: ['#e8a33a', '#d9782f', '#f0c64a', '#c4552e', '#b9b04a', '#e9b84a', '#9fb34a'],
   vinter: ['#6fae5b'] };
 const treeSets = { crowns: [], bare: [], items: { lind: [], bjork: [] } };
+const LILAC = { var: ['#7b3f7c', '#c99be0', '#fffdf4'], sommar: ['#4c8743', '#58904a', '#4f8a45'], host: ['#8d9a47', '#a2a04c', '#7f9142'], sets: [] };
 // ---------- Kungsholms kyrka (1688), modelled from Lars's photos: a Greek cross in pale yellow with grey pilasters and
 // tall arched windows, hipped copper roofs on the four arms, a square drum with a balustrade, a low octagonal copper dome,
 // and on top a dark bronze tower with a copper bell cap, gilded clocks and balls, an open lantern and a spire.
@@ -1066,6 +1070,23 @@ for (const job of radhusJobs) {
   add(new THREE.ConeGeometry(1.6, 2.6, 8), copper, H1 + 13.5);
   add(new THREE.SphereGeometry(.35, 10, 8), gold, H1 + 15);
   add(new THREE.CylinderGeometry(.05, .07, 2, 6), gold, H1 + 16.1);
+}
+// ---------- corner towers on jugend houses (Kungsklippan 7-9): an orange shaft, a black lantern with arched windows and a dark cupola
+for (const job of ctwJobs) {
+  const o = job.outer, b = job.b; let best = o[0], bv = -1e9; for (const p of o) { const v = -p[0] + p[1]; if (v > bv) { bv = v; best = p; } }
+  let cx = 0, cy = 0; o.forEach(p => { cx += p[0]; cy += p[1]; }); cx /= o.length; cy /= o.length;
+  const dx = cx - best[0], dy = cy - best[1], dl = Math.hypot(dx, dy) || 1, tx = best[0] + dx / dl * 3.2, ty = best[1] + dy / dl * 3.2;
+  const base = hAt(tx, ty), top = b.h + (b.rr || 0), g = new THREE.Group(); g.position.set(tx, base, -ty); scene.add(g);
+  const add = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+  const wallM = new THREE.MeshLambertMaterial({ color: col(b.c || '#e9a46f') }), dark = new THREE.MeshLambertMaterial({ color: col('#2e3236'), flatShading: true });
+  add(new THREE.BoxGeometry(5, top + 2.5, 5), wallM, (top + 2.5) / 2);
+  add(new THREE.BoxGeometry(5.4, .35, 5.4), new THREE.MeshLambertMaterial({ color: col('#f2ede2') }), top + 2.7);
+  const winT = tex(x => { x.fillStyle = '#2e3236'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#f4f1e8'; x.beginPath(); x.moveTo(20, 56); x.lineTo(20, 26); x.arc(32, 26, 12, Math.PI, 0); x.lineTo(44, 56); x.fill(); x.fillStyle = '#41505a'; x.beginPath(); x.moveTo(23, 53); x.lineTo(23, 27); x.arc(32, 27, 9, Math.PI, 0); x.lineTo(41, 53); x.fill(); });
+  winT.wrapS = winT.wrapT = THREE.ClampToEdgeWrapping;
+  add(new THREE.CylinderGeometry(2.1, 2.3, 3.2, 8, 1).rotateY(Math.PI / 8), [new THREE.MeshLambertMaterial({ map: winT }), dark, dark], top + 4.5);
+  add(new THREE.CylinderGeometry(2.6, 2.6, .3, 8).rotateY(Math.PI / 8), dark, top + 6.2);
+  add(new THREE.LatheGeometry([[2.4, 0], [2.3, .8], [1.7, 1.6], [.8, 2.2], [.3, 2.6], [.15, 3.0]].map(p => new THREE.Vector2(p[0], p[1])), 8).rotateY(Math.PI / 8), dark, top + 6.35);
+  add(new THREE.SphereGeometry(.22, 8, 6), dark, top + 9.5);
 }
 const streetTrees = [];
 {
@@ -1200,7 +1221,7 @@ const streetTrees = [];
     if (a.c !== 'park') return;
     const r = P(a.p), A = Math.abs(area2(r)), sgn = area2(r) > 0 ? 1 : -1;
     const per = r.reduce((t, p, i) => t + Math.hypot(r[(i + 1) % r.length][0] - p[0], r[(i + 1) % r.length][1] - p[1]), 0);
-    if (A / per > 6 && A > 600) for (let i = 0; i < r.length; i++) {
+    if (A / per > 6 && A > 600 && !a.hp) for (let i = 0; i < r.length; i++) {
       const p0 = r[i], p1 = r[(i + 1) % r.length], len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); if (len < 3) continue;
       const nx = -(p1[1] - p0[1]) / len * sgn, ny = (p1[0] - p0[0]) / len * sgn; // inward normal
       const n = Math.floor(len / 3.5);
@@ -1214,7 +1235,7 @@ const streetTrees = [];
         hedges.push([x, y, Math.atan2(p1[0] - p0[0], -(p1[1] - p0[1])) + Math.PI / 2, len / n + .15, ai]);
       }
     }
-    if (A > 1500) {
+    if (A > 1500 && !a.hp) {
       let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; r.forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
       let want = Math.min(4, Math.floor(A / 3500) + 1), tries = 0;
       while (want > 0 && tries++ < 60) {
@@ -1243,6 +1264,28 @@ const streetTrees = [];
   tiled(new THREE.CylinderGeometry(1.12, 1.12, .2, 20).translate(0, .08, 0), new THREE.MeshLambertMaterial({ color: 0xb9b2a5 }), beds, b => M4.compose(V3.set(b[0], hAt(b[0], b[1]), -b[1]), Q4.identity(), S3.set(b[2], 1, b[2])), null, { cast: false });
   tiled(new THREE.IcosahedronGeometry(.2, 0).translate(0, .38, 0), new THREE.MeshLambertMaterial({ flatShading: true }), flowers, f => M4.compose(V3.set(f[0], hAt(f[0], f[1]), -f[1]), Q4.identity(), S3.set(1, 1, 1)), f => f[2], { cast: false });
   tiled(TREE_GEO.buske, treeMat, bushes, b => { const s = .7 + b[2] * .6; M4.compose(V3.set(b[0], hAt(b[0], b[1]) - .05, -b[1]), Q4.setFromAxisAngle(Y_UP, b[2] * 6.28), S3.set(s, s, s)); });
+}
+
+{ // lilacs (Kungsklippan's lilac park): multi-stemmed bushes and small tree lilacs; they bloom purple, pale lilac and white in spring
+  const L = D.lilacs || []; if (L.length) {
+    const brown = grad('#4e3a2c', '#6b5240', 0, 2), gray = (y0, y1) => grad('#b9b9b9', '#ffffff', y0, y1);
+    const stems = [], stemsT = [];
+    for (let i = 0; i < 6; i++) { const a = i * 1.05, t = .28 + (i % 3) * .08; stems.push([new THREE.CylinderGeometry(.04, .08, 2.4, 5).translate(0, 1.2, 0).rotateZ(t).rotateY(a), brown]); }
+    stemsT.push([new THREE.CylinderGeometry(.11, .16, 2.4, 6).translate(0, 1.2, 0), brown]);
+    for (let i = 0; i < 4; i++) stemsT.push([new THREE.CylinderGeometry(.04, .07, 1.2, 5).translate(0, .6, 0).rotateZ(.6).rotateY(i * 1.57 + .4).translate(0, 2.2, 0), brown]);
+    const GEO = [
+      { stem: merged(stems), crown: merged([[blob(1.25, .7, 2.1, .3, .9), gray(1, 3.4)], [blob(1.2, -.8, 2.3, -.2, .9), gray(1, 3.6)], [blob(1.05, .1, 3.1, .5, .9), gray(2, 4.1)], [blob(1.1, -.2, 1.9, -1.0, .9), gray(.8, 3.2)], [blob(1.0, .4, 2.0, 1.1, .9), gray(.8, 3.2)], [blob(.9, -.3, 3.3, -.4, .9), gray(2, 4.2)]]), r: .8 },
+      { stem: merged(stemsT), crown: merged([[blob(1.35, 0, 3.4, 0, .85), gray(2.3, 4.6)], [blob(.95, .8, 3.1, .4, .85), gray(2.3, 4)], [blob(.95, -.7, 3.2, -.5, .85), gray(2.3, 4.1)], [blob(.8, .1, 4.2, -.2, .85), gray(3.3, 4.9)]]), r: .3 }];
+    for (let f = 0; f < 2; f++) {
+      const items = L.filter(l => l[3] === f); if (!items.length) continue;
+      const place = l => M4.compose(V3.set(l[0], hAt(l[0], l[1]) - .05, -l[1]), Q4.setFromAxisAngle(Y_UP, l[5]), S3.set(l[4], l[4] * (.92 + (l[5] % 1) * .16), l[4]));
+      tiled(GEO[f].stem, addSnow(treeMat), items, place);
+      const ref = tiledRef(GEO[f].crown, crownMat, items, place, l => col(LILAC.sommar[l[2]]));
+      ref.meshes.forEach(m => m.castShadow = true);
+      LILAC.sets.push({ ref, items });
+      for (const l of items) addBox(l[0], l[1], 0, GEO[f].r * l[4], GEO[f].r * l[4]);
+    }
+  }
 }
 
 // ---------- the player
@@ -1784,6 +1827,7 @@ function applySeason() {
   const winter = season.s === 'vinter', pal = SEASON_CROWN[season.s];
   for (const c of treeSets.crowns) { c.ref.meshes.forEach(m => m.visible = !winter); c.list.forEach((t, i) => { const a = c.ref.at[i]; let cc = pal[Math.floor(rng(t[2], 11) * pal.length)]; if (season.s === 'var' && c.k === 'bjork' && pal.indexOf(cc) > 3) cc = pal[0]; a.m.setColorAt(a.j, col(cc)); }); c.ref.meshes.forEach(m => { if (m.instanceColor) m.instanceColor.needsUpdate = true; }); }
   for (const b of treeSets.bare) b.meshes.forEach(m => m.visible = winter);
+  for (const L of LILAC.sets) { L.ref.meshes.forEach(m => m.visible = !winter); if (!winter) { const pal = LILAC[season.s]; L.items.forEach((l, i) => { const a = L.ref.at[i]; a.m.setColorAt(a.j, col(pal[l[2]])); }); L.ref.meshes.forEach(m => { if (m.instanceColor) m.instanceColor.needsUpdate = true; }); } }
   for (const o of xmas) o.visible = winter;
   for (const m of nightWin) if (m.userData.glow) { m.emissiveMap = m.userData.glow[winter ? 1 : 0]; m.needsUpdate = true; }
   applyTime();
@@ -2339,8 +2383,8 @@ const parkedCars = [];
             const t = pickCarType(hash(k * 7));
             const fs = (hash(k * 5) < .85 ? -pl.s : pl.s); const head = pl.o === 0 ? ang(dx * fs, dy * fs) : ang(-nx, -ny) + (pl.o === 1 ? .5 : 0);
             const tc = CAR_TYPES[t].cols;
-            parkedCars.push([x, y, head, col(tc[Math.floor(hash(k * 11) * tc.length)]), t]);
-            addBox(x, y, head, CAR_TYPES[t].m.L / 2, CAR_TYPES[t].m.W / 2);
+            const pc = [x, y, head, col(tc[Math.floor(hash(k * 11) * tc.length)]), t]; parkedCars.push(pc);
+            pc.edges = addBox(x, y, head, CAR_TYPES[t].m.L / 2, CAR_TYPES[t].m.W / 2);
           }
         }
         acc += step;
@@ -2356,6 +2400,7 @@ const parkedCars = [];
     near_.forEach(n => n.b.count = n.d.count = 0);
     parkedCars.forEach((c, i) => {
       const isNear = Math.abs(c[0] - px) < R && Math.abs(c[1] - py) < R;
+      if (c.hidden) { const f = far.at[i]; f.m.setMatrixAt(f.j, HIDE); return; } // someone is driving it
       M4.compose(V3.set(c[0], hAt(c[0], c[1]), -c[1]), Q4.setFromAxisAngle(Y_UP, c[2]), S3.set(1, 1, 1));
       const f = far.at[i]; f.m.setMatrixAt(f.j, isNear ? HIDE : M4);
       if (isNear) { const n = near_[c[4]], j = n.b.count++; n.d.count++; n.b.setMatrixAt(j, M4); n.d.setMatrixAt(j, M4); n.b.setColorAt(j, c[3]); }
@@ -2364,6 +2409,7 @@ const parkedCars = [];
     near_.forEach(n => { n.b.instanceMatrix.needsUpdate = n.d.instanceMatrix.needsUpdate = true; if (n.b.instanceColor) n.b.instanceColor.needsUpdate = true; });
   };
   window.__nCars = parkedCars.length;
+  window.__parked = { list: parkedCars, refresh: () => { lx = 1e9; }, near: (x, y, r) => { let b = null, bd = r; for (const c of parkedCars) { if (c.hidden) continue; const d = Math.hypot(c[0] - x, c[1] - y); if (d < bd) { bd = d; b = c; } } return b; } };
 }
 
 // ---------- traffic: cars driving on the street graph
@@ -2436,7 +2482,7 @@ const traffic = { agents: [] };
   window.__traffic = (dt, px, py, now, busList) => {
     // rebuild the hash: cars, buses, the player
     hgrid.clear(); traffic.agents.forEach(hadd); (busList || []).forEach(hadd);
-    if (!ride.bus) hadd({ x: px, y: py, len: 1, player: 1 });
+    if (!ride.bus) hadd(window.__playerObs ? window.__playerObs(px, py) : { x: px, y: py, len: 1, player: 1 });
     const target = Math.round(N * (nightF > .7 ? .35 : 1));
     if (traffic.agents.length < target * .7) for (let k = 0; k < 10; k++) spawnOne(px, py);
     else if ((spawnT -= dt) < 0 && traffic.agents.length < target) { spawnT = .15; spawnOne(px, py); }
@@ -2741,7 +2787,7 @@ function animateChar(c, o) {
   c.update(o.dt || 0);
   const it = c.items; if (it) { it.box.visible = !!carry.box; it.bag.visible = !!carry.bag && !carry.box; it.cup.visible = !!carry.cup && !carry.box; it.flowers.visible = !!carry.flowers && !carry.cup && !carry.box; }
   c.group.getWorldDirection(_fw); _fw.y = 0; _fw.normalize();
-  c.root.position.y = o.bike ? .5 : 0;
+  c.root.position.y = o.bike ? .5 : o.sit ? (o.sitY ?? .45) : 0;
   if (carry.box || o.bike || o.voi) {
     // arms forward: to the box, the handlebars or the scooter stem
     const down = carry.box ? -.15 : o.bike ? -.55 : -.7;
@@ -2800,7 +2846,9 @@ function frame(now) {
   const base = ride.voi ? 22 : ride.on ? (wantRun ? 23 : 18) : boxed ? 5.2 : (run ? 10.5 : 6);
   const target = ml > .05 ? (ride.voi ? base * Math.max(.4, ml) : base * Math.min(1, ml)) * (ride.voi && ride.voi.slow ? .35 : 1) : 0;
   speedNow += (target - speedNow) * Math.min(1, dt * 8);
-  if (ml > .05) {
+  const owMoved = window.__owStep ? window.__owStep(dt, mx, my, wantRun, now) : false; // driving, sledding, skating, swimming and rooms move you themselves
+  if (owMoved) stuckT = 0;
+  else if (ml > .05) {
     const fx = -Math.sin(yaw), fy = Math.cos(yaw);
     const dx = (fx * my + fy * mx) / ml, dy = (fy * my - fx * mx) / ml;
     let dh = Math.atan2(dx, dy) - heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); heading += dh * Math.min(1, dt * 12);
@@ -2812,10 +2860,10 @@ function frame(now) {
     if (stuckT > 1.2) { stuckT = 0; stuckLog.push(now); stuckLog = stuckLog.filter(t => now - t < 8000);
       if (stuckLog.length >= 3 || !clearOfEdges(pos.x, pos.y, rr * .9) || !clearOfVehicles(pos.x, pos.y)) { const [fx, fy] = findFree(pos.x, pos.y, { sidewalk: !ride.on }); pos.x = fx; pos.y = fy; stuckLog = []; } }
   } else stuckT = 0;
-  const gy = hAt(pos.x, pos.y); pY = snapCam ? gy : pY + (gy - pY) * Math.min(1, dt * 12);
+  const gy = window.__owGround ? window.__owGround(pos.x, pos.y) : hAt(pos.x, pos.y); pY = snapCam ? gy : pY + (gy - pY) * Math.min(1, dt * 12);
   walkT += dt * (ride.on ? speedNow * .8 : ride.voi ? 0 : Math.min(speedNow, 10.5) * 1.45);
   if (ride.mesh) ride.mesh.position.y = parts.char ? 0 : -.2;
-  poseAvatar(parts, { walkT, speed: speedNow, bike: ride.on, voi: !!ride.voi, carry: ride.carry, dt, idleT: now / 1000, cheer: window.__cheer });
+  poseAvatar(parts, { walkT, speed: speedNow, bike: ride.on, sit: !!window.__owSit, voi: !!ride.voi, carry: ride.carry, dt, idleT: now / 1000, cheer: window.__cheer });
   player.position.set(pos.x, pY + (parts.char ? (ride.voi ? .17 : 0) : (ride.on ? .2 : ride.voi ? .17 : Math.abs(Math.sin(walkT)) * (speedNow > 8 ? .09 : .05) * Math.min(1, speedNow / 5))), -pos.y);
   player.rotation.y = Math.PI - heading;
   // the camera slowly swings in behind you while you move, unless you have just turned it yourself
@@ -2856,7 +2904,7 @@ window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, rid
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=15'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const mod = await import('./missions.js?v=16'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
 go.disabled = false; go.textContent = '🚶 Fri promenad';
 go.focus();
 }
