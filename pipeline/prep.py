@@ -1,6 +1,6 @@
 """Convert the Overpass GeoJSON export of Kungsholmen into a compact game data file.
 Coordinates: local metres, x east, y north (game uses z = -y), rounded to 0.1 m."""
-import json, math, random, sys, hashlib
+import json, math, random, sys, hashlib, os
 from shapely.geometry import shape, Polygon, MultiPolygon, LineString, Point, mapping
 from shapely.ops import unary_union
 from shapely.prepared import prep
@@ -97,6 +97,23 @@ for f in feats:
                           **({'n': p['name']} if p.get('name') else {})})
         fp_union.append(poly)
 print('buildings', len(buildings))
+# real heights and roofs from Lantmäteriet's laser scan (lm/buildings.py); OSM levels stay where they agree
+try:
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lm')); from buildings import measure as lm_measure
+except Exception as e: lm_measure = None; print('no laser data', e)
+if lm_measure:
+    nm = 0
+    for b, poly in zip(buildings, fp_union):
+        m = lm_measure(poly)
+        if not m or m['main'] < 2.5: continue
+        eave = max(2.4, m['eave']); rise = max(0.0, min(9.0, m['main'] - eave))
+        b['h'] = round(eave, 1); b['rr'] = round(rise, 1)
+        if abs(b['l'] * 3.1 + 1.2 - eave) > 2.6: b['l'] = max(1, round((eave - .6) / 3.1))
+        if rise < 1.0: b['rs'] = 'flat'
+        elif b.get('rs') == 'flat': b.pop('rs')
+        if 'tower' in m: b['tw'] = {'p': [v for xy in m['tower']['p'] for v in (round(xy[0] * 10), round(xy[1] * 10))], 'h': round(m['tower']['h'], 1)}
+        nm += 1
+    print('laser heights for', nm, 'of', len(buildings), 'buildings;', sum(1 for b in buildings if 'tw' in b), 'towers')
 tree = STRtree(fp_union)
 clusters = [c for c in polys(unary_union([q.buffer(.4) for q in fp_union]))]
 ctree = STRtree(clusters)
@@ -258,6 +275,15 @@ for _pass in range(3):  # let heights travel along chains of non-bridge pieces
             f = acc / L if L else 0; f = f * f * (3 - 2 * f); el.append(round(h0 + (h1 - h0) * f, 2))
         m['el'] = el
     _bridge_pts = [(c, e) for m in mways for c, e in zip(m['line'].coords, m['el']) if e > 0]
+try:  # measured deck heights from the laser scan (bridge returns), smoothed along the road
+    from geo import deck_height
+    for m in mways:
+        cs = np.array(m['line'].coords); dh = deck_height(cs[:, 0], cs[:, 1])
+        if dh.max() < 1: m['el'] = [0.0] * len(cs); continue
+        k = np.array([.25, .5, .25]); sm_ = np.convolve(np.pad(dh, 1, mode='edge'), k, mode='valid') if len(dh) > 2 else dh
+        m['el'] = [round(float(v), 2) for v in sm_]
+    print('viaduct heights from laser scan')
+except Exception as e: print('viaduct heights: estimate only', e)
 mways_out = [{'p': [r(v) for xy in m['line'].coords for v in xy], 'w': m['w'], 'ln': m['ln'], 'el': m['el']} for m in mways]
 print('viaduct pieces', len(mways_out), 'elevated', sum(1 for m in mways if max(m['el']) > 1))
 
@@ -415,9 +441,25 @@ def scatter(poly, spacing, keep):
             if random.random() < keep and pp.contains(pt) and ok(jx, jy) and not road_buf.contains(pt): trees.append((jx, jy))
             x += spacing
         y += spacing
-for w_ in woods: scatter(w_, 6.5, 0.9)
-for pk in parks_geo: scatter(pk, 10, 0.6)
-for cy in churchyards: scatter(cy, 8, 0.75)
+tree_sz = None
+_lmt = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lm', 'trees.json')
+if os.path.exists(_lmt):
+    # the real trees from the laser scan (lm/trees.py): where they stand, how tall, how wide
+    trees = []; tree_sz = []
+    for x, y, h, rad in json.load(open(_lmt)):
+        if not ok(x, y): continue
+        if road_buf.contains(Point(x, y)):  # crown over a path or street: the trunk stands beside it
+            for d in (1.2, 2.4):
+                cand = [(x + dx * d, y + dy * d) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (.7, .7), (-.7, .7), (.7, -.7), (-.7, -.7))]
+                cand = [c for c in cand if ok(*c) and not road_buf.contains(Point(*c))]
+                if cand: x, y = cand[0]; break
+            else: continue
+        trees.append((x, y)); tree_sz.append((h, rad))
+    print('trees from laser scan', len(trees))
+else:
+    for w_ in woods: scatter(w_, 6.5, 0.9)
+    for pk in parks_geo: scatter(pk, 10, 0.6)
+    for cy in churchyards: scatter(cy, 8, 0.75)
 graves = []  # rows of gravestones in the churchyards, clear of paths and trees
 _tp = prep(unary_union([Point(t).buffer(1.6) for t in trees]) if trees else Polygon())
 for cy in churchyards:
@@ -431,7 +473,7 @@ for cy in churchyards:
             xx += 2.4
         yy += 3.2
 print('graves', len(graves))
-for f in feats:
+for f in ([] if tree_sz is not None else feats):
     if f['properties'].get('@id') == 'way/35278611':
         edge = proj(f['geometry']).buffer(-3.5).exterior
         for i in range(int(edge.length // 8)):
@@ -488,6 +530,8 @@ t = np.clip(dist / 70, 0, 1); t = t * t * (3 - 2 * t)
 H = np.where(inside, 1.5 + np.maximum(raw - 1.5, 0) * 1.35 * t, 1.5)
 print('height range', H.min(), H.max())
 heights = {'x0': float(GX0), 'y0': float(GY0), 'c': GC, 'nx': len(xs), 'ny': len(ys), 'v': [round(float(v), 1) for v in H.ravel()]}
+_lmh = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lm', 'heights.json')
+if os.path.exists(_lmh): heights = json.load(open(_lmh)); print('heights from Lantmäteriet DTM', heights['nx'], 'x', heights['ny'])  # real 1 m terrain, see lm/heights.py
 spawn = None
 for f in feats:
     if f['properties'].get('@id') == 'way/35278611':
@@ -666,8 +710,13 @@ boat_path = [[round(x, 1), round(y, 1)] for x, y in list(bp.coords)[:-1]]
 print('boat path pts', len(boat_path))
 extra_trees = [[1078 + math.cos(a) * r, 215 + math.sin(a) * r] for a, r in [(0.3, 22), (1.4, 18), (2.5, 24), (3.6, 20), (4.7, 23), (5.6, 17), (0.9, 30), (3.0, 31)]]
 
+# no trees growing up through the viaduct decks
+_deck = unary_union([m['line'].buffer(m['w'] / 2 + 1.5) for m in mways if max(m['el']) > 1]) if mways else Polygon()
+if not _deck.is_empty and tree_sz is not None:
+    _dp = prep(_deck); keep = [i for i, t in enumerate(trees) if not _dp.contains(Point(t))]
+    print('trees under viaducts removed', len(trees) - len(keep)); trees = [trees[i] for i in keep]; tree_sz = [tree_sz[i] for i in keep]
 out = {'island': {'p': ring(island.exterior.coords), 'o': [ring(i.coords) for i in island.interiors]},
        'buildings': buildings, 'roads': roads, 'plazas': plazas, 'areas': areas, 'names': names,
-       'trees': [r(v) for t in trees for v in t], 'benches': benches, 'spawn': spawn, 'shops': shops, 'shopSigns': shop_signs, 'places': places, 'heights': heights, 'boats': boats, 'boatPath': boat_path, 'parking': park_lines, 'asph': asph_out, 'curbs': curbs, 'crossings': crossings, 'xcross': xcross, 'xsig': xsig, 'lamps': lamps, 'doors': doors, 'signsAll': signs_all, 'stops': stops, 'graph': graph, 'junctions': [[round(x, 1), round(y, 1)] for x, y in junctions], 'bikes': bikes, 'seating': seating, 'cycle': cycle_routes, 'graves': graves, 'mways': mways_out, 'canopies': canopies, 'piers': piers, 'xtrees': [[round(x, 1), round(y, 1)] for x, y in extra_trees],
+       'trees': [r(v) for t in trees for v in t], 'benches': benches, 'spawn': spawn, 'shops': shops, 'shopSigns': shop_signs, 'places': places, 'heights': heights, 'boats': boats, 'boatPath': boat_path, 'parking': park_lines, 'asph': asph_out, 'curbs': curbs, 'crossings': crossings, 'xcross': xcross, 'xsig': xsig, 'lamps': lamps, 'doors': doors, 'signsAll': signs_all, 'stops': stops, 'graph': graph, 'junctions': [[round(x, 1), round(y, 1)] for x, y in junctions], 'bikes': bikes, 'seating': seating, 'cycle': cycle_routes, 'graves': graves, 'mways': mways_out, 'canopies': canopies, 'piers': piers, 'xtrees': [] if tree_sz is not None else [[round(x, 1), round(y, 1)] for x, y in extra_trees], **({'tsz': [round(v * 10) for t in tree_sz for v in t]} if tree_sz is not None else {}),
        'passages': passages, 'origin': [LON0, LAT0]}
 json.dump(out, open(OUT, 'w'), separators=(',', ':'), ensure_ascii=False)

@@ -33,3 +33,14 @@ python3 -I pipeline/prep_missions.py
 GTFS-filerna från Trafiklab checkas inte in (stora). Lägg dem i `data/gtfs/` och peka ut dem i en json enligt `prep_gtfs.py`.
 
 Se `ATTRIBUTION.md` för källor och licenser.
+
+## Höjddata från Lantmäteriet
+
+Marken, husens höjder och tak, träden och Essingeledens viadukter kommer från Lantmäteriets öppna data (CC0):
+Markhöjdmodell Nedladdning, grid 1+ och Laserdata Nedladdning, skog (skanning 2021). Rådata ligger inte i repot
+(för stort). Lägg .tif- och .laz-filerna i en mapp och kör i tur och ordning:
+
+1. `pipeline/lm/rasterize.py` laserpunkter och höjdmodell till 1 m-raster
+2. `pipeline/lm/heights.py` markhöjder för spelet (4 m-rutnät)
+3. `pipeline/lm/trees.py` träd med höjd och kronradie
+4. `pipeline/prep.py` bygger `site/kungsholmen.json` och använder resultaten ovan (husens höjder via `lm/buildings.py`)

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import * as SkeletonUtils from '../utils/SkeletonUtils.js';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initCharacters } from './characters.js?v=13';
+import { initCharacters } from './characters.js?v=14';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -37,6 +37,10 @@ function pip(r, x, y) { let c = false; for (let i = 0, j = r.length - 1; i < r.l
 
 // ground height (bilinear over 20 m grid)
 const HG = D.heights;
+if (HG.b64) { // Lantmäteriet terrain: int16 decimetres, packed as base64
+  const bin = atob(HG.b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const q = new Int16Array(u8.buffer), v = new Float32Array(q.length); for (let i = 0; i < q.length; i++) v[i] = q[i] / 10; HG.v = v; delete HG.b64;
+}
 const BRIDGES = []; // {x, y, dx, dy, len, w, h}: flat decks over water
 function hAt(x, y) {
   for (const b of BRIDGES) { const rx = x - b.x, ry = y - b.y, l = rx * b.dx + ry * b.dy, s = Math.abs(rx * b.dy - ry * b.dx); if (l > -2 && l < b.len && s < b.w / 2 + 1) { const f = Math.min(1, Math.max(0, l) / (b.rampL || 1)); return b.h + (b.rise || 0) * f * f * (3 - 2 * f); } }
@@ -106,16 +110,25 @@ const shore = ccw(P(D.island.p));
   const land = (x, y, m) => pip(shore, x, y) && !WATER.some(w => pip(w, x, y)) && (!m || sd(x, y) > m);
   const keepPairs = (a, div, m) => { const o = []; for (let i = 0; i < a.length; i += 2) if (land(a[i] / div, a[i + 1] / div, m)) o.push(a[i], a[i + 1]); return o; };
   const before = D.trees.length / 2;
-  D.trees = keepPairs(D.trees, 10, 2.2); D.shops = keepPairs(D.shops, 10, 0);
+  if (D.tsz) { const t = [], z = []; for (let i = 0; i < D.trees.length; i += 2) if (land(D.trees[i] / 10, D.trees[i + 1] / 10, 1.2)) { t.push(D.trees[i], D.trees[i + 1]); z.push(D.tsz[i], D.tsz[i + 1]); } D.trees = t; D.tsz = z; }
+  else D.trees = keepPairs(D.trees, 10, 2.2);
+  D.shops = keepPairs(D.shops, 10, 0);
   D.xtrees = (D.xtrees || []).filter(t => land(t[0], t[1], 2.2));
   D.benches = D.benches.filter(b => land(b[0] / 10, b[1] / 10, .8));
   for (const k of ['lamps', 'bikes', 'seating']) D[k] = (D[k] || []).filter(q => land(q[0], q[1], .5));
   window.__landFilter = [before, D.trees.length / 2];
 }
-{
-  const g = new THREE.ExtrudeGeometry(new THREE.Shape(shore.map(p => new THREE.Vector2(p[0], p[1]))), { depth: 3.5, bevelEnabled: false, curveSegments: 1 });
-  g.rotateX(-Math.PI / 2); g.translate(0, -2, 0);
-  scene.add(new THREE.Mesh(g, [new THREE.MeshBasicMaterial({ visible: false }), new THREE.MeshLambertMaterial({ color: 0xa39d92 })]));
+{ // quay walls: from below the water up to the real ground height along the shore
+  const G = new Geo(false), stone = col('#a39d92');
+  for (let i = 0; i < shore.length; i++) {
+    const a = shore[i], b = shore[(i + 1) % shore.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len / 3));
+    for (let k = 0; k < n; k++) {
+      const p = [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n], q = [a[0] + (b[0] - a[0]) * (k + 1) / n, a[1] + (b[1] - a[1]) * (k + 1) / n];
+      const hp = hAt(p[0], p[1]) - .02, hq = hAt(q[0], q[1]) - .02;
+      G.tri([p[0], -2, -p[1]], [q[0], -2, -q[1]], [q[0], hq, -q[1]], stone); G.tri([p[0], -2, -p[1]], [q[0], hq, -q[1]], [p[0], hp, -p[1]], stone);
+    }
+  }
+  const m = new THREE.Mesh(G.build(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.receiveShadow = true; scene.add(m);
 }
 const W0 = Math.min(...shore.map(p => p[0])) - 60, W1 = Math.max(...shore.map(p => p[0])) + 60, N0 = Math.min(...shore.map(p => p[1])) - 60, N1 = Math.max(...shore.map(p => p[1])) + 60;
 function paintGround(x, S, opts) { // draws island ground into a 2D canvas at S px per metre
@@ -164,7 +177,7 @@ function drawGround() {
   groundTex.needsUpdate = true;
 }
 {
-  const step = 8, nx = Math.ceil((W1 - W0) / step) + 1, ny = Math.ceil((N1 - N0) / step) + 1;
+  const step = QUALITY === 'låg' ? 6 : 4, nx = Math.ceil((W1 - W0) / step) + 1, ny = Math.ceil((N1 - N0) / step) + 1; // follows the 4 m terrain grid
   const pos = new Float32Array(nx * ny * 3), uv = new Float32Array(nx * ny * 2), idx = [];
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const x = W0 + i * step, y = N1 - j * step, k = j * nx + i;
@@ -504,15 +517,17 @@ for (const b of D.buildings) {
   // roof
   const w = b.w || 10;
   // roof shape and attic height from OSM where tagged: flat roofs stay flat, attic floors make steeper, taller roofs
-  const flatTag = b.rs === 'flat' && !L, pitchedTag = b.rs && b.rs !== 'flat' && st === 2 && !L;
+  const flatTag = b.rs === 'flat' && !L, pitchedTag = ((b.rs && b.rs !== 'flat') || b.rr >= 1) && st === 2 && !L;
   if (pitchedTag) st = 0;
-  const plans = flatTag ? [] : plansO || (st === 0 ? (b.rl >= 1 ? [[2.8, 2.6], [1.6, 1.6]] : [[2.6, 2.4], [1.4, 1.4]]) : st === 1 ? [[Math.max(1, w / 2 - .25), .5], [2.2, .5]] : st === 3 ? [[Math.max(.6, w / 2 - .1), .9], [.8, .9]] : st === 4 ? (tower ? [[Math.max(1, w / 2 - .05), 1.1]] : [[2.2, 1], [1.2, 1]]) : []);
+  // measured roof (laser scan): the rise is known, so pick an inset that gives a believable slope
+  const scanned = b.rr >= 1 && !L && !plansO && (st === 0 || st === 1 || st === 4);
+  const plans = flatTag ? [] : scanned ? [[Math.max(1.2, Math.min(w / 2 - .3, b.rr * .85)), 0], [Math.max(1, Math.min(w / 2 - .3, b.rr * .5)), 0], [1, 0]] : plansO || (st === 0 ? (b.rl >= 1 ? [[2.8, 2.6], [1.6, 1.6]] : [[2.6, 2.4], [1.4, 1.4]]) : st === 1 ? [[Math.max(1, w / 2 - .25), .5], [2.2, .5]] : st === 3 ? [[Math.max(.6, w / 2 - .1), .9], [.8, .9]] : st === 4 ? (tower ? [[Math.max(1, w / 2 - .05), 1.1]] : [[2.2, 1], [1.2, 1]]) : []);
   let done = false;
   ei = 0; const dsR = rings.map(r => { const o = r.map((_, i) => party.has(ei + i) ? 0 : 1); ei += r.length; return o; });
   const wcAt = (j, i) => { if (!edgeCol) return wc; let u = 0; const r = rings[j]; for (let k = 0; k < i; k++) u += Math.hypot(r[(k + 1) % r.length][0] - r[k][0], r[(k + 1) % r.length][1] - r[k][1]); return edgeCol(0, u); };
   for (const [d, k] of plans) {
     if (dsR.every(r => r.every(v => v === 0))) break;
-    const rise = riseO || (st === 0 ? (b.rl >= 1 ? Math.min(8, 2.6 + b.rl * 2.3) : (TS ? 3.6 : 2.4)) : st === 4 && !tower ? 2 : d * k);
+    const rise = scanned ? Math.min(b.rr, d * 2.2) : riseO || (st === 0 ? (b.rl >= 1 ? Math.min(8, 2.6 + b.rl * 2.3) : (TS ? 3.6 : 2.4)) : st === 4 && !tower ? 2 : d * k);
     const ins = rings.map((r, j) => offsetRing(r, dsR[j].map(v => v * d)));
     if (!rings.every((r, j) => insetOK(r, ins[j], j > 0))) continue;
     const rcL = rc.clone().lerp(WHITE, .14);
@@ -547,6 +562,13 @@ for (const b of D.buildings) {
       }
     }
     done = true; break;
+  }
+  if (b.tw && !L) { // towers and spires found in the laser scan: a shaft and a pointed cap
+    const tr = ccw(P(b.tw.p)), tTop = base + b.tw.h, shaft = Math.max(top + 1, tTop - Math.min(6, (b.tw.h - h) * .35)), tc = wc.clone().multiplyScalar(.95);
+    let tx = 0, ty = 0; tr.forEach(p => { tx += p[0]; ty += p[1]; }); tx /= tr.length; ty /= tr.length;
+    for (let i = 0; i < tr.length; i++) { const a = tr[i], c = tr[(i + 1) % tr.length];
+      wall(wallGeo.plain, a, c, top - .5, top - .5, shaft, 0, 0, 0, 0, 0, tc.clone().multiplyScalar(.88), tc);
+      roofG.tri([a[0], shaft, -a[1]], [c[0], shaft, -c[1]], [tx, tTop, -ty], rc, rc, rc.clone().lerp(WHITE, .2)); }
   }
   if (!done) {
     flatPoly(roofG, outer, holes, top, flatTall ? col('#6b7076') : rc);
@@ -935,20 +957,28 @@ const streetTrees = [];
   T.forEach((t, i) => {
     const r = rng(i, 9), park = inPark(t[0], t[1]);
     const k = park ? (r < .58 ? 'lind' : r < .86 ? 'bjork' : 'gran') : (r < .88 ? 'lind' : 'bjork');
-    kinds[k].push([t[0], t[1], i]);
+    kinds[k].push([t[0], t[1], i, k]);
     if (k !== 'gran') { const nr = nearestRoad(t[0], t[1], [0]); if ((nr && nr.d - nr.w / 2 < 9) || (t[0] > 900 && t[1] < -560)) streetTrees.push([t[0], t[1], i]); }
     const e = [t[0] - .25, t[1], t[0] + .25, t[1]]; e.tree = 1; edges.push(e); gridAdd(grid, e[0], e[1], e[2], e[3], e);
   });
-  const place = (t) => {
-    const i = t[2], s = .8 + rng(i, 1) * .5;
-    M4.compose(V3.set(t[0], hAt(t[0], t[1]) - .1, -t[1]), Q4.setFromAxisAngle(Y_UP, rng(i, 2) * 6.28), S3.set(s * (.92 + rng(i, 3) * .16), s * (.9 + rng(i, 4) * .25), s * (.92 + rng(i, 5) * .16)));
+  // real size from the laser scan when we have it: height and crown radius of each tree
+  const dims = g => { g.computeBoundingBox(); const b = g.boundingBox; return [b.max.y, Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z)]; };
+  const DIM = { lind: dims(CROWN.lind), bjork: dims(CROWN.bjork), gran: dims(TREE_GEO.gran) };
+  const scaleOf = (k, i) => {
+    if (D.tsz && i * 2 < D.tsz.length) { const h = D.tsz[i * 2] / 10, r = D.tsz[i * 2 + 1] / 10, sv = Math.max(.45, Math.min(3.2, h / DIM[k][0])), sh = Math.max(sv * .55, Math.min(sv * 1.45, r / DIM[k][1])); return [sh, sv]; }
+    const s = .8 + rng(i, 1) * .5; return [s, s * (.9 + rng(i, 4) * .25)];
   };
-  tiled(TREE_GEO.gran, addSnow(treeMat), kinds.gran, t => { const i = t[2], s = .85 + rng(i, 1) * .5; M4.compose(V3.set(t[0], hAt(t[0], t[1]) - .1, -t[1]), Q4.setFromAxisAngle(Y_UP, rng(i, 2) * 6.28), S3.set(s, s * (.9 + rng(i, 4) * .25), s)); }, t => TINT.setRGB(.9 + rng(t[2], 6) * .2, .9 + rng(t[2], 7) * .2, .9 + rng(t[2], 8) * .15));
+  const placeW = thin => (t) => { // thin < 1: trunks and bare branches widen less than the crown, so big trees don't get fat trunks
+    const i = t[2], k = t[3] || 'lind', [sh0, sv] = scaleOf(k, i), sh = thin < 1 ? Math.min(sh0, 1 + (Math.min(sh0, sv) - 1) * thin) : sh0;
+    M4.compose(V3.set(t[0], hAt(t[0], t[1]) - .1, -t[1]), Q4.setFromAxisAngle(Y_UP, rng(i, 2) * 6.28), S3.set(sh * (.92 + rng(i, 3) * .16), sv, sh * (.92 + rng(i, 5) * .16)));
+  };
+  const place = placeW(1);
+  tiled(TREE_GEO.gran, addSnow(treeMat), kinds.gran, t => { const i = t[2], [sh, sv] = scaleOf('gran', i); M4.compose(V3.set(t[0], hAt(t[0], t[1]) - .1, -t[1]), Q4.setFromAxisAngle(Y_UP, rng(i, 2) * 6.28), S3.set(sh, sv, sh)); }, t => TINT.setRGB(.9 + rng(t[2], 6) * .2, .9 + rng(t[2], 7) * .2, .9 + rng(t[2], 8) * .15));
   const trunkMat = addSnow(fade(new THREE.MeshLambertMaterial({ vertexColors: true })));
   for (const k of ['lind', 'bjork']) {
-    tiled(TRUNK[k], trunkMat, kinds[k], place);
+    tiled(TRUNK[k], trunkMat, kinds[k], placeW(.3));
     treeSets.crowns.push({ k, ref: tiledRef(CROWN[k], crownMat, kinds[k], place, t => col(SEASON_CROWN.sommar[t[2] % 5])), list: kinds[k] });
-    treeSets.bare.push(tiledRef(BARE[k], trunkMat, kinds[k], place));
+    treeSets.bare.push(tiledRef(BARE[k], trunkMat, kinds[k], placeW(.55)));
     treeSets.items[k] = kinds[k];
   }
   treeSets.crowns.forEach(c => c.ref.meshes.forEach(m => m.castShadow = true));
@@ -2708,7 +2738,7 @@ window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, rid
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=13'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const mod = await import('./missions.js?v=14'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
 go.disabled = false; go.textContent = '🚶 Fri promenad';
 go.focus();
 }

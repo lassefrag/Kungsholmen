@@ -5,3 +5,7 @@
 - **Kollektivtrafik:** SL:s tidtabeller och hållplatser via Trafiklab (GTFS Regional).
 - **3D-motor:** three.js (MIT).
 - **Gubbarnas animationer och modeller:** se `site/assets/characters/LICENSE.txt` (CC0).
+
+## Lantmäteriet
+
+Höjddata: Markhöjdmodell Nedladdning, grid 1+ och Laserdata Nedladdning, skog, © Lantmäteriet, öppna data (CC0).
