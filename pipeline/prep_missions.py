@@ -40,4 +40,14 @@ out = {
   'runCps': cps, 'bench': [round(bench[0], 1), round(bench[1], 1)],
   'bridge': {'foot': [675.0, 485.0], 'dir': [0.389, 0.921], 'len': 130, 'w': 16},
 }
+# S:t Eriksbron deck heights from the laser scan (bridge returns every 2 m along the axis), if lm/ is built
+try:
+    import sys as _s, numpy as _np; _s.path.insert(0, 'lm')
+    from geo import R as _R, sample as _sample, WATER as _W
+    from scipy import ndimage as _nd
+    B = out['bridge']; ls = _np.arange(0, B['len'] + 1, 2.0); xs = B['foot'][0] + B['dir'][0] * ls; ys = B['foot'][1] + B['dir'][1] * ls
+    b = _sample(_nd.maximum_filter(_R['br'], 5), xs, ys, nearest=True); g = _sample(_np.nan_to_num(_R['dtm'], nan=_W), xs, ys)
+    h = _np.where(b > -999, b, _np.nan) - _W; h[0] = g[0] - _W; i = _np.arange(len(h)); ok = ~_np.isnan(h); h = _np.interp(i, i[ok], h[ok])
+    h = _np.convolve(_np.pad(h, 2, mode='edge'), _np.ones(5) / 5, mode='valid'); B['prof'] = [round(float(v), 2) for v in h]; B['profStep'] = 2
+except Exception as e: print('bridge profile: no laser data', e)
 json.dump(out, open('site/missions.json', 'w'), ensure_ascii=False, separators=(',', ':'))

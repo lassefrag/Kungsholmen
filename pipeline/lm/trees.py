@@ -7,6 +7,7 @@ from scipy import ndimage
 X0, Y0, X1, Y1 = R['box']
 c1 = R['c1'].astype(np.float32); dtm = R['dtm']
 chm = np.where((c1 > -999) & ~np.isnan(dtm), c1 - dtm, 0).astype(np.float32)
+hit = (chm > 2).astype(np.float32)  # raw returns in the crown: spruce and pine are dense in April, bare birches and limes are not
 # blank out buildings (OSM footprints, a little bigger) so roofs and roof edges don't become trees
 from geo import D0, game_to_sweref
 from shapely.geometry import Polygon
@@ -39,9 +40,11 @@ for r0, c0, h in zip(rows, cols, hs):
     if rad < 2: continue  # lamp posts, flagpoles, cranes
     t = taken[r0 - 8:r0 + 9, c0 - 8:c0 + 9]; t |= dist <= max(2, rad * .75)  # one tree per crown
     e = X0 + c0 + .5; n = Y1 - r0 - .5
-    out.append((e, n, float(h), float(rad)))
+    dens = float(hit[r0 - 8:r0 + 9, c0 - 8:c0 + 9][dist <= max(1.5, rad * .7)].mean())
+    out.append((e, n, float(h), float(rad), dens))
 E = np.array([o[0] for o in out]); N = np.array([o[1] for o in out]); gx, gy = sweref_to_game(E, N)
-trees = [[round(float(x), 1), round(float(y), 1), round(o[2], 1), round(min(7.0, o[3] + .5), 1)] for x, y, o in zip(gx, gy, out)]
+trees = [[round(float(x), 1), round(float(y), 1), round(o[2], 1), round(min(7.0, o[3] + .5), 1), round(o[4], 2)] for x, y, o in zip(gx, gy, out)]
 json.dump(trees, open('/home/claude/kgame/lm/trees.json', 'w'))
 hh = np.array([t[2] for t in trees]); rr = np.array([t[3] for t in trees])
+dd = np.array([t[4] for t in trees]); print('crown density histogram', np.histogram(dd, bins=10, range=(0, 1))[0])
 print('trees', len(trees), 'height p10/50/90', np.percentile(hh, [10, 50, 90]).round(1), 'radius p10/50/90', np.percentile(rr, [10, 50, 90]).round(1))

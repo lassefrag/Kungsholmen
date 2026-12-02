@@ -285,6 +285,21 @@ try:  # measured deck heights from the laser scan (bridge returns), smoothed alo
     print('viaduct heights from laser scan')
 except Exception as e: print('viaduct heights: estimate only', e)
 mways_out = [{'p': [r(v) for xy in m['line'].coords for v in xy], 'w': m['w'], 'ln': m['ln'], 'el': m['el']} for m in mways]
+# buildings standing under a viaduct (car parks, depots): the scan saw the deck on top of them, so keep them below it
+_ncap = 0
+for b, poly in zip(buildings, fp_union):
+    for m in mways:
+        if max(m['el']) < 3: continue
+        deck = m['line'].buffer(m['w'] / 2 + .5)
+        if not poly.intersects(deck) or poly.intersection(deck).area < 4: continue
+        cs = list(m['line'].coords); cum = [0.0]
+        for i in range(1, len(cs)): cum.append(cum[-1] + math.dist(cs[i - 1], cs[i]))
+        inter = poly.intersection(deck); t = m['line'].project(inter.centroid)
+        el = float(np.interp(t, cum, m['el']))
+        cap = max(2.5, el - 1.2)
+        if b['h'] + b.get('rr', 0) > cap:
+            b['h'] = round(cap, 1); b['rr'] = 0; b['rs'] = 'flat'; b.pop('tw', None); b['l'] = max(1, round((cap - .6) / 3.1)); _ncap += 1
+print('buildings lowered under viaducts', _ncap)
 print('viaduct pieces', len(mways_out), 'elevated', sum(1 for m in mways if max(m['el']) > 1))
 
 asph_parts = []
@@ -446,7 +461,7 @@ _lmt = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lm', 'trees.jso
 if os.path.exists(_lmt):
     # the real trees from the laser scan (lm/trees.py): where they stand, how tall, how wide
     trees = []; tree_sz = []
-    for x, y, h, rad in json.load(open(_lmt)):
+    for x, y, h, rad, *_ in json.load(open(_lmt)):
         if not ok(x, y): continue
         if road_buf.contains(Point(x, y)):  # crown over a path or street: the trunk stands beside it
             for d in (1.2, 2.4):
@@ -689,6 +704,27 @@ for b in buildings:
             d = nms_line.distance(Point(mx, my))
             if d < 25 and (best is None or d < best[0]): best = (d, k)
         if best: b['lm'] = 'nms'; b['fe'] = best[1]
+# Kungsklippan as it looks on Lars's photos (Dec 2026): facade colours and styles by footprint centroid
+KK_LOOK = [
+    ((1544, -296), {'lm': 'funkisY', 'c': '#e7cd8b', 'rc': '#5b5f63'}),   # Kungsklippan 3, the yellow 1930s tower with rounded top floor
+    ((1569, -302), {'lm': 'funkisY', 'c': '#e7cd8b', 'rc': '#5b5f63'}),
+    ((1391, -269), {'lm': 'brickY', 'c': '#ccae72', 'rc': '#6a3b34'}),         # Kungsklippan 11, long yellow-brick block, red-brown top floor
+    ((1332, -237), {'lm': 'brickY', 'c': '#ccae72', 'rc': '#6a3b34'}),
+    ((1382, -234), {'c': '#b8443b', 'rc': '#8f3730'}),                      # Rådhuset metro entrance, red pavilion
+    ((1528, -324), {'c': '#e9d59c'}),                                       # yellow classical house facing the church street
+    ((1532, -307), {'c': '#efebe2'}),                                       # white 1930s house with balconies
+    ((1522, -346), {'c': '#f1ece1', 'rc': '#33373b'}),                      # white house with gable and oculus
+    ((1536, -352), {'c': '#eee5d3', 'rc': '#2e3236'}),                      # cream house, black mansard
+    ((1561, -342), {'c': '#e9a46f', 'rc': '#2e3236'}),                      # orange house, black mansard and corner tower
+    ((1488, -284), {'c': '#ece8de'}), ((1481, -318), {'c': '#ece5d4'}),     # white houses with green balconies (west side of the church street)
+]
+for b in buildings:
+    pts = [(b['p'][i] / 10, b['p'][i + 1] / 10) for i in range(0, len(b['p']), 2)]
+    cx = sum(q[0] for q in pts) / len(pts); cy = sum(q[1] for q in pts) / len(pts)
+    for (x, y), look in KK_LOOK:
+        if math.dist((cx, cy), (x, y)) < 4: b.update(look)
+    if b.get('n') == 'Kungsholms kyrka': b['lm'] = 'kkyrka'
+    if b.get('n') == 'Rådhuset': b['twr'] = 'radhus'; b['c'] = '#c9b28a'; b['rc'] = '#6f9f88'; b['st'] = 0  # stone and copper, Ferdinand Boberg 1915
 print('landmarks', Counter(b.get('lm') for b in buildings if b.get('lm')))
 # boats along the Norr Mälarstrand quay
 boats = []

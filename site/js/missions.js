@@ -162,12 +162,13 @@ export async function init(K) {
 
   // S:t Eriksbron: a deck out over the water towards Vasastan
   const BR = M.bridge, bdx = BR.dir[0], bdy = BR.dir[1];
-  { let l0 = 0; for (let l = 0; l < 80; l += .5) if (!K.pip(K.shore, BR.foot[0] + bdx * l, BR.foot[1] + bdy * l)) { l0 = l; break; } BR.foot = [BR.foot[0] + bdx * (l0 - 4), BR.foot[1] + bdy * (l0 - 4)]; }
-  const bh = hAt(BR.foot[0], BR.foot[1]) + .05;
-  // S:t Eriksbron is 18 m wide and rises high over Barnhusviken on steel arches; here it climbs 5 m from the quay
-  const bridge = { x: BR.foot[0], y: BR.foot[1], dx: bdx, dy: bdy, len: BR.len, w: 18, h: bh, rise: 5, rampL: 30 };
+  // S:t Eriksbron carries straight on from the end of S:t Eriksgatan, high over Kungsholms strand and Barnhusviken;
+  // the deck heights are measured from Lantmäteriet's laser scan (missions.json bridge.prof, every 2 m)
+  const PROF = BR.prof, PS = BR.profStep || 2;
+  const bh = PROF ? PROF[0] + .05 : hAt(BR.foot[0], BR.foot[1]) + .05;
+  const deckH = l => { if (!PROF) { const f = Math.min(1, Math.max(0, l) / 30); return bh + 5 * f * f * (3 - 2 * f); } const t = Math.max(0, Math.min(PROF.length - 1.001, l / PS)), i = Math.floor(t), f = t - i; return PROF[i] * (1 - f) + PROF[i + 1] * f + .05; };
+  const bridge = { x: BR.foot[0], y: BR.foot[1], dx: bdx, dy: bdy, len: BR.len, w: 18, h: bh, deck: deckH };
   BR.w = 18;
-  const deckH = l => { const f = Math.min(1, Math.max(0, l) / bridge.rampL); return bh + bridge.rise * f * f * (3 - 2 * f); };
   {
     const rx = bdy, ry = -bdx, parts = [], L = BR.len, W = BR.w;
     const g = new THREE.Group(); g.position.set(BR.foot[0], 0, -BR.foot[1]); g.rotation.y = -Math.atan2(bdx, bdy);
@@ -186,7 +187,7 @@ export async function init(K) {
       for (const sx of [-1, -.35, .35, 1]) parts.push([new THREE.TorusGeometry(19.5, .45, 6, 28, Math.PI).scale(1, .42, 1).rotateY(Math.PI / 2).translate(sx * (W / 2 - 1.2), h - 19.5 * .42, -c0), () => col('#4f5d59')]);
       parts.push([new THREE.BoxGeometry(W + 1, h + 2, 3).translate(0, (h - 2) / 2, -(c0 + 20)), () => col('#b9b2a5')]);
     }
-    parts.push([new THREE.BoxGeometry(W + 1, deckH(10) + 2, 3).translate(0, (deckH(10) - 2) / 2, -10), () => col('#b9b2a5')]);
+    parts.push([new THREE.BoxGeometry(W + 1, deckH(3) + 2, 4).translate(0, (deckH(3) - 2) / 2, -3), () => col('#b9b2a5')]); // abutment at the street end
     // finish gate at 55 m
     const FL = 55, hF = deckH(FL); for (const sx of [-1, 1]) parts.push([new THREE.BoxGeometry(.4, 4.2, .4).translate(sx * (W / 2 - 2.2), hF + 2.1, -FL), () => col('#2f5a45')]);
     const m = new THREE.Mesh(merged(parts), new THREE.MeshLambertMaterial({ vertexColors: true })); m.castShadow = m.receiveShadow = true; g.add(m);
