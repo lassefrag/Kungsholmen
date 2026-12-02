@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import * as SkeletonUtils from '../utils/SkeletonUtils.js';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initCharacters } from './characters.js?v=11';
+import { initCharacters } from './characters.js?v=12';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -1103,7 +1103,7 @@ const streetTrees = [];
 const player = new THREE.Group(); const parts = {};
 // look: { kon: 0 man / 1 kvinna / 2 man med skägg, har: 0 kort / 1 lockigt / 2 långt / 3 hästsvans / 4 page, harf: 0..4, mossa: 0 ingen / 1 toppluva / 2 keps / 3 bucket, jacka: 0..5 (hoodie) }
 const HAIR_C = ['#e9c77b', '#8a5a34', '#2b2420', '#b8582f', '#b9b4ab'], COAT_C = ['#25282d', '#2f4a63', '#c8553d', '#3f6e4f', '#e3a63b', '#efe9dc'];
-const DEFAULT_LOOK = { kon: 2, har: 0, harf: 1, mossa: 0, jacka: 0 };
+const DEFAULT_LOOK = { kon: 2, har: 0, harf: 1, mossa: 0, plagg: 0, jacka: 0 };
 // chibi style: big round head with ears, brows, a little nose and a smile; hoodie, chinos and white sneakers
 function buildAvatar(look, ghost) {
   look = { ...DEFAULT_LOOK, ...(look || {}) };
@@ -1220,7 +1220,7 @@ function npcGeos(HS) {
 function npcLook(seed) {
   const h = k => hash(seed * 131 + k * 17), pick = (a, k) => a[Math.floor(h(k) * a.length)];
   const fem = h(1) < .48, hat = h(2) < .22 ? 1 + Math.floor(h(3) * 3) : 0;
-  return { fem, beard: !fem && h(4) < .35, hair: fem ? pick([2, 3, 4, 1, 2], 5) : pick([0, 0, 1, 4], 5), hairColour: pick(['#2b2420', '#5a3b26', '#8a5a34', '#c9a066', '#e9c77b', '#b8582f', '#9a9590', '#1d1d1f'], 6), hat, hatColour: pick(['#e3a63b', '#c8553d', '#2f4a63', '#3f6e4f', '#e8dcc0'], 7),
+  return { fem, beard: !fem && h(4) < .35, jacket: h(12) < .4, hair: fem ? pick([2, 3, 4, 1, 2], 5) : pick([0, 0, 1, 4], 5), hairColour: pick(['#2b2420', '#5a3b26', '#8a5a34', '#c9a066', '#e9c77b', '#b8582f', '#9a9590', '#1d1d1f'], 6), hat, hatColour: pick(['#e3a63b', '#c8553d', '#2f4a63', '#3f6e4f', '#e8dcc0'], 7),
     top: pick(['#2f4a63', '#c8553d', '#3f6e4f', '#e3a63b', '#6b4f7a', '#25282d', '#8a9aa6', '#efe9dc', '#4f7f9a', '#d98c9e'], 8), trousers: pick(['#c9ab80', '#3d5a80', '#2b2f36', '#6f7780', '#4a5a3f', '#d9cfbf'], 9), shoes: pick(['#f4f4f2', '#f4f4f2', '#2b2f36', '#c8553d'], 10), skin: pick(['#f3c7a2', '#e9b58e', '#d39a72', '#a8714c', '#7a4e33', '#f6d6bd'], 11) };
 }
 const SKIN_T = ['#f3c7a2', '#e9b58e', '#d39a72', '#a8714c', '#7a4e33', '#f6d6bd'].map(col), NPC_HAIR = ['#2b2420', '#5a3b26', '#8a5a34', '#c9a066', '#e9c77b', '#b8582f', '#9a9590', '#1d1d1f'].map(col), NPC_PANTS = ['#c9ab80', '#3d5a80', '#2b2f36', '#6f7780', '#c9ab80', '#4a5a3f', '#d9cfbf'].map(col);
@@ -1229,7 +1229,7 @@ const CH = await CHP;
 const HAT_C = ['#e3a63b', '#2f4a63', '#e8dcc0'];
 function charLook(l) {
   l = { ...DEFAULT_LOOK, ...(l || {}) }; const fem = l.kon === 1;
-  return { fem, beard: l.kon === 2, hair: l.har, hairColour: HAIR_C[l.harf] || HAIR_C[1], hat: l.mossa, hatColour: l.mossa === 1 ? (l.jacka === 4 ? '#c8553d' : '#e3a63b') : l.mossa === 2 ? '#2f4a63' : '#e8dcc0', top: COAT_C[l.jacka] || COAT_C[0], trousers: fem ? '#3d5a80' : '#c9ab80', skin: l.skin || '#f0b088' };
+  return { fem, beard: l.kon === 2, jacket: l.plagg === 1, hair: l.har, hairColour: HAIR_C[l.harf] || HAIR_C[1], hat: l.mossa, hatColour: l.mossa === 1 ? (l.jacka === 4 ? '#c8553d' : '#e3a63b') : l.mossa === 2 ? '#2f4a63' : '#e8dcc0', top: COAT_C[l.jacka] || COAT_C[0], trousers: fem ? '#3d5a80' : '#c9ab80', skin: l.skin || '#f0b088' };
 }
 function buildAvatarNew(look, ghost) {
   if (!CH) return buildAvatar(look, ghost);
@@ -2708,7 +2708,7 @@ window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, rid
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=11'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const mod = await import('./missions.js?v=12'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
 go.disabled = false; go.textContent = '🚶 Fri promenad';
 go.focus();
 }

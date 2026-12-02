@@ -647,9 +647,10 @@ export async function init(K) {
     { k: 'har', label: 'Frisyr', vals: ['Uppsvept', 'Kort', 'Långt', 'Hästsvans', 'Page'] },
     { k: 'harf', label: 'Hårfärg', sw: ['#e9c77b', '#7a5030', '#2b2420', '#b8582f', '#b9b4ab'] },
     { k: 'mossa', label: 'Huvudbonad', vals: ['Ingen', 'Toppluva', 'Keps', 'Bucket hat'] },
-    { k: 'jacka', label: 'Hoodie', sw: ['#25282d', '#2f4a63', '#c8553d', '#3f6e4f', '#e3a63b', '#efe9dc'] },
+    { k: 'plagg', label: 'Överdel', vals: ['Hoodie', 'Jacka'] },
+    { k: 'jacka', label: 'Färg', sw: ['#25282d', '#2f4a63', '#c8553d', '#3f6e4f', '#e3a63b', '#efe9dc'] },
   ];
-  let look = store.get('khr_look2', { kon: 2, har: 0, harf: 1, mossa: 0, jacka: 0 }), focusRow = 0, nameDraft = store.get('khr_last', '');
+  let look = { plagg: 0, ...store.get('khr_look2', { kon: 2, har: 0, harf: 1, mossa: 0, jacka: 0 }) }, focusRow = 0, nameDraft = store.get('khr_last', '');
   const homeSpot = () => { const d = M.home.door, nr = nearestRoad(d[0], d[1], [0]); const ux = nr ? (nr.cx - d[0]) / (nr.d || 1) : 0, uy = nr ? (nr.cy - d[1]) / (nr.d || 1) : -1; return { p: findFree(d[0] + ux * 2.2, d[1] + uy * 2.2), face: Math.atan2(ux, uy) }; };
   function renderSetup() {
     const pc = store.get('khr_count', 0) + 1;

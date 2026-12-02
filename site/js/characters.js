@@ -28,33 +28,55 @@ export async function initCharacters(THREE, GLTFLoader, SkeletonUtils, base, mer
   // ---------- body geometry in bind pose (T-pose), one group per material slot
   // slots: 0 top (hoodie), 1 top dark (cuffs, hem, pocket), 2 trousers, 3 skin, 4 shoes, 5 soles, 6 strings
   const SLOTS = 7;
-  function bodyGeometry(fem) {
+  // kind 0: hoodie, kind 1: quilted winter jacket with a stand-up collar and a zip
+  function bodyGeometry(fem, kind = 0) {
     const parts = Array.from({ length: SLOTS }, () => []);
-    const add = (g, slot, rigidBone) => { g = g.index ? g.toNonIndexed() : g; g.userData.rigid = rigidBone; parts[slot].push(g); };
+    const add = (g, slot, donor) => { g = g.index ? g.toNonIndexed() : g; g.userData.donor = donor; parts[slot].push(g); };
+    // the top and its details take their skin weights from the body's core, not from the thighs, so the hem doesn't tear when the legs swing
+    const core = (x, y, z) => [x * .45, Math.max(y, .64), z * .45], topW = (x, y, z) => y < .7 ? core(x, y, z) : [x * .97, y, z * .9];
     // torso: an elliptic loft from the crotch to the neck
     const prof = fem
       ? [[.33, .25, .17], [.42, .26, .17], [.53, .26, .17], [.62, .25, .165], [.78, .255, .17], [.95, .27, .18], [1.06, .275, .175], [1.15, .2, .14], [1.21, .1, .09]]
       : [[.33, .24, .16], [.42, .25, .165], [.53, .255, .17], [.62, .26, .17], [.78, .275, .18], [.95, .3, .19], [1.06, .305, .18], [1.15, .21, .145], [1.21, .1, .09]];
     const loft = (rows, seg) => { const pos = [], idx = []; rows.forEach(([y, a, b]) => { for (let s = 0; s <= seg; s++) { const t = s / seg * Math.PI * 2; pos.push(Math.sin(t) * a, y, Math.cos(t) * b); } }); for (let r = 0; r < rows.length - 1; r++) for (let s = 0; s < seg; s++) { const i = r * (seg + 1) + s, j = i + seg + 1; idx.push(i, j, i + 1, i + 1, j, j + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
-    const split = (rows, y0, y1) => rows.filter(r => r[0] >= y0 - 1e-6 && r[0] <= y1 + 1e-6);
-    add(loft(split(prof, .33, .53), 28), 2);
-    add(loft([[.53, prof[2][1] + .012, prof[2][2] + .012], [.6, prof[3][1] + .012, prof[3][2] + .012]], 28), 1); // hoodie hem
-    add(loft(split(prof, .62, 1.21), 28), 0);
-    // hood bunched around the neck, kangaroo pocket, drawstrings
-    add(new THREE.TorusGeometry(.17, .075, 10, 24).scale(1, 1.15, .7).rotateX(Math.PI / 2 - .35).translate(0, 1.2, -.06), 0);
-    add(new THREE.BoxGeometry(.26, .14, .012).translate(0, .7, (fem ? .172 : .181)), 1);
-    for (const s of [-1, 1]) add(new THREE.CylinderGeometry(.01, .01, .2, 6).translate(s * .05, 1.07, .17), 6);
+    const at = y => { for (let i = 1; i < prof.length; i++) if (y <= prof[i][0]) { const a = prof[i - 1], b = prof[i], f = (y - a[0]) / (b[0] - a[0]); return [y, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; } return prof.at(-1); };
+    const grow = (r, d, dz = d) => [r[0], r[1] + d, r[2] + dz];
+    // trousers: the waist goes up under the top, so nothing shows between them
+    add(loft([at(.33), at(.42), at(.53), at(.6)], 28), 2);
+    add(new THREE.SphereGeometry(.15, 18, 12).scale(1.3, .65, .7).translate(0, .37, -.03), 2, (x, y, z) => [x * .3, Math.max(y, .5), z * .3]); // seat, fills the gap between the legs when running
+    // the top hangs over the waistband: a closed bottom edge, a little wider than the trousers
+    const puff = kind === 1 ? .03 : 0, hem = kind === 1 ? .44 : .5;
+    const top = [[hem, at(hem)[1] + .03 + puff, at(hem)[2] + .03 + puff], grow(at(.58), .028 + puff), ...prof.filter(r => r[0] > .6 && r[0] < 1.12).map(r => grow(r, .012 + puff, .012 + puff * .8)), grow(prof[7], puff * .6), prof[8]];
+    add(loft(top, 32), 0, topW);
+    add(loft([[hem + .004, top[0][1] - .004, top[0][2] - .004], [hem + .03, at(hem + .03)[1] + .002, at(hem + .03)[2] + .002]], 32), 1, core); // underside of the hem, turning in towards the waist
+    add(loft([[hem - .002, top[0][1] + .004, top[0][2] + .004], [hem + .05, top[0][1] + .006, top[0][2] + .006]], 32), 1, core); // ribbed hem band
+    if (kind === 0) {
+      // hood bunched around the neck, kangaroo pocket, drawstrings
+      add(new THREE.TorusGeometry(.17, .075, 10, 24).scale(1, 1.15, .7).rotateX(Math.PI / 2 - .35).translate(0, 1.2, -.06), 0);
+      // kangaroo pocket: a patch that follows the curve of the front, not a flat box
+      const arc = (rows, a0, a1, seg) => { const pos = [], idx = []; rows.forEach(([y, a, b]) => { for (let k = 0; k <= seg; k++) { const t = a0 + (a1 - a0) * k / seg; pos.push(Math.sin(t) * a, y, Math.cos(t) * b); } }); for (let r = 0; r < rows.length - 1; r++) for (let k = 0; k < seg; k++) { const i = r * (seg + 1) + k, j = i + seg + 1; idx.push(i, j, i + 1, i + 1, j, j + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+      add(arc([grow(at(.6), .02), grow(at(.67), .02), grow(at(.74), .019)], -.62, .62, 12), 1, core);
+      for (const s of [-1, 1]) add(new THREE.CylinderGeometry(.01, .01, .2, 6).translate(s * .05, 1.07, .17), 6);
+    } else {
+      // stand-up collar, zip, quilting seams
+      add(new THREE.CylinderGeometry(.13, .155, .13, 24, 1, true).translate(0, 1.22, -.01), 0);
+      add(new THREE.TorusGeometry(.13, .012, 6, 24).rotateX(Math.PI / 2).translate(0, 1.285, -.01), 1);
+      for (let y = .5; y < 1.2; y += .07) { const r = at(Math.min(1.12, y + .035)); add(new THREE.BoxGeometry(.018, .072, .01).translate(0, y + .035, r[2] + .012 + puff * .8 + .002), 6, topW); } // zip in short pieces so it bends with the body
+      for (const y of [.62, .76, .9, 1.03]) { const r = at(y); add(loft([[y - .007, r[1] + .015 + puff, r[2] + .013 + puff * .8], [y + .007, r[1] + .015 + puff, r[2] + .013 + puff * .8]], 32), 1, topW); }
+    }
     // arms: sleeves from shoulder to wrist, cuffs, round hands
+    const sl = kind === 1 ? .012 : 0;
     for (const s of [-1, 1]) {
-      add(new THREE.CylinderGeometry(.08, fem ? .088 : .095, .5, 16, 6, true).rotateZ(-s * Math.PI / 2).translate(s * .44, 1.107, 0), 0);
-      add(new THREE.SphereGeometry(fem ? .088 : .095, 14, 10).translate(s * .19, 1.107, 0), 0);
-      add(new THREE.CylinderGeometry(.086, .086, .05, 16, 1, false).rotateZ(-s * Math.PI / 2).translate(s * .71, 1.107, 0), 1);
+      add(new THREE.CylinderGeometry(.08 + sl, (fem ? .088 : .095) + sl, .5, 16, 6, true).rotateZ(-s * Math.PI / 2).translate(s * .44, 1.107, 0), 0);
+      add(new THREE.SphereGeometry((fem ? .088 : .095) + sl, 14, 10).translate(s * .19, 1.107, 0), 0);
+      if (kind === 1) for (const xo of [.33, .5]) add(new THREE.CylinderGeometry(.097 + sl, .097 + sl, .012, 16, 1, true).rotateZ(-s * Math.PI / 2).translate(s * xo, 1.107, 0), 1);
+      add(new THREE.CylinderGeometry(.086 + sl, .086 + sl, .05, 16, 1, false).rotateZ(-s * Math.PI / 2).translate(s * .71, 1.107, 0), 1);
       add(new THREE.SphereGeometry(.082, 14, 10).scale(1.15, .9, 1).translate(s * .8, 1.107, 0), 3);
       add(new THREE.SphereGeometry(.035, 8, 6).translate(s * .77, 1.11, .065), 3);
       // legs, shoes
       add(new THREE.CylinderGeometry(fem ? .1 : .108, fem ? .112 : .12, .44, 16, 6, true).translate(s * .171, .35, 0), 2);
       add(new THREE.CylinderGeometry(.09, fem ? .1 : .108, .06, 16, 1, true).translate(s * .171, .14, 0), 2);
-      add(new THREE.SphereGeometry(fem ? .125 : .13, 16, 12).scale(1, 1.1, 1).translate(s * .15, .52, 0), 2); // hip, so the trousers hold together when running
+      add(new THREE.SphereGeometry(fem ? .1 : .106, 16, 12).translate(s * .14, .54, 0), 2); // hip, tucked under the top, keeps the trousers whole when running
       add(new THREE.SphereGeometry(.1, 16, 10).scale(1, .75, 1.65).translate(s * .171, .085, .045), 4);
       add(new THREE.CylinderGeometry(.105, .105, .03, 16).scale(1, 1, 1.62).translate(s * .171, .018, .045), 5);
     }
@@ -66,7 +88,7 @@ export async function initCharacters(THREE, GLTFLoader, SkeletonUtils, base, mer
         const p = g.attributes.position, nn = g.attributes.normal || (g.computeVertexNormals(), g.attributes.normal);
         for (let i = 0; i < p.count; i++) {
           const x = p.getX(i), y = p.getY(i), z = p.getZ(i); pos.push(x, y, z); nor.push(nn.getX(i), nn.getY(i), nn.getZ(i));
-          const d = nearestDonor(x, y, z); si.push(...d[3]); sw.push(...d[4]); n++;
+          const q = g.userData.donor ? g.userData.donor(x, y, z) : [x, y, z]; const d = nearestDonor(q[0], q[1], q[2]); si.push(...d[3]); sw.push(...d[4]); n++;
         }
       }
       groups.push([start, n, slot]); start += n;
@@ -79,7 +101,7 @@ export async function initCharacters(THREE, GLTFLoader, SkeletonUtils, base, mer
     g.computeBoundingSphere(); g.boundingSphere.radius = 2.5;
     return g;
   }
-  const BODY = { 0: bodyGeometry(false), 1: bodyGeometry(true) };
+  const BODY = { 0: bodyGeometry(false), 1: bodyGeometry(true), 2: bodyGeometry(false, 1), 3: bodyGeometry(true, 1) };
 
   // ---------- head: face drawn on a texture, ears and nose in 3D; hair and hats with "under a hat" versions
   const R = .48, HC = .43; // head radius and centre above the head bone
@@ -211,9 +233,9 @@ export async function initCharacters(THREE, GLTFLoader, SkeletonUtils, base, mer
     const skeleton = skinned[0].skeleton;
     for (const m of skinned) m.parent.remove(m);
     const ghost = opts.ghost;
-    const dark = new THREE.Color(o.top).multiplyScalar(.8).getStyle();
-    const pal = [o.top, dark, o.trousers, o.skin, o.shoes, '#c4c8cc', o.top === '#efe9dc' ? '#c9b48a' : '#f2f2ee'].map(c => new THREE.Color(c));
-    const bg = BODY[o.fem ? 1 : 0].clone(), sl = BODY[o.fem ? 1 : 0].userData.slot, cols = new Float32Array(sl.length * 3);
+    const dark = new THREE.Color(o.top).multiplyScalar(o.jacket ? .82 : .88).getStyle();
+    const pal = [o.top, dark, o.trousers, o.skin, o.shoes, '#c4c8cc', o.jacket ? '#d4d7da' : o.top === '#efe9dc' ? '#c9b48a' : '#f2f2ee'].map(c => new THREE.Color(c));
+    const bk = (o.fem ? 1 : 0) + (o.jacket ? 2 : 0), bg = BODY[bk].clone(), sl = BODY[bk].userData.slot, cols = new Float32Array(sl.length * 3);
     for (let i = 0; i < sl.length; i++) { const c = pal[sl[i]]; cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b; }
     bg.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     const body = new THREE.SkinnedMesh(bg, ghost || toon({ vertexColors: true }));
