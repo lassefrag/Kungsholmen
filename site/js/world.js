@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import * as SkeletonUtils from '../utils/SkeletonUtils.js';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initCharacters } from './characters.js?v=16';
+import { initCharacters } from './characters.js?v=17';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -1510,6 +1510,16 @@ function teleport(x, y) { const [fx, fy] = findFree(x, y); pos.set(fx, fy); snap
 // ---------- street sign
 const streetEl = $('street'), placeEl = $('place'), sign = $('sign');
 let lastStreet = '', lastPlace = '';
+function streetAt(x, y) { // a name for a spot: the park it is in, else the nearest proper street
+  for (const p of parks) if (x >= p[0] && x <= p[2] && y >= p[1] && y <= p[3] && pip(p[4], x, y) && p[5]) return p[5];
+  let best = 40, nm = -1;
+  for (const s of near(streetGrid, x, y)) {
+    if (/^Akut/.test(D.names[s[4]] || '')) continue;
+    const ex = s[2] - s[0], ey = s[3] - s[1], l2 = ex * ex + ey * ey || 1, t = Math.max(0, Math.min(1, ((x - s[0]) * ex + (y - s[1]) * ey) / l2));
+    const d = Math.hypot(x - s[0] - ex * t, y - s[1] - ey * t); if (d < best) { best = d; nm = s[4]; }
+  }
+  return nm >= 0 ? D.names[nm] : null;
+}
 function updateSign() {
   let best = 1e9, nm = -1;
   for (const s of near(streetGrid, pos.x, pos.y)) {
@@ -1813,8 +1823,9 @@ const leaves = (() => {
 })();
 window.__weather = (dt, T) => {
   if ((weather.t -= dt) < 0) { weather.t = 90 + Math.random() * 200; weather.snow = Math.random() < .6; }
-  flakes.visible = season.s === 'vinter' && weather.snow;
-  leaves.visible = season.s === 'host';
+  const indoors = !!(window.__ow && window.__ow.room);
+  flakes.visible = season.s === 'vinter' && weather.snow && !indoors;
+  leaves.visible = season.s === 'host' && !indoors;
   const cam = camera.position;
   if (flakes.visible) { const a = flakes.geometry.attributes.position.array; for (let i = 0; i < a.length; i += 3) { a[i + 1] -= dt * (1 + (i % 7) * .08); a[i] += Math.sin(T + i) * dt * .3; if (a[i + 1] < 0) a[i + 1] += 34; } flakes.geometry.attributes.position.needsUpdate = true; flakes.position.set(Math.round(cam.x / 70) * 70, Math.max(0, cam.y - 18), Math.round(cam.z / 70) * 70); }
   if (leaves.visible) { const a = leaves.geometry.attributes.position.array; for (let i = 0; i < a.length; i += 3) { a[i + 1] -= dt * .7; a[i] += Math.sin(T * 1.3 + i) * dt * .8; a[i + 2] += Math.cos(T + i) * dt * .5; if (a[i + 1] < 0) a[i + 1] += 12; } leaves.geometry.attributes.position.needsUpdate = true; leaves.position.set(cam.x, hAt(pos.x, pos.y), cam.z); }
@@ -2800,7 +2811,7 @@ function animateChar(c, o) {
 }
 // ---------- gamepad (TV play): left stick walk, right stick camera, A action, B bike/scooter, X taxi, Y map, RT/RB sprint, Start pause
 const pad = { on: false, x: 0, y: 0, rx: 0, ry: 0, run: false, prev: [] };
-const PAD_KEYS = { 0: 'Space', 1: 'KeyF', 2: 'KeyX', 3: 'KeyM', 9: 'Escape', 8: 'Escape', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' };
+const PAD_KEYS = { 0: 'Space', 1: 'KeyF', 2: 'KeyX', 3: 'KeyM', 4: 'KeyP', 9: 'Escape', 8: 'Escape', 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight' };
 function pollPad() {
   const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g && g.connected) : null;
   if (!gp) { pad.on = false; return; }
@@ -2903,8 +2914,9 @@ go.addEventListener('click', () => enterWorld());
 window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, ride, keys, hAt, findFree, teleport, col, merged, instanced, hash, nearestRoad, lanePath, cumOf, pathAt, audio, startAudio, step, clock, near, grid, gridAdd, edges, inBuildingQ, BRIDGES, CAR_TYPES, carBodyMat, carDetMat,
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
-  collide, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=16'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+  collide, pushOutOfVehicles, traffic, segHit, streetAt, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
+try { const mod = await import('./missions.js?v=17'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const ow = await import('./openworld.js?v=17'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
 go.disabled = false; go.textContent = '🚶 Fri promenad';
 go.focus();
 }
