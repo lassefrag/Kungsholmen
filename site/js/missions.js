@@ -644,7 +644,7 @@ export async function init(K) {
   // ---------------------------------------------------------------- setup screen: name + look (live preview in the world)
   const OPTS = [
     { k: 'kon', label: 'Kön', vals: ['Man', 'Kvinna', 'Man med skägg'] },
-    { k: 'har', label: 'Frisyr', vals: ['Kort', 'Lockigt', 'Långt', 'Hästsvans', 'Page'] },
+    { k: 'har', label: 'Frisyr', vals: ['Uppsvept', 'Kort', 'Långt', 'Hästsvans', 'Page'] },
     { k: 'harf', label: 'Hårfärg', sw: ['#e9c77b', '#7a5030', '#2b2420', '#b8582f', '#b9b4ab'] },
     { k: 'mossa', label: 'Huvudbonad', vals: ['Ingen', 'Toppluva', 'Keps', 'Bucket hat'] },
     { k: 'jacka', label: 'Hoodie', sw: ['#25282d', '#2f4a63', '#c8553d', '#3f6e4f', '#e3a63b', '#efe9dc'] },
