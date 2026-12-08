@@ -12,3 +12,8 @@ Höjddata: Markhöjdmodell Nedladdning, grid 1+ och Laserdata Nedladdning, skog,
 
 ## Stockholms stad, Trafikkontoret
 Parking rules (LTFR P tillåten, P-förbud), walking, cycling and road networks and the bike parking register, from Trafikkontoret open data (openstreetgs.stockholm.se). Used for kerb positions, street widths, parked cars and bike racks.
+
+## Lantmäteriet, Ortofoto
+Aerial photographs (Ortofoto Nedladdning, 0.16 m), used only to read where there is grass and gravel (site/gmask_*.png).
+
+Street lamps from Stockholms stad Trafikkontoret, belysningsmontage.

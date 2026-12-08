@@ -26,7 +26,7 @@ def rows(path):
         yield geom, dict(zip(cols, r[1:]))
 KEEP = {'LTFR_P_TILLATEN_GEOM': ('VEHICLE', 'VF_PLATS_TYP', 'VF_METER', 'VF_PLATSER', 'STREET_NAME'), 'LTFR_P_FORBUD_GEOM': ('VEHICLE', 'STREET_NAME'),
         'gangnat': ('gatunamn', 'nattyp'), 'cykelnat': ('gatunamn', 'nattyp'), 'vagnat': ('gatunamn', 'nattyp', 'vaghallartyp'),
-        'cykelparkering': ('typ', 'antal_platser', 'antal_meter'), 'belysningsmontage': ()}
+        'cykelparkering': ('typ', 'antal_platser', 'antal_meter'), 'belysningsmontage': ('omgivning', 'stadie', 'placering')}
 src = sys.argv[1]
 for path in sorted(glob.glob(os.path.join(src, '*.gpkg'))):
     name = next((k for k in KEEP if k in os.path.basename(path)), None)

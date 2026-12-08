@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import * as SkeletonUtils from '../utils/SkeletonUtils.js';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initCharacters } from './characters.js?v=20';
+import { initCharacters } from './characters.js?v=21';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -155,6 +155,8 @@ const GROUND_PAL = {
   vinter: { paving: '#e9ebec', plaza: '#eef0f1', asph: '#5f656d', park: '#f4f7f9', pitch: '#eef3f6', gravel: '#e4e6e7', sand: '#eef0f0', rock: '#d9dde0', water: '#5f9fb5', light: 'rgba(255,255,255,.35)', dark: 'rgba(150,170,190,.12)' } };
 const groundCanvas = document.createElement('canvas'); groundCanvas.width = Math.ceil((W1 - W0) * GS); groundCanvas.height = Math.ceil((N1 - N0) * GS);
 const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = aniso;
+const GMASK = {}; // aerial-photo ground cover masks, loaded after the first paint
+if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=21'; } }
 function drawGround() {
   const c = groundCanvas, x = c.getContext('2d'), pal = GROUND_PAL[season.s];
   x.clearRect(0, 0, c.width, c.height);
@@ -169,6 +171,17 @@ function drawGround() {
     x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2);
   }
   x.restore();
+  // ground cover read from the aerial photo: lawns outside the mapped parks (courtyards, verges), and paths and gravel inside parks
+  if (GMASK.grass && D.gmask) {
+    const g = D.gmask, dx = tx([g.x0, 0]), dy = ty([0, g.y1]), dw = g.w * g.res * GS, dh = g.h * g.res * GS;
+    const tint = (img, colr) => { const t = document.createElement('canvas'); t.width = img.width; t.height = img.height; const q = t.getContext('2d'); q.drawImage(img, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = colr; q.fillRect(0, 0, t.width, t.height); return t; };
+    x.save(); x.imageSmoothingEnabled = true;
+    // hard ground only inside parks
+    x.beginPath(); for (const a of D.areas) if (a.c === 'park') polyPath(a); x.clip('evenodd');
+    x.globalAlpha = .9; x.drawImage(tint(GMASK.hard, pal.gravel), dx, dy, dw, dh); x.restore();
+    // grass everywhere it was seen (the asphalt drawn next covers any that strays onto streets)
+    x.save(); x.globalAlpha = .95; x.drawImage(tint(GMASK.grass, pal.park), dx, dy, dw, dh); x.restore();
+  }
   // asphalt, then (autumn) fallen leaves and (winter) snow piled along the kerbs
   x.fillStyle = pal.asph; x.beginPath(); for (const a of D.asph || []) polyPath(a); x.fill('evenodd');
   if (season.s === 'vinter') { x.strokeStyle = 'rgba(244,247,249,.95)'; x.lineWidth = 1.1 * GS; x.lineJoin = 'round'; for (const cb of D.curbs || []) { const q = P(cb); x.beginPath(); q.forEach((p, i) => i ? x.lineTo(tx(p), ty(p)) : x.moveTo(tx(p), ty(p))); x.stroke(); } }
@@ -1134,12 +1147,21 @@ const streetTrees = [];
 }
 { // street lamps: mapped poles and bent masts, plus Stockholm's wire-hung lamps over narrow streets
   const poles = [], masts = [], hung = [], wires = [];
+  const realLamps = (D.lamps || []).some(l => l[2] === 2); // the city's lighting register, with the wire-hung lamps in it
+  const wallsAcross = (x, y, dx, dy, w0) => { let wl = 0, wr = 0; for (let k = w0; k < 18; k += 1) { if (!wl && inBuildingQ(x - dy * k, y + dx * k)) wl = k; if (!wr && inBuildingQ(x + dy * k, y - dx * k)) wr = k; } return [wl, wr]; };
   for (const [x, y, t] of D.lamps || []) {
     const nr = nearestRoad(x, y, [0]); const a = nr ? ang(nr.cx - x, nr.cy - y) : 0;
+    if (t === 2 && nr) {
+      const l = Math.hypot(nr.ex, nr.ey) || 1, dx = nr.ex / l, dy = nr.ey / l, [wl, wr] = wallsAcross(x, y, dx, dy, 2);
+      if (wl && wr) { hung.push([x, y, ang(dx, dy)]); wires.push([x - dy * wl, y + dx * wl, x + dy * wr, y - dx * wr]); continue; }
+      // no walls to hang from: a mast at the nearer kerb
+      const s = (x - nr.cx) * -dy + (y - nr.cy) * dx >= 0 ? 1 : -1, kx = nr.cx - dy * s * (nr.w / 2 + .6), ky = nr.cy + dx * s * (nr.w / 2 + .6);
+      masts.push([kx, ky, ang(nr.cx - kx, nr.cy - ky)]); continue;
+    }
     (t ? masts : poles).push([x, y, a]);
   }
   const lgrid = new Map(); for (const l of D.lamps || []) gridAdd(lgrid, l[0], l[1], l[0], l[1], l);
-  for (const r of D.roads) if (r.k === 0 && r.car && !r.sv && r.w <= 15) {
+  if (!realLamps) for (const r of D.roads) if (r.k === 0 && r.car && !r.sv && r.w <= 15) {
     const p = P(r.p); let acc = 12;
     for (let i = 0; i < p.length - 1; i++) {
       const a = p[i], b = p[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < .5) continue; const dx = (b[0] - a[0]) / len, dy = (b[1] - a[1]) / len;
@@ -1908,7 +1930,7 @@ window.__weather = (dt, T) => {
 };
 const SEASON_NAMES = { vinter: 'Vinter', var: 'Vår', sommar: 'Sommar', host: 'Höst' };
 function applySeason() {
-  buildKeys(); drawGround();
+  buildKeys(); drawGround(); GMASK.ready = true;
   SNOW.value = season.s === 'vinter' ? .95 : 0;
   const winter = season.s === 'vinter', pal = SEASON_CROWN[season.s];
   for (const c of treeSets.crowns) { c.ref.meshes.forEach(m => m.visible = !winter); c.list.forEach((t, i) => { const a = c.ref.at[i]; let cc = pal[Math.floor(rng(t[2], 11) * pal.length)]; if (season.s === 'var' && c.k === 'bjork' && pal.indexOf(cc) > 3) cc = pal[0]; a.m.setColorAt(a.j, col(cc)); }); c.ref.meshes.forEach(m => { if (m.instanceColor) m.instanceColor.needsUpdate = true; }); }
@@ -2992,8 +3014,8 @@ window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, rid
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, pushOutOfVehicles, traffic, segHit, streetAt, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=20'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
-try { const ow = await import('./openworld.js?v=20'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+try { const mod = await import('./missions.js?v=21'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const ow = await import('./openworld.js?v=21'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
 go.disabled = false; go.textContent = '🚶 Fri promenad';
 go.focus();
 }

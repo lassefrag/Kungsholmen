@@ -779,6 +779,24 @@ for e in PTS:
     cat = 'shop:' + t['shop'] if 'shop' in t else ('amenity:' + t['amenity'] if 'amenity' in t else ('office' if 'office' in t else ('craft' if 'craft' in t else None)))
     if nm and cat and t.get('amenity') not in ('bench', 'parking', 'bicycle_parking', 'waste_basket', 'recycling', 'post_box', 'vending_machine', 'parking_entrance', 'charging_station', 'atm', 'toilets', 'bicycle_rental', 'telephone', 'drinking_water') and t.get('shop') != 'vacant':
         signs_all.append([round(x, 1), round(y, 1), nm, cat])
+_bel = _st('belysningsmontage')
+if _bel:
+    # the city's lighting register: every lamp in service. One that stands in the carriageway hangs on a wire across the
+    # street (2), one at the kerb of a wide street is on a bent mast (1), the rest are poles (0). Lamps in tunnels are left out.
+    lamps = []; _seen = set()
+    for o in _bel:
+        if not (o.get('stadie') or '').startswith('Driftsatt') or (o.get('omgivning') or '').startswith(('BT', 'GT')): continue
+        x, y = o['g']['coordinates'][:2]; pt = Point(x, y)
+        if not island_p.contains(pt) or footprints.contains(pt): continue
+        key = (round(x), round(y))
+        if key in _seen: continue
+        _seen.add(key); t_ = 0; best = None
+        for qi in seg_tree.query(pt.buffer(12)):
+            sg, rd = car_segs[qi]; d_ = sg.distance(pt) - rd['w'] / 2
+            if best is None or d_ < best[0]: best = (d_, rd)
+        if best and best[0] < -.6: t_ = 2
+        elif best and best[0] < 2.5 and best[1]['w'] >= 12: t_ = 1
+        lamps.append([round(x, 1), round(y, 1), t_])
 print('crossings', len(xcross), 'signals', len(xsig), 'lamps', len(lamps), 'doors', len(doors), 'signs', len(signs_all), 'stops', len(stops))
 # signalised junctions from real signal nodes
 sig_xy = [(s_[0], s_[1]) for s_ in xsig]
@@ -937,4 +955,6 @@ out = {'island': {'p': ring(island.exterior.coords), 'o': [ring(i.coords) for i 
        'buildings': buildings, 'roads': roads, 'plazas': plazas, 'areas': areas, 'names': names,
        'trees': [r(v) for t in trees for v in t], 'benches': benches, 'spawn': spawn, 'shops': shops, 'shopSigns': shop_signs, 'places': places, 'heights': heights, 'boats': boats, 'boatPath': boat_path, 'parking': park_lines, 'asph': asph_out, 'curbs': curbs, 'crossings': crossings, 'xcross': xcross, 'xsig': xsig, 'lamps': lamps, 'doors': doors, 'signsAll': signs_all, 'stops': stops, 'graph': graph, 'junctions': [[round(x, 1), round(y, 1)] for x, y in junctions], 'bikes': bikes, 'seating': seating, 'cycle': cycle_routes, 'graves': graves, 'mways': mways_out, 'canopies': canopies, 'piers': piers, 'xtrees': [] if tree_sz is not None else [[round(x, 1), round(y, 1)] for x, y in extra_trees], **({'tsz': [round(v * 10) for t in tree_sz for v in t]} if tree_sz is not None else {}),
        'passages': passages, 'lilacs': lilacs, 'pollards': pollards, 'origin': [LON0, LAT0]}
+_gm = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ortho', 'frame.json')
+if os.path.exists(_gm): out['gmask'] = json.load(open(_gm))  # ground cover masks from the orthophoto, see ortho/cover.py
 json.dump(out, open(OUT, 'w'), separators=(',', ':'), ensure_ascii=False)
