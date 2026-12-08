@@ -9,3 +9,6 @@
 ## Lantmäteriet
 
 Höjddata: Markhöjdmodell Nedladdning, grid 1+ och Laserdata Nedladdning, skog, © Lantmäteriet, öppna data (CC0).
+
+## Stockholms stad, Trafikkontoret
+Parking rules (LTFR P tillåten, P-förbud), walking, cycling and road networks and the bike parking register, from Trafikkontoret open data (openstreetgs.stockholm.se). Used for kerb positions, street widths, parked cars and bike racks.

@@ -1,6 +1,6 @@
 """Convert the Overpass GeoJSON export of Kungsholmen into a compact game data file.
 Coordinates: local metres, x east, y north (game uses z = -y), rounded to 0.1 m."""
-import json, math, random, sys, hashlib, os
+import json, statistics, math, random, sys, hashlib, os
 from shapely.geometry import shape, Polygon, MultiPolygon, LineString, Point, mapping
 from shapely.ops import unary_union
 from shapely.prepared import prep
@@ -255,6 +255,63 @@ for f in feats:
         if hw == 'service': rd['sv'] = 1
         roads.append(rd)
 print('roads', len(roads), 'plazas', len(plazas), 'names', len(names), 'car ways', len(car_ways))
+
+# ---------------- Stockholms stad's Trafikkontoret open data (sthlm/*.json, cut out by sthlm/extract.py): the parking rules
+# (LTFR P tillåten / P-förbud) are drawn along the kerbs, so they tell where the kerb really is. OSM only gives a centre line
+# and a guessed width, which made most streets 2-6 m too narrow.
+_ST = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sthlm')
+def _st(name):
+    f = os.path.join(_ST, name + '.json')
+    return json.load(open(f)) if os.path.exists(f) else None
+_ptill, _pforb = _st('LTFR_P_TILLATEN_GEOM'), _st('LTFR_P_FORBUD_GEOM')
+kerb_segs = []
+if _ptill and _pforb:
+    from shapely.geometry import shape as _shape
+    for o in _ptill + _pforb:
+        g = _shape(o['g'])
+        for q in getattr(g, 'geoms', [g]):
+            if q.geom_type != 'LineString': continue
+            cs = list(q.coords)
+            for a_, b_ in zip(cs, cs[1:]):
+                if math.dist(a_, b_) > .5: kerb_segs.append(LineString([a_, b_]))
+    _kt = STRtree(kerb_segs)
+    def kerb_dist(m, nx, ny, dx, dy, lo=1.5, hi=14):
+        ray = LineString([(m.x + nx * lo, m.y + ny * lo), (m.x + nx * hi, m.y + ny * hi)]); best = None
+        for i_ in _kt.query(ray):
+            sg = kerb_segs[i_]; c_ = list(sg.coords); ex, ey = c_[1][0] - c_[0][0], c_[1][1] - c_[0][1]
+            if abs(ex * dx + ey * dy) / math.hypot(ex, ey) < .9: continue
+            q_ = ray.intersection(sg)
+            if q_.is_empty or q_.geom_type != 'Point': continue
+            d_ = math.hypot(q_.x - m.x, q_.y - m.y)
+            if best is None or d_ < best: best = d_
+        return best
+    _meas = []; _widened = 0
+    for rd in roads:
+        if rd['k'] != 0 or not rd.get('car') or len(rd['p']) < 4: continue
+        ln = LineString([(rd['p'][i] / 10, rd['p'][i + 1] / 10) for i in range(0, len(rd['p']), 2)])
+        if ln.length < 8: continue
+        side = {1: [], -1: []}; n_ = max(1, int(ln.length // 4))
+        for k in range(n_):
+            d_ = min(ln.length - .6, k * 4 + 2); a_ = ln.interpolate(max(0, d_ - .5)); b_ = ln.interpolate(d_ + .5)
+            dx, dy = b_.x - a_.x, b_.y - a_.y; l_ = math.hypot(dx, dy) or 1; dx /= l_; dy /= l_; m = ln.interpolate(d_)
+            for sd in (1, -1):
+                k_ = kerb_dist(m, -dy * sd, dx * sd, dx, dy)
+                if k_: side[sd].append(k_)
+        kl = statistics.median(side[1]) if len(side[1]) >= max(2, n_ * .3) else None
+        kr = statistics.median(side[-1]) if len(side[-1]) >= max(2, n_ * .3) else None
+        w0 = rd['w']
+        if kl and kr: w1 = kl + kr
+        elif kl or kr: w1 = 2 * min(kl or kr, w0 / 2 + 3)
+        else: continue
+        w1 = round(max(w0, min(w0 + 10, w1)), 1)
+        if w1 > w0 + .3: rd['w0'] = w0; rd['w'] = w1; _widened += 1
+        _meas.append(w1 / w0)
+    # streets without parking rules on either side: widen by the typical factor measured on their neighbours
+    _f = statistics.median(_meas) if _meas else 1
+    for rd in roads:
+        if rd['k'] == 0 and rd.get('car') and 'w0' not in rd and not rd.get('sv'):
+            rd['w0'] = rd['w']; rd['w'] = round(min(rd['w'] * _f, rd['w'] + 4), 1)
+    print('kerbs from Trafikkontoret parking rules:', len(kerb_segs), 'pieces, widened', _widened, 'streets, typical factor', round(_f, 2))
 # viaduct heights: bridges stand on their layer, ramps and approaches blend between their ends
 DECK = lambda layer: 4.5 + 2.6 * max(1, layer)
 _bridge_pts = [(c, DECK(m['layer'])) for m in mways if m['br'] for c in m['line'].coords]
@@ -589,6 +646,52 @@ for j, rd in enumerate(roads):
         if flag and not side_clear(LineString(pts), side, rd['w'] / 2 - (1.05 if rd.get('po', 0) == 0 else 2.3), j): _dropped += 1; continue
         if flag: park_lines.append({'p': [round(v, 1) for xy in pts for v in xy], 's': side, 'o': rd.get('po', 0), 'w': rd['w'], 'ow': rd.get('ow', 0), 'ln': rd.get('ln', 2), 'pl': rd.get('pl', 0), 'pr': rd.get('pr', 0)})
 print('parking lines', len(park_lines), 'dropped (in another carriageway)', _dropped)
+if _ptill:
+    # replace the guessed kerbside parking with the stretches where parking is actually allowed. The register repeats a stretch
+    # once per rule (times of day, disabled bays), so each kerb is used once; bays drawn as areas get their cars across the bay.
+    park_lines = []; _pl_skip = 0; _covered = []
+    def _nearest_road(m):
+        best = None
+        for qi in _car_tree.query(m.buffer(18)):
+            ln_, w_, j = _car_lines[qi]; d_ = ln_.distance(m) - roads[j]['w'] / 2
+            if best is None or d_ < best[0]: best = (d_, ln_, j)
+        return best
+    def _add(line, orient):
+        nonlocal_ = None
+        for cv in _covered:
+            if line.is_empty: return
+            line = line.difference(cv)
+        for piece in getattr(line, 'geoms', [line]):
+            if piece.geom_type != 'LineString' or piece.length < 4.5: continue
+            m = piece.interpolate(.5, normalized=True); best = _nearest_road(m)
+            if not best or best[0] > (12 if orient else 6) or best[0] < -4: continue
+            c_ = best[1].interpolate(best[1].project(m)); cs = list(piece.coords)
+            dx, dy = cs[-1][0] - cs[0][0], cs[-1][1] - cs[0][1]; l_ = math.hypot(dx, dy) or 1
+            s_ = 1 if (-dy * (c_.x - m.x) + dx * (c_.y - m.y)) > 0 else -1
+            park_lines.append({'p': [round(v, 1) for xy in cs for v in xy], 's': s_, 'o': orient, 'w': 2.1 if orient == 0 else 4.6, 'real': 1})
+            _covered.append(piece.buffer(1.8, cap_style=2))
+    rank = {'fordon': 0, 'personbil': 0, 'rörelsehindrade': 1}
+    items = sorted((o for o in _ptill if o.get('VEHICLE') in rank), key=lambda o: (rank[o['VEHICLE']], -_shape(o['g']).length))
+    for o in items:
+        g = _shape(o['g'])
+        for q in getattr(g, 'geoms', [g]):
+            if not island_p.contains(q.representative_point()): continue
+            if q.geom_type == 'LineString':
+                if q.length < 4.5: continue
+                m = q.interpolate(.5, normalized=True); best = _nearest_road(m)
+                if not best or best[0] > 3 or best[0] < -3: _pl_skip += 1; continue
+                c_ = best[1].interpolate(best[1].project(m)); cs = list(q.coords)
+                dx, dy = cs[-1][0] - cs[0][0], cs[-1][1] - cs[0][1]; l_ = math.hypot(dx, dy) or 1
+                s_ = 1 if (-dy * (c_.x - m.x) + dx * (c_.y - m.y)) > 0 else -1
+                _add(LineString([(x + (-dy * s_) / l_ * 1.05, y + (dx * s_) / l_ * 1.05) for x, y in cs]), 0)   # kerb line -> where the cars stand
+            elif q.geom_type == 'Polygon' and q.area > 15:
+                rc = list(q.minimum_rotated_rectangle.exterior.coords)[:4]
+                e0, e1 = math.dist(rc[0], rc[1]), math.dist(rc[1], rc[2])
+                if e0 < e1: rc = rc[1:] + rc[:1]; e0, e1 = e1, e0
+                a_ = ((rc[0][0] + rc[3][0]) / 2, (rc[0][1] + rc[3][1]) / 2); b_ = ((rc[1][0] + rc[2][0]) / 2, (rc[1][1] + rc[2][1]) / 2)
+                orient = 2 if e1 > 3.8 else 0
+                _add(LineString([a_, b_]), orient)
+    print('parking from Trafikkontoret:', len(park_lines), 'stretches,', _pl_skip, 'away from any street skipped')
 bikes = []
 for f in feats:
     p = f['properties']
@@ -601,6 +704,18 @@ for f in feats:
     if p.get('amenity') in ('restaurant', 'cafe', 'bar', 'pub', 'fast_food', 'ice_cream') and p.get('outdoor_seating') == 'yes' and f['geometry']['type'] == 'Point':
         pt = proj(f['geometry'])
         if island_p.contains(pt): seating.append([round(pt.x, 1), round(pt.y, 1), {'cafe': 1, 'ice_cream': 1}.get(p['amenity'], 0), hval(p.get('@id', '')) % 6])
+_cp = _st('cykelparkering')
+if _cp:
+    # the city's own register of bike parking: one point per rack unit; group units standing together into one rack
+    pts_ = [(o['g']['coordinates'][0], o['g']['coordinates'][1], o.get('antal_platser') or 2) for o in _cp if o.get('typ') != 'Annan' and o['g']['type'] == 'Point']
+    pts_ = [q for q in pts_ if island_p.contains(Point(q[0], q[1])) and not footprints.contains(Point(q[0], q[1]))]
+    bikes = []; used = [False] * len(pts_)
+    for i_, q in enumerate(pts_):
+        if used[i_]: continue
+        grp = [q]; used[i_] = True
+        for k_ in range(i_ + 1, len(pts_)):
+            if not used[k_] and math.dist(q[:2], pts_[k_][:2]) < 4: grp.append(pts_[k_]); used[k_] = True
+        bikes.append([round(sum(g[0] for g in grp) / len(grp), 1), round(sum(g[1] for g in grp) / len(grp), 1), int(min(16, sum(g[2] for g in grp))), 1])
 print('bike racks', len(bikes), 'outdoor seating', len(seating))
 cycle_routes = []
 for f in feats:

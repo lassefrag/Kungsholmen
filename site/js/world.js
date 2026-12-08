@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import * as SkeletonUtils from '../utils/SkeletonUtils.js';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initCharacters } from './characters.js?v=19';
+import { initCharacters } from './characters.js?v=20';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -2636,8 +2636,9 @@ const parkedBikes = [];
   const hoops = [];
   // more bikes: small racks outside every third shop, café and restaurant, on the pavement towards the street
   const extraRacks = [];
+  const realRacks = (D.bikes || []).some(r => r[3]); // the city's own rack register: no invented racks then
   (D.signsAll || []).forEach((q, i) => {
-    if (i % 3 || !/^(shop|amenity:(restaurant|cafe|fast_food|pub|bar))/.test(q[3] || '')) return;
+    if (realRacks || i % 3 || !/^(shop|amenity:(restaurant|cafe|fast_food|pub|bar))/.test(q[3] || '')) return;
     const nr = nearestRoad(q[0], q[1], [0]); if (!nr || nr.d > 25) return;
     const ux = (nr.cx - q[0]) / (nr.d || 1), uy = (nr.cy - q[1]) / (nr.d || 1), x = q[0] + ux * 2.4, y = q[1] + uy * 2.4;
     if (inBuilding(x, y) || Math.hypot(nr.cx - x, nr.cy - y) < nr.w / 2 + 1.2 || extraRacks.some(r => Math.hypot(r[0] - x, r[1] - y) < 25) || (D.bikes || []).some(r => Math.hypot(r[0] - x, r[1] - y) < 25)) return;
@@ -2991,8 +2992,8 @@ window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, rid
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, pushOutOfVehicles, traffic, segHit, streetAt, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=19'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
-try { const ow = await import('./openworld.js?v=19'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+try { const mod = await import('./missions.js?v=20'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const ow = await import('./openworld.js?v=20'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
 go.disabled = false; go.textContent = '🚶 Fri promenad';
 go.focus();
 }
