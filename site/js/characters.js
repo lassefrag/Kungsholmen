@@ -2,7 +2,24 @@
 // The body (hoodie, trousers, sneakers) is generated here and skinned by copying weights from KayKit's
 // CC0 mannequin; the head, face, hair and hats are our own and ride on the head bone.
 export async function initCharacters(THREE, GLTFLoader, SkeletonUtils, base, mergeGeometries) {
-  const loader = new GLTFLoader(), load = u => new Promise((a, b) => loader.load(base + u, a, null, b));
+  // The artifact host blocks fetch() of data: URIs, which is how these .gltf files carry their binary buffer.
+  // So read the JSON ourselves, decode the buffer and hand GLTFLoader a binary .glb built in memory.
+  const loader = new GLTFLoader();
+  const load = async u => {
+    const j = await (await fetch(base + u)).json();
+    const buf = j.buffers[0], b64 = buf.uri.slice(buf.uri.indexOf(',') + 1), raw = atob(b64), bin = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bin[i] = raw.charCodeAt(i);
+    delete buf.uri; buf.byteLength = bin.length;
+    // we only borrow skeletons, weights and clips: drop the mannequin's texture (its blob: fetch is blocked too)
+    delete j.images; delete j.textures; delete j.samplers;
+    for (const m of j.materials || []) if (m.pbrMetallicRoughness) delete m.pbrMetallicRoughness.baseColorTexture;
+    const js = new TextEncoder().encode(JSON.stringify(j)), jl = (js.length + 3) & ~3, bl = (bin.length + 3) & ~3;
+    const glb = new Uint8Array(12 + 8 + jl + 8 + bl), dv = new DataView(glb.buffer);
+    dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, glb.length, true);
+    dv.setUint32(12, jl, true); dv.setUint32(16, 0x4E4F534A, true); glb.set(js, 20); glb.fill(0x20, 20 + js.length, 20 + jl);
+    dv.setUint32(20 + jl, bl, true); dv.setUint32(24 + jl, 0x004E4942, true); glb.set(bin, 28 + jl);
+    return new Promise((a, b) => loader.parse(glb.buffer, '', a, b));
+  };
   const [man, mb, gen, sim] = await Promise.all(['Mannequin_Medium.gltf.json', 'Rig_Medium_MovementBasic.gltf.json', 'Rig_Medium_General.gltf.json', 'Rig_Medium_Simulation.gltf.json'].map(load));
   const clips = {};
   for (const a of [...mb.animations, ...gen.animations, ...sim.animations]) {

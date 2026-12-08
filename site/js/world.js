@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import * as SkeletonUtils from '../utils/SkeletonUtils.js';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initCharacters } from './characters.js?v=17';
+import { initCharacters } from './characters.js?v=18';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -144,16 +144,16 @@ const GS = Math.min(isTouch ? 1.1 : 1.6, (maxTex >= 8192 ? 8192 : 4096) / Math.m
 const SEASON_DEFAULT = (m => m === 11 || m <= 1 ? 'vinter' : m <= 4 ? 'var' : m <= 7 ? 'sommar' : 'host')(new Date().getMonth());
 const season = { s: SEASON_DEFAULT };
 const GROUND_PAL = {
-  sommar: { paving: '#f1e8d8', plaza: '#f8f1e4', asph: '#767c84', park: '#a6d884', pitch: '#8fd06e', sand: '#ecd9a3', rock: '#b9b4aa', water: '#6cc0cf', light: 'rgba(220,240,160,.16)', dark: 'rgba(40,90,30,.13)' },
-  var: { paving: '#efe8da', plaza: '#f6f0e4', asph: '#767c84', park: '#b4df8c', pitch: '#98d474', sand: '#ecd9a3', rock: '#b9b4aa', water: '#6cc0cf', light: 'rgba(240,250,190,.2)', dark: 'rgba(60,110,40,.1)' },
-  host: { paving: '#ece4d4', plaza: '#f3ecde', asph: '#6f757d', park: '#b9c97f', pitch: '#9cc46a', sand: '#e5d4a0', rock: '#b4afa6', water: '#68b2c4', light: 'rgba(240,200,110,.2)', dark: 'rgba(90,80,30,.13)' },
-  vinter: { paving: '#e9ebec', plaza: '#eef0f1', asph: '#5f656d', park: '#f4f7f9', pitch: '#eef3f6', sand: '#eef0f0', rock: '#d9dde0', water: '#5f9fb5', light: 'rgba(255,255,255,.35)', dark: 'rgba(150,170,190,.12)' } };
+  sommar: { paving: '#f1e8d8', plaza: '#f8f1e4', asph: '#767c84', park: '#a6d884', pitch: '#8fd06e', gravel: '#a59c8e', sand: '#ecd9a3', rock: '#b9b4aa', water: '#6cc0cf', light: 'rgba(220,240,160,.16)', dark: 'rgba(40,90,30,.13)' },
+  var: { paving: '#efe8da', plaza: '#f6f0e4', asph: '#767c84', park: '#b4df8c', pitch: '#98d474', gravel: '#a59c8e', sand: '#ecd9a3', rock: '#b9b4aa', water: '#6cc0cf', light: 'rgba(240,250,190,.2)', dark: 'rgba(60,110,40,.1)' },
+  host: { paving: '#ece4d4', plaza: '#f3ecde', asph: '#6f757d', park: '#b9c97f', pitch: '#9cc46a', gravel: '#9b9284', sand: '#e5d4a0', rock: '#b4afa6', water: '#68b2c4', light: 'rgba(240,200,110,.2)', dark: 'rgba(90,80,30,.13)' },
+  vinter: { paving: '#e9ebec', plaza: '#eef0f1', asph: '#5f656d', park: '#f4f7f9', pitch: '#eef3f6', gravel: '#e4e6e7', sand: '#eef0f0', rock: '#d9dde0', water: '#5f9fb5', light: 'rgba(255,255,255,.35)', dark: 'rgba(150,170,190,.12)' } };
 const groundCanvas = document.createElement('canvas'); groundCanvas.width = Math.ceil((W1 - W0) * GS); groundCanvas.height = Math.ceil((N1 - N0) * GS);
 const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = aniso;
 function drawGround() {
   const c = groundCanvas, x = c.getContext('2d'), pal = GROUND_PAL[season.s];
   x.clearRect(0, 0, c.width, c.height);
-  const { tx, ty } = paintGround(x, GS, { paving: pal.paving, plaza: pal.plaza, area: { park: pal.park, pitch: pal.pitch, sand: pal.sand, rock: pal.rock, water: pal.water } });
+  const { tx, ty } = paintGround(x, GS, { paving: pal.paving, plaza: pal.plaza, area: { park: pal.park, pitch: pal.pitch, sand: pal.sand, gravel: pal.gravel, rock: pal.rock, water: pal.water } });
   const polyPath = a => { for (const r of [a.p, ...a.o].map(P)) { r.forEach((p, i) => i ? x.lineTo(tx(p), ty(p)) : x.moveTo(tx(p), ty(p))); x.closePath(); } };
   x.save(); x.beginPath();
   for (const a of D.areas) if (a.c === 'park' || a.c === 'pitch') P(a.p).forEach((p, i) => i ? x.lineTo(tx(p), ty(p)) : x.moveTo(tx(p), ty(p)));
@@ -464,6 +464,7 @@ const landmarkJobs = [];
 const NMS_E = TS && !GOLD ? ['#f4a27f', '#f7c58a', '#f2b5a4', '#f5d79a', '#e98f7a', '#f6c2a2'] : ['#d9573f', '#e07b4a', '#f0b25a', '#e89a6a', '#c8463a', '#f2c46d', '#e48a5f', '#d96b4c'];
 const NMS_W = ['#f0d48a', '#efe6cf', '#f3dca0', '#ebe3cf', '#f2cf7f'];
 const GRUB = ['#e8955a', '#f4f0e8', '#efc56a', '#d9644f', '#e9a77d', '#f1ddb0'];
+const fcAt = (fc, a, c) => { const mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2; for (const f of fc) if (Math.hypot(mx - f[0], my - f[1]) < f[2]) return f.col || (f.col = col(f[3])); return null; }; // facades painted by position, where one footprint holds several houses
 const kkJobs = [], radhusJobs = [], ctwJobs = [];
 for (const b of D.buildings) {
   const outer = P(b.p), holes = b.o.map(P), rings = [outer, ...holes];
@@ -499,7 +500,7 @@ for (const b of D.buildings) {
     for (let i = 0; i < r.length; i++, ei++) {
       const a = r[i], c = r[(i + 1) % r.length], ya = gh[j][i] - .4, yc = gh[j][(i + 1) % r.length] - .4, len = Math.hypot(c[0] - a[0], c[1] - a[1]);
       const nx = (c[1] - a[1]) / len, ny = -(c[0] - a[0]) / len;
-      const ew = edgeCol ? edgeCol(len, u) : wc, dark = ew.clone().multiplyScalar(.86), plinthC = ew.clone().multiplyScalar(L === 'landsting' ? .8 : .82), partyC = ew.clone().multiplyScalar(.93);
+      const ew = (b.fc && fcAt(b.fc, a, c)) || (edgeCol ? edgeCol(len, u) : wc), dark = ew.clone().multiplyScalar(.86), plinthC = ew.clone().multiplyScalar(L === 'landsting' ? .8 : .82), partyC = ew.clone().multiplyScalar(.93);
       const u0 = Math.round(u / bay), u1 = u0 + Math.max(1, Math.round(len / bay)); u += len;
       edges.push([a[0], a[1], c[0], c[1]]);
       if (party.has(ei)) { wall(wallGeo.plain, a, c, ya, yc, top, 0, 0, 0, 0, 0, partyC, partyC); continue; }
@@ -528,7 +529,7 @@ for (const b of D.buildings) {
   const plans = flatTag ? [] : scanned ? [[Math.max(1.2, Math.min(w / 2 - .3, b.rr * .85)), 0], [Math.max(1, Math.min(w / 2 - .3, b.rr * .5)), 0], [1, 0]] : plansO || (st === 0 ? (b.rl >= 1 ? [[2.8, 2.6], [1.6, 1.6]] : [[2.6, 2.4], [1.4, 1.4]]) : st === 1 ? [[Math.max(1, w / 2 - .25), .5], [2.2, .5]] : st === 3 ? [[Math.max(.6, w / 2 - .1), .9], [.8, .9]] : st === 4 ? (tower ? [[Math.max(1, w / 2 - .05), 1.1]] : [[2.2, 1], [1.2, 1]]) : []);
   let done = false;
   ei = 0; const dsR = rings.map(r => { const o = r.map((_, i) => party.has(ei + i) ? 0 : 1); ei += r.length; return o; });
-  const wcAt = (j, i) => { if (!edgeCol) return wc; let u = 0; const r = rings[j]; for (let k = 0; k < i; k++) u += Math.hypot(r[(k + 1) % r.length][0] - r[k][0], r[(k + 1) % r.length][1] - r[k][1]); return edgeCol(0, u); };
+  const wcAt = (j, i) => { if (b.fc) { const r = rings[j], f = fcAt(b.fc, r[i], r[(i + 1) % r.length]); if (f) return f; } if (!edgeCol) return wc; let u = 0; const r = rings[j]; for (let k = 0; k < i; k++) u += Math.hypot(r[(k + 1) % r.length][0] - r[k][0], r[(k + 1) % r.length][1] - r[k][1]); return edgeCol(0, u); };
   for (const [d, k] of plans) {
     if (dsR.every(r => r.every(v => v === 0))) break;
     const rise = scanned ? Math.min(b.rr, d * 2.2) : riseO || (st === 0 ? (b.rl >= 1 ? Math.min(8, 2.6 + b.rl * 2.3) : (TS ? 3.6 : 2.4)) : st === 4 && !tower ? 2 : d * k);
@@ -601,7 +602,12 @@ for (const b of D.buildings) {
       for (let f = 1; f < lv; f++) for (const t of ts) balconies.push([a[0] + (c[0] - a[0]) * t + nx * .6, base + f * fh, a[1] + (c[1] - a[1]) * t + ny * .6, Math.atan2(nx, -ny), L === 'klippan' || L === 'funkisY' ? '#f6f4ef' : L === 'brickY' ? '#6f8fae' : '#f4f1ea', L === 'klippan' ? 1.45 : 1, L === 'klippan' ? 1.5 : 1]); // Kungsklippan's slabs have big cantilevered balconies
     });
   }
-  if (st === 1 && lv >= 3) outer.forEach((a, i) => {
+  if (b.bal && lv >= 3) outer.forEach((a, i) => { // balconies asked for by hand, in the colour seen on the photos
+    if (party.has(i)) return; const c = outer[(i + 1) % outer.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]); if (len < 9) return;
+    const n = Math.floor(len / 7), nx = (c[1] - a[1]) / len, ny = -(c[0] - a[0]) / len;
+    for (let f = 1; f < lv; f++) for (let k2 = 0; k2 < n; k2++) { const t = (k2 + .5) / n; balconies.push([a[0] + (c[0] - a[0]) * t + nx * .6, base + f * fh, a[1] + (c[1] - a[1]) * t + ny * .6, Math.atan2(nx, -ny), b.bc || '#f4f1ea']); }
+  });
+  else if (st === 1 && lv >= 3) outer.forEach((a, i) => {
     if (party.has(i)) return; const c = outer[(i + 1) % outer.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]); if (len < 9) return;
     const n = Math.floor(len / 6.5), nx = (c[1] - a[1]) / len, ny = -(c[0] - a[0]) / len, bc = pick(['#f4f1ea', '#e8dcc0', '#c96f52', '#6f8f7a', '#e9e4d6'], s);
     for (let f = 1; f < lv; f++) for (let k2 = 0; k2 < n; k2++) { const t = (k2 + .5) / n; balconies.push([a[0] + (c[0] - a[0]) * t + nx * .6, base + f * fh, a[1] + (c[1] - a[1]) * t + ny * .6, Math.atan2(nx, -ny), bc]); }
@@ -957,6 +963,7 @@ const SEASON_CROWN = {
   host: ['#e8a33a', '#d9782f', '#f0c64a', '#c4552e', '#b9b04a', '#e9b84a', '#9fb34a'],
   vinter: ['#6fae5b'] };
 const treeSets = { crowns: [], bare: [], items: { lind: [], bjork: [] } };
+const POLL = { var: '#a7c96e', sommar: '#4f8a45', host: '#c9a33f', sets: [] };
 const LILAC = { var: ['#7b3f7c', '#c99be0', '#fffdf4'], sommar: ['#4c8743', '#58904a', '#4f8a45'], host: ['#8d9a47', '#a2a04c', '#7f9142'], sets: [] };
 // ---------- Kungsholms kyrka (1688), modelled from Lars's photos: a Greek cross in pale yellow with grey pilasters and
 // tall arched windows, hipped copper roofs on the four arms, a square drum with a balustrade, a low octagonal copper dome,
@@ -1255,6 +1262,16 @@ const streetTrees = [];
       }
     }
   });
+  // the churchyard has a tall dark plank fence with pointed tops, not a hedge
+  const isYard = h => /kyrkogård|begravning/i.test(D.areas[h[4]].n || '');
+  const fences = hedges.filter(isYard); for (let i = hedges.length - 1; i >= 0; i--) if (isYard(hedges[i])) hedges.splice(i, 1);
+  for (const h of fences) addBox(h[0], h[1], h[2], .12, h[3] / 2 + .05);
+  if (fences.length) {
+    const dk = () => col('#2f2b27'), dk2 = () => col('#3a352f'), parts = [];
+    for (let k = 0; k < 8; k++) { const x = -.5 + (k + .5) / 8; parts.push([new THREE.BoxGeometry(.11, 1.55, .04).translate(x, .85, 0), dk], [new THREE.ConeGeometry(.078, .14, 4).rotateY(Math.PI / 4).scale(1, 1, .5).translate(x, 1.69, 0), dk]); }
+    parts.push([new THREE.BoxGeometry(1, .07, .05).translate(0, .45, -.04), dk2], [new THREE.BoxGeometry(1, .07, .05).translate(0, 1.3, -.04), dk2], [new THREE.BoxGeometry(1, .12, .14).translate(0, .06, 0), () => col('#d8d4cc')]);
+    tiled(merged(parts), new THREE.MeshLambertMaterial({ vertexColors: true }), fences, h => M4.compose(V3.set(h[0], hAt(h[0], h[1]) - .05, -h[1]), Q4.setFromAxisAngle(Y_UP, h[2]), S3.set(h[3], 1, 1)));
+  }
   for (const h of hedges) addBox(h[0], h[1], h[2], .5, h[3] / 2 + .05);
   for (const b of beds) { const n = 10, r = b[2] + .15; for (let i = 0; i < n; i++) { const a0 = i / n * 6.283, a1 = (i + 1) / n * 6.283; const e = [b[0] + Math.cos(a0) * r, b[1] + Math.sin(a0) * r, b[0] + Math.cos(a1) * r, b[1] + Math.sin(a1) * r]; e.tree = 1; edges.push(e); gridAdd(grid, e[0], e[1], e[2], e[3], e); } }
   for (const b of bushes) addBox(b[0], b[1], 0, .7, .7);
@@ -1285,6 +1302,59 @@ const streetTrees = [];
       LILAC.sets.push({ ref, items });
       for (const l of items) addBox(l[0], l[1], 0, GEO[f].r * l[4], GEO[f].r * l[4]);
     }
+  }
+}
+
+{ // pollarded limes: a stout trunk, knobbly arms cut back every year; leaves only from spring to autumn
+  const PL = D.pollards || []; if (PL.length) {
+    const bark = grad('#4a4038', '#6a5c4f', 0, 3.6), parts = [], crowns = [];
+    parts.push([new THREE.CylinderGeometry(.2, .3, 3.1, 8).translate(0, 1.55, 0), bark]);
+    for (let i = 0; i < 5; i++) {
+      const a = i * 1.26 + .3, tilt = .55 + (i % 2) * .2, L = 1.1 + (i % 3) * .2, ex = Math.sin(tilt) * L, ey = Math.cos(tilt) * L;
+      parts.push([new THREE.CylinderGeometry(.08, .13, L, 6).translate(0, L / 2, 0).rotateZ(tilt).rotateY(a).translate(0, 2.8, 0), bark]);
+      const kx = -ex * Math.cos(a), kz = ex * Math.sin(a), ky = 2.8 + ey;
+      parts.push([new THREE.IcosahedronGeometry(.2, 0).scale(1, .8, 1).translate(kx, ky, kz), bark]);
+      for (let k = 0; k < 4; k++) parts.push([new THREE.CylinderGeometry(.012, .02, .7, 3).rotateZ((k - 1.5) * .35).rotateY(k).translate(kx, ky + .35, kz), bark]); // whips
+      crowns.push([new THREE.IcosahedronGeometry(.75, 1).scale(1, .85, 1).translate(kx, ky + .35, kz), () => col('#ffffff')]);
+    }
+    crowns.push([new THREE.IcosahedronGeometry(.8, 1).translate(0, 3.9, 0), () => col('#ffffff')]);
+    const place = p => M4.compose(V3.set(p[0], hAt(p[0], p[1]) - .05, -p[1]), Q4.setFromAxisAngle(Y_UP, hash(Math.round(p[0] * 10)) * 6.28), S3.set(p[2], p[2], p[2]));
+    tiled(merged(parts), addSnow(treeMat), PL, place);
+    const ref = tiledRef(merged(crowns), new THREE.MeshLambertMaterial({ color: POLL.sommar }), PL, place);
+    ref.meshes.forEach(m => m.castShadow = true); POLL.sets.push(ref);
+    for (const p of PL) addBox(p[0], p[1], 0, .3, .3);
+  }
+}
+{ // Ivar Hallströms park on Kungsklippan: stone walls round a gravel plateau, a picket fence on the south side,
+  // a pergola of granite piers and a timber beam towards the church street, globe lamps, a picnic table and spring riders
+  const A = D.areas.find(a => a.ih);
+  if (A) {
+    const parts = [], glow = [], stone = () => col('#6d6a66'), stone2 = () => col('#7e7a74'), wood = () => col('#5b4a3a'), dark = () => col('#2b2b2b');
+    const seg = (x0, y0, x1, y1, h, th, c, z0 = 0, solid = true) => { const L = Math.hypot(x1 - x0, y1 - y0), mx = (x0 + x1) / 2, my = (y0 + y1) / 2, g = hAt(mx, my); parts.push([new THREE.BoxGeometry(L, h, th).rotateY(Math.atan2(y1 - y0, x1 - x0)).translate(mx, g + z0 + h / 2, -my), c]); if (solid) addBox(mx, my, Math.atan2(x1 - x0, -(y1 - y0)) + Math.PI / 2, th / 2 + .05, L / 2); };
+    // east: low granite wall along the edge of the cliff, view over the city
+    seg(1564, -251.5, 1566.6, -271.5, .85, .55, stone); seg(1566.6, -271.5, 1566.6, -276.6, .85, .55, stone);
+    // south: wall with a wooden picket fence on top
+    seg(1566.6, -276.6, 1539, -276.6, .9, .6, stone2);
+    for (let x = 1539.2; x < 1566.4; x += .16) parts.push([new THREE.BoxGeometry(.07, .95, .03).translate(x, hAt(x, -276.6) + 1.38, 276.6), () => col('#8a7a66')]);
+    for (const z of [1.1, 1.65]) seg(1539, -276.6, 1566.6, -276.6, .06, .05, () => col('#8a7a66'), z, false);
+    // west: granite piers with a heavy timber beam, low wall between, two openings towards the street
+    const W = [[1539, -276.6], [1543, -258.3], [1537.8, -257], [1540, -248]];
+    for (let i = 0; i < W.length - 1; i++) {
+      const [x0, y0] = W[i], [x1, y1] = W[i + 1], L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.round(L / 3.2));
+      for (let k = 0; k <= n; k++) { const t = k / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t; parts.push([new THREE.BoxGeometry(.75, 2.5, .75).translate(x, hAt(x, y) + 1.25, -y), stone]); addBox(x, y, 0, .4, .4); }
+      seg(x0, y0, x1, y1, .3, .45, wood, 2.5, false);
+      for (let k = 0; k < n; k++) { if (i === 0 && k === Math.floor(n / 2)) continue; if (i === 2 && k === n - 1) continue; // openings
+        const t0 = k / n + .4 / L, t1 = (k + 1) / n - .4 / L; seg(x0 + (x1 - x0) * t0, y0 + (y1 - y0) * t0, x0 + (x1 - x0) * t1, y0 + (y1 - y0) * t1, .9, .5, stone2); }
+    }
+    // globe lamps
+    for (const [x, y] of [[1557.4, -270.8], [1545, -271.5], [1560.5, -258]]) { const g = hAt(x, y); parts.push([new THREE.CylinderGeometry(.06, .08, 3.2, 8).translate(x, g + 1.6, -y), dark]); glow.push([new THREE.SphereGeometry(.28, 12, 10).translate(x, g + 3.45, -y), () => col('#f3efe6')]); addBox(x, y, 0, .1, .1); }
+    // picnic table and two spring riders
+    { const x = 1545, y = -259, g = hAt(x, y); parts.push([new THREE.BoxGeometry(1.8, .06, .8).translate(x, g + .75, -y), () => col('#c9a77c')]);
+      for (const o of [-.65, .65]) parts.push([new THREE.BoxGeometry(1.8, .05, .3).translate(x, g + .45, -(y + o)), () => col('#c9a77c')]);
+      for (const ox of [-.7, .7]) parts.push([new THREE.BoxGeometry(.08, .75, 1.7).translate(x + ox, g + .37, -y), () => col('#a8875e')]); addBox(x, y, 0, .9, .9); }
+    for (const [x, y, c] of [[1548.5, -257, '#7cbf3a'], [1550.2, -259.5, '#d33a2c']]) { const g = hAt(x, y); parts.push([new THREE.CylinderGeometry(.07, .07, .4, 8).translate(x, g + .2, -y), () => col('#8a8f94')], [new THREE.BoxGeometry(.25, .3, .7).translate(x, g + .55, -y), () => col(c)], [new THREE.BoxGeometry(.2, .3, .15).translate(x, g + .8, -(y + .3)), () => col(c)]); addBox(x, y, 0, .3, .3); }
+    const g = new THREE.Group(), m = new THREE.Mesh(merged(parts), new THREE.MeshLambertMaterial({ vertexColors: true })); m.castShadow = m.receiveShadow = true; g.add(m);
+    g.add(new THREE.Mesh(merged(glow), new THREE.MeshBasicMaterial({ vertexColors: true }))); scene.add(g);
   }
 }
 
@@ -1548,7 +1618,7 @@ const mapC = document.createElement('canvas'); mapC.width = Math.ceil((W1 - W0) 
 {
   const x = mapC.getContext('2d');
   x.fillStyle = '#7fb3d1'; x.fillRect(0, 0, mapC.width, mapC.height);
-  const { path } = paintGround(x, MS, { paving: '#efe7d6', plaza: '#f6f0e3', area: { park: '#b3d68f', pitch: '#8ccb79', sand: '#eedca9', rock: '#c8c3b8', water: '#7fb3d1' } });
+  const { path } = paintGround(x, MS, { paving: '#efe7d6', plaza: '#f6f0e3', area: { park: '#b3d68f', pitch: '#8ccb79', sand: '#eedca9', gravel: '#b2aa9c', rock: '#c8c3b8', water: '#7fb3d1' } });
   x.lineCap = x.lineJoin = 'round';
   for (const r of D.roads) { x.strokeStyle = r.k === 0 ? '#ffffff' : '#dcc9a4'; x.lineWidth = Math.max(1, r.w * MS * (r.k ? .6 : .9)); path(P(r.p), false); x.stroke(); }
   const BC = ['#e2a66b', '#e9cf9c', '#c9cfd6', '#c98a6e', '#c47a62'];
@@ -1838,6 +1908,7 @@ function applySeason() {
   const winter = season.s === 'vinter', pal = SEASON_CROWN[season.s];
   for (const c of treeSets.crowns) { c.ref.meshes.forEach(m => m.visible = !winter); c.list.forEach((t, i) => { const a = c.ref.at[i]; let cc = pal[Math.floor(rng(t[2], 11) * pal.length)]; if (season.s === 'var' && c.k === 'bjork' && pal.indexOf(cc) > 3) cc = pal[0]; a.m.setColorAt(a.j, col(cc)); }); c.ref.meshes.forEach(m => { if (m.instanceColor) m.instanceColor.needsUpdate = true; }); }
   for (const b of treeSets.bare) b.meshes.forEach(m => m.visible = winter);
+  for (const L of POLL.sets) { L.meshes.forEach(m => { m.visible = !winter; if (!winter) m.material.color.set(POLL[season.s]); }); }
   for (const L of LILAC.sets) { L.ref.meshes.forEach(m => m.visible = !winter); if (!winter) { const pal = LILAC[season.s]; L.items.forEach((l, i) => { const a = L.ref.at[i]; a.m.setColorAt(a.j, col(pal[l[2]])); }); L.ref.meshes.forEach(m => { if (m.instanceColor) m.instanceColor.needsUpdate = true; }); } }
   for (const o of xmas) o.visible = winter;
   for (const m of nightWin) if (m.userData.glow) { m.emissiveMap = m.userData.glow[winter ? 1 : 0]; m.needsUpdate = true; }
@@ -2915,8 +2986,8 @@ window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, rid
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, pushOutOfVehicles, traffic, segHit, streetAt, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=17'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
-try { const ow = await import('./openworld.js?v=17'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+try { const mod = await import('./missions.js?v=18'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const ow = await import('./openworld.js?v=18'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
 go.disabled = false; go.textContent = '🚶 Fri promenad';
 go.focus();
 }

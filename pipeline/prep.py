@@ -761,7 +761,7 @@ if not _deck.is_empty and tree_sz is not None:
 # ---------------- the lilac park on Kungsklippan, planted from Lars's photo: the laser scan misses lilacs and the
 # pollarded limes (too low, bare in April). Pink lilac thicket at the west end, dark purple and white lilacs through the
 # middle, small white tree lilacs along the north edge and a few knobbly pollarded limes.
-lilacs = []
+lilacs = []; pollards = []
 for a in areas:
     if a['c'] != 'park': continue
     pg = Polygon([(a['p'][i] / 10, a['p'][i + 1] / 10) for i in range(0, len(a['p']), 2)])
@@ -783,12 +783,43 @@ for a in areas:
     ]
     for i, (s_, t_, k_, f_, z_) in enumerate(PLAN):
         x, y = at(s_, t_); lilacs.append([x, y, k_, f_, z_, round((i * 2.39) % 6.28, 2)])
-    if tree_sz is not None:
-        for s_, t_ in ((.10, .14), (.19, .40), (.48, .10), (.66, .55), (.88, .12)):  # pollarded limes
-            x, y = at(s_, t_); trees.append((x, y)); tree_sz.append((4.6, 1.5))
+    for s_, t_ in ((.10, .14), (.19, .40), (.48, .10), (.66, .55), (.88, .12)):  # pollarded limes
+        x, y = at(s_, t_); pollards.append([x, y, .9])
     print('lilac park planted', len(lilacs))
+# ---------------- Ivar Hallströms park on top of Kungsklippan (from Lars's photos): a gravel plateau behind stone walls,
+# pollarded limes along the back wall and the south side, benches between them, a pergola wall towards the church street
+for a in areas:
+    pg = Polygon([(a['p'][i] / 10, a['p'][i + 1] / 10) for i in range(0, len(a['p']), 2)])
+    if not pg.contains(Point(1550, -265)) or pg.area > 1500: continue
+    a['c'] = 'gravel'; a['hp'] = 1; a['ih'] = 1
+    keep = [(i, t) for i, t in enumerate(trees) if not pg.buffer(.5).contains(Point(t))]
+    trees = [t for _, t in keep]
+    if tree_sz is not None: tree_sz = [tree_sz[i] for i, _ in keep]
+    for x, y in ((1562.3, -255.4), (1562.9, -260.6), (1563.6, -265.9), (1541.5, -273.8), (1547, -273.9), (1552.5, -274), (1558, -274), (1563.2, -273.2)):
+        pollards.append([x, y, 1.05])
+    print('Ivar Hallströms park', round(pg.area))
+# facade colours from Lars's evening photos of Bergsgatan and Parmmätargatan, the Serafen houses
+LOOK2 = [
+    ((1478, -315), {'fc': [[1480, -334, 17, '#6d8a72']]}),                        # Bergsgatan 10-12: green towards Bergsgatan
+    ((1448, -312), {'c': '#9c7b55', 'fc': [[1428, -318, 13, '#5f7a66']], 'bal': 1, 'bc': '#33383a'}),  # Bergsgatan 14-16 brown, green 1933 corner on Parmmätargatan
+    ((1403, -302), {'c': '#e4d3a6'}),                                            # Bergsgatan 18, pale yellow corner
+    ((1388, -341), {'c': '#ddd0b0'}),                                            # Parmmätargatan 11, beige
+    ((1393, -366), {'c': '#a9493c', 'bal': 1, 'bc': '#2f8f86'}),                  # Parmmätargatan 9, red with green rounded balconies
+    ((1371, -394), {'c': '#e6c88a'}),                                            # Parmmätargatan 7, the yellow corner
+    ((1687, -350), {'c': '#efeadd', 'rc': '#4a4f55', 'st': 0}),                   # Serafimerlasarettet, white
+    ((1670, -431), {'c': '#e2bb66', 'rc': '#2f3235', 'st': 0, 'rl': 1}),          # Gripenhielmska malmgården, yellow with a black mansard
+    ((1686, -470), {'c': '#e2bb66', 'rc': '#2f3235', 'st': 0, 'rl': 1}),
+]
+for (x, y), look in LOOK2:
+    best, bd = None, 6
+    for b in buildings:
+        pts = [(b['p'][i] / 10, b['p'][i + 1] / 10) for i in range(0, len(b['p']), 2)]
+        d = math.dist((sum(q[0] for q in pts) / len(pts), sum(q[1] for q in pts) / len(pts)), (x, y))
+        if d < bd: best, bd = b, d
+    if best is not None: best.update(look)
+    else: print('LOOK2 miss', x, y)
 out = {'island': {'p': ring(island.exterior.coords), 'o': [ring(i.coords) for i in island.interiors]},
        'buildings': buildings, 'roads': roads, 'plazas': plazas, 'areas': areas, 'names': names,
        'trees': [r(v) for t in trees for v in t], 'benches': benches, 'spawn': spawn, 'shops': shops, 'shopSigns': shop_signs, 'places': places, 'heights': heights, 'boats': boats, 'boatPath': boat_path, 'parking': park_lines, 'asph': asph_out, 'curbs': curbs, 'crossings': crossings, 'xcross': xcross, 'xsig': xsig, 'lamps': lamps, 'doors': doors, 'signsAll': signs_all, 'stops': stops, 'graph': graph, 'junctions': [[round(x, 1), round(y, 1)] for x, y in junctions], 'bikes': bikes, 'seating': seating, 'cycle': cycle_routes, 'graves': graves, 'mways': mways_out, 'canopies': canopies, 'piers': piers, 'xtrees': [] if tree_sz is not None else [[round(x, 1), round(y, 1)] for x, y in extra_trees], **({'tsz': [round(v * 10) for t in tree_sz for v in t]} if tree_sz is not None else {}),
-       'passages': passages, 'lilacs': lilacs, 'origin': [LON0, LAT0]}
+       'passages': passages, 'lilacs': lilacs, 'pollards': pollards, 'origin': [LON0, LAT0]}
 json.dump(out, open(OUT, 'w'), separators=(',', ':'), ensure_ascii=False)
