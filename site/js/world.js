@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import * as SkeletonUtils from '../utils/SkeletonUtils.js';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initCharacters } from './characters.js?v=18';
+import { initCharacters } from './characters.js?v=19';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -21,7 +21,12 @@ let D;
 try { D = await loadJSON('kungsholmen.json'); } catch (e) { go.textContent = 'Kunde inte ladda kartan'; throw e; }
 go.textContent = 'Bygger staden…';
 // people: KayKit's CC0 skeleton and animations with our own clothes, faces and hair (loads while the city is built)
-const CHP = initCharacters(THREE, GLTFLoader, SkeletonUtils, 'assets/characters/', mergeGeometries).catch(e => { console.error('characters', e); return null; });
+const CHP = initCharacters(THREE, GLTFLoader, SkeletonUtils, 'assets/characters/', mergeGeometries).catch(e => {
+  console.error('characters', e);
+  // say so on screen: without this the game quietly falls back to the old figures
+  const d = document.createElement('div'); d.style.cssText = 'position:fixed;z-index:20;left:50%;top:12px;transform:translateX(-50%);background:#fbf6ea;color:#8a2c22;font:500 13px sans-serif;padding:8px 14px;border-radius:10px;max-width:90vw;box-shadow:0 2px 8px rgba(0,0,0,.2)';
+  d.textContent = 'Nya figurerna kunde inte laddas, visar de gamla. Fel: ' + String(e && (e.message || e)).slice(0, 160); document.body.appendChild(d); setTimeout(() => d.remove(), 30000);
+  return null; });
 await new Promise(r => setTimeout(r, 30));
 
 // ---------- helpers (data coords: x east, y north; three: x, height, -y)
@@ -2986,8 +2991,8 @@ window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, rid
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, pushOutOfVehicles, traffic, segHit, streetAt, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=18'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
-try { const ow = await import('./openworld.js?v=18'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+try { const mod = await import('./missions.js?v=19'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const ow = await import('./openworld.js?v=19'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
 go.disabled = false; go.textContent = '🚶 Fri promenad';
 go.focus();
 }
