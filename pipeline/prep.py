@@ -341,7 +341,22 @@ try:  # measured deck heights from the laser scan (bridge returns), smoothed alo
         m['el'] = [round(float(v), 2) for v in sm_]
     print('viaduct heights from laser scan')
 except Exception as e: print('viaduct heights: estimate only', e)
-mways_out = [{'p': [r(v) for xy in m['line'].coords for v in xy], 'w': m['w'], 'ln': m['ln'], 'el': m['el']} for m in mways]
+try:  # resample every 3 m and take the road surface itself from the scan: the deck where there are bridge returns, else the ground
+    from geo import sample as _gs, R as _GR, WATER as _GW
+    from scipy import ndimage as _nd
+    _brm = _nd.maximum_filter(_GR['br'], size=5); _dtm = np.nan_to_num(_GR['dtm'], nan=_GW)
+    for m in mways:
+        ln = m['line']; n_ = max(2, int(math.ceil(ln.length / 3)) + 1)
+        pts = [ln.interpolate(ln.length * k / (n_ - 1)) for k in range(n_)]
+        X = np.array([q.x for q in pts]); Y = np.array([q.y for q in pts])
+        g = _gs(_dtm, X, Y); b = _gs(_brm, X, Y, nearest=True)
+        z = np.where((b > -999) & (b - g > 1.5), b, g)
+        z = _nd.median_filter(z, size=5, mode='nearest'); z = _nd.uniform_filter1d(z, size=7, mode='nearest')
+        m['line'] = LineString(list(zip(X, Y))); m['z'] = [round(float(v - _GW), 2) for v in z]
+        m['el'] = [round(float(max(0, zz - gg)), 2) for zz, gg in zip(z, g)]
+    print('viaducts resampled every 3 m with surface heights from the scan')
+except Exception as e: print('viaduct surface: kept estimate', e)
+mways_out = [{'p': [r(v) for xy in m['line'].coords for v in xy], 'w': m['w'], 'ln': m['ln'], 'el': m['el'], **({'z': m['z']} if 'z' in m else {})} for m in mways]
 # buildings standing under a viaduct (car parks, depots): the scan saw the deck on top of them, so keep them below it
 _ncap = 0
 for b, poly in zip(buildings, fp_union):

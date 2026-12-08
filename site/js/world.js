@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import * as SkeletonUtils from '../utils/SkeletonUtils.js';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initCharacters } from './characters.js?v=21';
+import { initCharacters } from './characters.js?v=22';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -156,7 +156,7 @@ const GROUND_PAL = {
 const groundCanvas = document.createElement('canvas'); groundCanvas.width = Math.ceil((W1 - W0) * GS); groundCanvas.height = Math.ceil((N1 - N0) * GS);
 const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = aniso;
 const GMASK = {}; // aerial-photo ground cover masks, loaded after the first paint
-if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=21'; } }
+if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=22'; } }
 function drawGround() {
   const c = groundCanvas, x = c.getContext('2d'), pal = GROUND_PAL[season.s];
   x.clearRect(0, 0, c.width, c.height);
@@ -276,7 +276,7 @@ for (const [cx, cy, a, w, kind] of D.xcross || []) {
 // Essingeleden: a concrete viaduct on pillars above the streets, with ramps down; no traffic, not walkable
 const PILLARS = [];
 {
-  const G = new Geo(false), A = col('#5d636b'), C = col('#b9b6ae'), Cd = col('#9d9a93'), W_ = col('#f4f1e8');
+  const G = new Geo(false), A = col('#6a7078'), C = col('#c4c0b7'), Cd = col('#d3cfc6'), W_ = col('#f4f1e8');
   for (const m of D.mways || []) {
     const pts = P(m.p), el = m.el, n = pts.length; if (n < 2) continue;
     const hw = m.w / 2, L = [], R = [], Y = [];
@@ -284,7 +284,7 @@ const PILLARS = [];
       const a = pts[Math.max(0, i - 1)], b = pts[i], d = pts[Math.min(n - 1, i + 1)];
       let tx = d[0] - a[0], ty = d[1] - a[1]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
       L.push([b[0] - ty * hw, b[1] + tx * hw]); R.push([b[0] + ty * hw, b[1] - tx * hw]);
-      Y.push(hAt(b[0], b[1]) + Math.max(.12, el[i]));
+      Y.push(m.z ? Math.max(hAt(b[0], b[1]) + .12, m.z[i] + .05) : hAt(b[0], b[1]) + Math.max(.12, el[i]));
     }
     const V = (p, y) => [p[0], y, -p[1]];
     for (let i = 0; i < n - 1; i++) {
@@ -297,6 +297,8 @@ const PILLARS = [];
       }
       // lane lines on the deck
       const a = pts[i], b = pts[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < .5) continue; const dx = (b[0] - a[0]) / len, dy = (b[1] - a[1]) / len;
+      for (const lo of [-hw + .5, hw - .5]) { const ox = -dy * lo, oy = dx * lo, nx = -dy * .09, ny = dx * .09, s0 = [a[0] + ox, a[1] + oy], e = [b[0] + ox, b[1] + oy]; // solid edge lines
+        G.tri(V([s0[0] + nx, s0[1] + ny], y0 + .03), V([s0[0] - nx, s0[1] - ny], y0 + .03), V([e[0] - nx, e[1] - ny], y1 + .03), W_); G.tri(V([s0[0] + nx, s0[1] + ny], y0 + .03), V([e[0] - nx, e[1] - ny], y1 + .03), V([e[0] + nx, e[1] + ny], y1 + .03), W_); }
       for (let k = 1; k < m.ln; k++) { const lo = -hw + .6 + k * (m.w - 1.2) / m.ln, ox = -dy * lo, oy = dx * lo;
         for (let t = 1; t < len - 1; t += 9) { const e2 = Math.min(len, t + 3), f0 = t / len, f1 = e2 / len, ya = y0 + (y1 - y0) * f0 + .03, yb = y0 + (y1 - y0) * f1 + .03;
           const s0 = [a[0] + dx * t + ox, a[1] + dy * t + oy], e = [a[0] + dx * e2 + ox, a[1] + dy * e2 + oy], nx = -dy * .1, ny = dx * .1;
@@ -2469,6 +2471,40 @@ const CAR_W = CAR_TYPES.reduce((s, t) => s + t.w, 0);
 const pickCarType = h => { let x = h * CAR_W; for (let i = 0; i < CAR_TYPES.length; i++) { x -= CAR_TYPES[i].w; if (x <= 0) return i; } return 0; };
 const FAR_CAR = merged([[new THREE.BoxGeometry(1.76, .7, 4.4).translate(0, .62, 0), () => col('#ffffff')], [new THREE.BoxGeometry(1.6, .5, 2.4).translate(0, 1.22, -.3), () => col('#c9d3da')]]);
 const carBodyMat = addSnow(new THREE.MeshLambertMaterial({ vertexColors: true })), carDetMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+{ // traffic on Essingeleden and its ramps: cars follow the one-way carriageways piece by piece, at the deck's height
+  const PCS = (D.mways || []).map(m => {
+    const pts = P(m.p), cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const Y = pts.map((q, i) => m.z ? Math.max(hAt(q[0], q[1]) + .12, m.z[i] + .05) : hAt(q[0], q[1]) + Math.max(.12, m.el[i]));
+    return { pts, cum, Y, L: cum[cum.length - 1], ln: m.ln, w: m.w, next: [] };
+  }).filter(q => q.L > 5);
+  PCS.forEach(a => { const e = a.pts[a.pts.length - 1]; PCS.forEach(b => { if (a !== b && Math.hypot(b.pts[0][0] - e[0], b.pts[0][1] - e[1]) < 4) a.next.push(b); }); });
+  const starts = PCS.filter(q => q.ln >= 2); // spawn on the main carriageways
+  if (starts.length) {
+    const N = isTouch ? 24 : 44, cars = [];
+    const at = (pc, d) => { let i = 1; while (i < pc.cum.length - 1 && pc.cum[i] < d) i++; const f = Math.min(1, Math.max(0, (d - pc.cum[i - 1]) / ((pc.cum[i] - pc.cum[i - 1]) || 1))), a = pc.pts[i - 1], b = pc.pts[i];
+      return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, pc.Y[i - 1] + (pc.Y[i] - pc.Y[i - 1]) * f, b[0] - a[0], b[1] - a[1], (pc.Y[i] - pc.Y[i - 1]) / ((pc.cum[i] - pc.cum[i - 1]) || 1)]; };
+    const spawn = c => { c.pc = starts[Math.floor(Math.random() * starts.length)]; c.d = Math.random() * c.pc.L; c.lane = Math.floor(Math.random() * c.pc.ln); };
+    for (let i = 0; i < N; i++) { const t = pickCarType(Math.random()), tc = CAR_TYPES[t].cols, c = { t, col: col(tc[Math.floor(Math.random() * tc.length)]), v: 19 + Math.random() * 7 }; spawn(c); cars.push(c); }
+    const meshes = CAR_TYPES.map((T, k) => { const n = Math.max(1, cars.filter(c => c.t === k).length), b = new THREE.InstancedMesh(T.m.body, carBodyMat, n), d = new THREE.InstancedMesh(T.m.det, carDetMat, n); [b, d].forEach(m => { m.castShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); }); return { b, d }; });
+    const q = new THREE.Quaternion(), e3 = new THREE.Euler(0, 0, 0, 'YXZ');
+    window.__mwTraffic = dt => {
+      meshes.forEach(m => m.b.count = m.d.count = 0);
+      for (const c of cars) {
+        // keep a gap to the car ahead in the same lane of the same piece
+        let gap = 1e9; for (const o of cars) if (o !== c && o.pc === c.pc && o.lane === c.lane && o.d > c.d) gap = Math.min(gap, o.d - c.d);
+        const v = gap < 14 ? Math.max(0, c.v * (gap - 7) / 7) : c.v;
+        c.d += v * dt;
+        while (c.d > c.pc.L) { c.d -= c.pc.L; const nx = c.pc.next; if (!nx.length) { spawn(c); break; } const n2 = nx[Math.floor(Math.random() * nx.length)]; c.pc = n2; c.lane = Math.min(c.lane, n2.ln - 1); }
+        const [x, y, h, dx, dy, sl] = at(c.pc, c.d), l = Math.hypot(dx, dy) || 1, lo = -c.pc.w / 2 + .6 + (c.lane + .5) * (c.pc.w - 1.2) / c.pc.ln;
+        const px = x - dy / l * -lo, py = y + dx / l * -lo;
+        e3.set(-Math.atan(sl), Math.PI - Math.atan2(dx, dy), 0); q.setFromEuler(e3);
+        M4.compose(V3.set(px, h, -py), q, S3.set(1, 1, 1));
+        const m = meshes[c.t], j = m.b.count++; m.d.count++; m.b.setMatrixAt(j, M4); m.d.setMatrixAt(j, M4); m.b.setColorAt(j, c.col);
+      }
+      meshes.forEach(m => { m.b.instanceMatrix.needsUpdate = m.d.instanceMatrix.needsUpdate = true; if (m.b.instanceColor) m.b.instanceColor.needsUpdate = true; });
+    };
+  }
+}
 const snowMats = [];
 // ---------- parked cars along streets (OSM parking lanes, else assumed parallel parking); detailed near you, simple far away
 const parkedCars = [];
@@ -2992,7 +3028,7 @@ function frame(now) {
   sky.position.copy(camera.position);
   clock.t = (clock.t + dt * clock.speed) % 24;
   if ((todT += dt) > 1) { todT = 0; applyTime(); window.__hud.label(); }
-  window.__walkers(dt, pos.x, pos.y); window.__birds(dt, pos.x, pos.y, now); window.__boats(dt, now / 1000); window.__buses(dt, pos.x, pos.y); window.__traffic(dt, pos.x, pos.y, now / 1000, window.__busList); window.__lights(dt, now / 1000); window.__busUI(dt); window.__carLOD(pos.x, pos.y); window.__people(dt, pos.x, pos.y, now / 1000); window.__rideUI(dt); window.__weather(dt, now / 1000); audioTick(dt);
+  window.__walkers(dt, pos.x, pos.y); window.__birds(dt, pos.x, pos.y, now); window.__boats(dt, now / 1000); window.__buses(dt, pos.x, pos.y); window.__traffic(dt, pos.x, pos.y, now / 1000, window.__busList); if (window.__mwTraffic) window.__mwTraffic(dt); window.__lights(dt, now / 1000); window.__busUI(dt); window.__carLOD(pos.x, pos.y); window.__people(dt, pos.x, pos.y, now / 1000); window.__rideUI(dt); window.__weather(dt, now / 1000); audioTick(dt);
   if (window.__run) window.__run.tick(dt, now / 1000);
   renderer.render(scene, camera);
   if ((signT += dt) > .15) { signT = 0; updateSign(); drawMini(); }
@@ -3014,8 +3050,8 @@ window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, rid
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, pushOutOfVehicles, traffic, segHit, streetAt, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=21'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
-try { const ow = await import('./openworld.js?v=21'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+try { const mod = await import('./missions.js?v=22'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const ow = await import('./openworld.js?v=22'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
 go.disabled = false; go.textContent = '🚶 Fri promenad';
 go.focus();
 }
