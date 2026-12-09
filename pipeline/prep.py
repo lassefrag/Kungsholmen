@@ -861,6 +861,17 @@ for b in buildings:
             if d < 25 and (best is None or d < best[0]): best = (d, k)
         if best: b['lm'] = 'nms'; b['fe'] = best[1]
 # Kungsklippan as it looks on Lars's photos (Dec 2026): facade colours and styles by footprint centroid
+# roof colours read from the aerial photo (ortho/roofs.py); the hand-picked looks below still win
+_rf = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ortho', 'roofs.json')
+if os.path.exists(_rf):
+    from shapely.strtree import STRtree as _STR
+    _R = json.load(open(_rf)); _rp = [Point(q[0], q[1]) for q in _R]; _rt = _STR(_rp); _nr = 0
+    for b in buildings:
+        pts = [(b['p'][i] / 10, b['p'][i + 1] / 10) for i in range(0, len(b['p']), 2)]
+        c_ = Polygon(pts).buffer(0).centroid
+        for qi in _rt.query(c_.buffer(1.5)):
+            if _rp[qi].distance(c_) < 1.5: b['rc'] = _R[qi][2]; _nr += 1; break
+    print('roof colours from the aerial photo', _nr)
 KK_LOOK = [
     ((1544, -296), {'lm': 'funkisY', 'c': '#e7cd8b', 'rc': '#5b5f63'}),   # Kungsklippan 3, the yellow 1930s tower with rounded top floor
     ((1569, -302), {'lm': 'funkisY', 'c': '#e7cd8b', 'rc': '#5b5f63'}),
