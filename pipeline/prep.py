@@ -275,6 +275,26 @@ if _ptill and _pforb:
             for a_, b_ in zip(cs, cs[1:]):
                 if math.dist(a_, b_) > .5: kerb_segs.append(LineString([a_, b_]))
     _kt = STRtree(kerb_segs)
+    _gn = _st('gangnat') or []; walk_segs = []
+    for o in _gn:
+        g = _shape(o['g'])
+        for q in getattr(g, 'geoms', [g]):
+            if q.geom_type != 'LineString': continue
+            cs = list(q.coords)
+            for a_, b_ in zip(cs, cs[1:]):
+                if math.dist(a_, b_) > .8: walk_segs.append(LineString([a_, b_]))
+    _wt = STRtree(walk_segs) if walk_segs else None
+    def walk_dist(m, nx, ny, dx, dy, lo=2.5, hi=16):  # the pavement's centre line, from Trafikkontoret's walking network
+        if _wt is None: return None
+        ray = LineString([(m.x + nx * lo, m.y + ny * lo), (m.x + nx * hi, m.y + ny * hi)]); best = None
+        for i_ in _wt.query(ray):
+            sg = walk_segs[i_]; c_ = list(sg.coords); ex, ey = c_[1][0] - c_[0][0], c_[1][1] - c_[0][1]
+            if abs(ex * dx + ey * dy) / math.hypot(ex, ey) < .92: continue
+            q_ = ray.intersection(sg)
+            if q_.is_empty or q_.geom_type != 'Point': continue
+            d_ = math.hypot(q_.x - m.x, q_.y - m.y)
+            if best is None or d_ < best: best = d_
+        return best
     def kerb_dist(m, nx, ny, dx, dy, lo=1.5, hi=14):
         ray = LineString([(m.x + nx * lo, m.y + ny * lo), (m.x + nx * hi, m.y + ny * hi)]); best = None
         for i_ in _kt.query(ray):
@@ -295,8 +315,9 @@ if _ptill and _pforb:
             d_ = min(ln.length - .6, k * 4 + 2); a_ = ln.interpolate(max(0, d_ - .5)); b_ = ln.interpolate(d_ + .5)
             dx, dy = b_.x - a_.x, b_.y - a_.y; l_ = math.hypot(dx, dy) or 1; dx /= l_; dy /= l_; m = ln.interpolate(d_)
             for sd in (1, -1):
-                k_ = kerb_dist(m, -dy * sd, dx * sd, dx, dy)
-                if k_: side[sd].append(k_)
+                k_ = kerb_dist(m, -dy * sd, dx * sd, dx, dy); w_ = walk_dist(m, -dy * sd, dx * sd, dx, dy)
+                if w_ and (k_ is None or k_ > w_ - .7): k_ = w_ - 1.1   # never into the pavement; without parking rules the pavement tells
+                if k_ and k_ > 1.6: side[sd].append(k_)
         kl = statistics.median(side[1]) if len(side[1]) >= max(2, n_ * .3) else None
         kr = statistics.median(side[-1]) if len(side[-1]) >= max(2, n_ * .3) else None
         w0 = rd['w']
@@ -412,6 +433,16 @@ for line, p in crossings_raw:
         zeb = 1 if (p.get('crossing:markings') in ('zebra', 'yes') or p.get('crossing') in ('marked', 'zebra', 'uncontrolled') or p.get('crossing_ref') == 'zebra') else 0
         crossings.append([round(a_[0], 1), round(a_[1], 1), round(b_[0], 1), round(b_[1], 1), sig, zeb])
 print('crossings', len(crossings), 'signalised', sum(c[4] for c in crossings))
+_zf = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ortho', 'zebras.json')
+if os.path.exists(_zf):  # zebra crossings painted on the street in the aerial photo (ortho/zebras.py)
+    _mid = lambda c: ((c[0] + c[2]) / 2, (c[1] + c[3]) / 2); _nz = 0; _mz = 0
+    for z in json.load(open(_zf)):
+        near_ = [c for c in crossings if math.dist(_mid(c), _mid(z)) < 9]
+        if near_:
+            for c in near_:
+                if not c[5]: c[5] = 1; _mz += 1
+        else: crossings.append([z[0], z[1], z[2], z[3], 0, 1]); _nz += 1
+    print('zebras from the aerial photo:', _nz, 'new,', _mz, 'mapped crossings got their stripes')
 
 key = lambda xy: (round(xy[0], 1), round(xy[1], 1))
 cnt = {}

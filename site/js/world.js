@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import * as SkeletonUtils from '../utils/SkeletonUtils.js';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initCharacters } from './characters.js?v=23';
+import { initCharacters } from './characters.js?v=24';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -156,7 +156,7 @@ const GROUND_PAL = {
 const groundCanvas = document.createElement('canvas'); groundCanvas.width = Math.ceil((W1 - W0) * GS); groundCanvas.height = Math.ceil((N1 - N0) * GS);
 const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = aniso;
 const GMASK = {}; // aerial-photo ground cover masks, loaded after the first paint
-if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=23'; } }
+if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=24'; } }
 function drawGround() {
   const c = groundCanvas, x = c.getContext('2d'), pal = GROUND_PAL[season.s];
   x.clearRect(0, 0, c.width, c.height);
@@ -1763,6 +1763,7 @@ function applyTime() {
   nightF = lerpKey(t, 6);
   for (const m of nightWin) m.emissiveIntensity = nightF * 1.1;
   for (const g of lampGlow) g.material.opacity = nightF * .35;
+  for (const g of lampPools) { g.material.opacity = Math.max(0, nightF - .15) * .55; g.visible = nightF > .15; }
   const sr = window.__sun.sr, ss = window.__sun.ss, el = t > sr && t < ss ? Math.sin((t - sr) / (ss - sr) * Math.PI) * (season.s === 'vinter' ? .45 : season.s === 'sommar' ? 1 : .75) : -1; // the moon takes over at night
   const az = (t / 24) * Math.PI * 2 + 1.2;
   SUN_DIR.set(Math.cos(az), el > 0 ? Math.max(.14, el) : .55, Math.sin(az)).normalize();
@@ -1882,6 +1883,25 @@ function applyTime() {
     for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M4); g.setMatrixAt(i, M4); } g.frustumCulled = o.frustumCulled; g.boundingSphere = o.boundingSphere; lampGlow.push(g);
   } });
   lampGlow.forEach(g => scene.add(g));
+}
+// pools of warm light on the ground under every street lamp, fading in at dusk
+const lampPools = [];
+{
+  const L = D.lamps || [];
+  if (L.length) {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,214,150,1)'); gr.addColorStop(.45, 'rgba(255,200,130,.45)'); gr.addColorStop(1, 'rgba(255,190,120,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(c);
+    const mat = new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, L.length);
+    L.forEach((l, i) => {
+      let [x, y, k] = l;
+      if (k === 1) { const nr = nearestRoad(x, y, [0]); if (nr) { const d = Math.hypot(nr.cx - x, nr.cy - y) || 1; x += (nr.cx - x) / d * 2.2; y += (nr.cy - y) / d * 2.2; } } // the head of a bent mast hangs over the street
+      const r = k === 2 ? 13 : 11;
+      M4.compose(V3.set(x, hAt(x, y) + .08, -y), Q4.identity(), S3.set(r, 1, r)); im.setMatrixAt(i, M4);
+    });
+    im.renderOrder = 1; im.frustumCulled = false; scene.add(im); lampPools.push(im);
+  }
 }
 
 // ---------- seasons: snow, bare trees and christmas lights in winter, blossom in spring, colours in autumn
@@ -3050,8 +3070,8 @@ window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, rid
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, pushOutOfVehicles, traffic, segHit, streetAt, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=23'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
-try { const ow = await import('./openworld.js?v=23'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+try { const mod = await import('./missions.js?v=24'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const ow = await import('./openworld.js?v=24'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
 go.disabled = false; go.textContent = '🚶 Fri promenad';
 go.focus();
 }
