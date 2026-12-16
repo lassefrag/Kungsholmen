@@ -990,12 +990,20 @@ for a in areas:
     print('Ivar Hallströms park', round(pg.area))
 # facade colours from Lars's evening photos of Bergsgatan and Parmmätargatan, the Serafen houses
 LOOK2 = [
-    ((1478, -315), {'fc': [[1480, -334, 17, '#6d8a72']]}),                        # Bergsgatan 10-12: green towards Bergsgatan
-    ((1448, -312), {'c': '#9c7b55', 'fc': [[1428, -318, 13, '#5f7a66']], 'bal': 1, 'bc': '#33383a'}),  # Bergsgatan 14-16 brown, green 1933 corner on Parmmätargatan
-    ((1403, -302), {'c': '#e4d3a6'}),                                            # Bergsgatan 18, pale yellow corner
-    ((1388, -341), {'c': '#ddd0b0'}),                                            # Parmmätargatan 11, beige
+    # Street View pass (Dec 2026): Bergsgatan and Parmmätargatan read in daylight
+    ((1478, -315), {'c': '#c9d0c6', 'bal': 1, 'bc': '#2d4a46'}),                   # Bergsgatan 12: pale sage with dark green balconies
+    ((1448, -312), {'c': '#d8a98f'}),                                            # Bergsgatan 14-16: salmon, the corner too
+    ((1403, -302), {'c': '#e4dacb'}),                                            # Bergsgatan 18 corner, pale cream
+    ((1388, -341), {'c': '#ddcbb0', 'fc': [[1388, -322, 12, '#8a8c82']]}),        # Parmmätargatan 11 beige, grey-olive towards Bergsgatan
+    ((1336, -327), {'c': '#d9d1c1'}),                                            # Bergsgatan 3, light stone-grey plaster
+    ((1349, -292), {'lm': 'brickY', 'c': '#c79f6c'}),                            # Bergsgatan, yellow brick with balconies
+    ((1524, -344), {'c': '#c4b27a'}),                                            # Bergsgatan 6, khaki ochre
+    ((1453, -279), {'c': '#dac7a3'}),                                            # Parmmätargatan 24, sand with stone base
+    ((1356, -439), {'c': '#d6c4a6'}),                                            # Parmmätargatan corner, beige
+    ((1351, -465), {'c': '#cfd2d2'}),                                            # Parmmätargatan 10, grey granite
+    ((1391, -477), {'c': '#cdb27a'}),                                            # Eiraskolans gymnastikhall, yellow brick
     ((1393, -366), {'c': '#a9493c', 'bal': 1, 'bc': '#2f8f86'}),                  # Parmmätargatan 9, red with green rounded balconies
-    ((1371, -394), {'c': '#e6c88a'}),                                            # Parmmätargatan 7, the yellow corner
+    ((1371, -394), {'c': '#d6c49e'}),                                            # Parmmätargatan 7, sandstone beige
     ((1687, -350), {'c': '#efeadd', 'rc': '#4a4f55', 'st': 0}),                   # Serafimerlasarettet, white
     ((1670, -431), {'c': '#e2bb66', 'rc': '#2f3235', 'st': 0, 'rl': 1}),          # Gripenhielmska malmgården, yellow with a black mansard
     ((1686, -470), {'c': '#e2bb66', 'rc': '#2f3235', 'st': 0, 'rl': 1}),
