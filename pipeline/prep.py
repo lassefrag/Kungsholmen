@@ -333,9 +333,22 @@ if _ptill and _pforb:
         if rd['k'] == 0 and rd.get('car') and 'w0' not in rd and not rd.get('sv'):
             rd['w0'] = rd['w']; rd['w'] = round(min(rd['w'] * _f, rd['w'] + 4), 1)
     print('kerbs from Trafikkontoret parking rules:', len(kerb_segs), 'pieces, widened', _widened, 'streets, typical factor', round(_f, 2))
-    # Kungsklippan's loop measured kerb to kerb across its grass islands (Street View: one lane each way and parking, about 9 m)
+    # a street that loops round an island (a turning loop with trees, like Kungsklippan's) must not pave the island over:
+    # where the road comes back within a few widths of itself, it is narrowed to under half the gap
+    _loops = 0
     for rd in roads:
-        if rd['k'] == 0 and rd['n'] >= 0 and names[rd['n']] == 'Kungsklippan' and rd['w'] > 9: rd['w'] = 9.0
+        if rd['k'] != 0 or len(rd['p']) < 6: continue
+        ln = LineString([(rd['p'][i] / 10, rd['p'][i + 1] / 10) for i in range(0, len(rd['p']), 2)])
+        if ln.length < 25: continue
+        sm = [ln.interpolate(d) for d in np.arange(0, ln.length, 1.5)]; gaps = []
+        for i_ in range(len(sm)):
+            g_ = min((sm[i_].distance(sm[j_]) for j_ in range(len(sm)) if abs(j_ - i_) * 1.5 >= max(3 * rd['w'], 14)), default=1e9)
+            if g_ < rd['w'] + 6: gaps.append(g_)
+        gap = statistics.median(gaps) if len(gaps) >= .5 * len(sm) else None   # most of the road runs back alongside itself: a real U-loop, not a ring meeting at its junction
+        if gap is not None:
+            w2 = round(max(4.5, min(rd.get('w0', rd['w']), 7), min(rd['w'], gap * .45)), 1)  # never under the mapped width
+            if w2 < rd['w']: rd['w'] = w2; _loops += 1
+    print('loop roads narrowed round their islands', _loops)
 # viaduct heights: bridges stand on their layer, ramps and approaches blend between their ends
 DECK = lambda layer: 4.5 + 2.6 * max(1, layer)
 _bridge_pts = [(c, DECK(m['layer'])) for m in mways if m['br'] for c in m['line'].coords]
@@ -1022,6 +1035,15 @@ LOOK2 = [
     ((1670, -431), {'c': '#e2bb66', 'rc': '#2f3235', 'st': 0, 'rl': 1}),          # Gripenhielmska malmgården, yellow with a black mansard
     ((1686, -470), {'c': '#e2bb66', 'rc': '#2f3235', 'st': 0, 'rl': 1}),
 ]
+# Kungsholms kyrkoplan: two rows of angled bays down the middle of the square, inside the one-way loop (orthophoto and Street View)
+for _s in (1, -1): park_lines.append({'p': [1512.3, -288, 1506.4, -311, 1500.6, -334], 's': _s, 'o': 1, 'w': 8.8, 'real': 1})
+# granite retaining walls with stairs, placed from Street View and the laser terrain's steps (Dec 2026)
+# p: the wall's line; hs: which side is high (1 = left of the line's direction); st: stairs [x, y, uphill heading (rad), length, width]
+WALLS = [
+    {'p': [1494, -250.5, 1512, -253.5, 1531, -256.8], 'hs': 1, 'st': [[1533.2, -259.5, 1.35, 5.5, 2.6]]},   # under Stadsarkivet, stairs up at the east end
+    {'p': [1372.5, -213.2, 1378, -212.2, 1384.5, -211], 'hs': 1, 'st': [[1371.2, -216.5, 1.62, 4.5, 2.0]]},  # Kungsklippan 11, stairs by the white house
+    {'p': [1369.8, -223.5, 1368.9, -240, 1367.8, -257], 'hs': 1, 'par': .9},                                   # parapet along the raised pavement down Kungsklippan
+]
 for (x, y), look in LOOK2:
     best, bd = None, 6
     for b in buildings:
@@ -1033,7 +1055,7 @@ for (x, y), look in LOOK2:
 out = {'island': {'p': ring(island.exterior.coords), 'o': [ring(i.coords) for i in island.interiors]},
        'buildings': buildings, 'roads': roads, 'plazas': plazas, 'areas': areas, 'names': names,
        'trees': [r(v) for t in trees for v in t], 'benches': benches, 'spawn': spawn, 'shops': shops, 'shopSigns': shop_signs, 'places': places, 'heights': heights, 'boats': boats, 'boatPath': boat_path, 'parking': park_lines, 'asph': asph_out, 'curbs': curbs, 'crossings': crossings, 'xcross': xcross, 'xsig': xsig, 'lamps': lamps, 'doors': doors, 'signsAll': signs_all, 'stops': stops, 'graph': graph, 'junctions': [[round(x, 1), round(y, 1)] for x, y in junctions], 'bikes': bikes, 'seating': seating, 'cycle': cycle_routes, 'graves': graves, 'mways': mways_out, 'canopies': canopies, 'piers': piers, 'xtrees': [] if tree_sz is not None else [[round(x, 1), round(y, 1)] for x, y in extra_trees], **({'tsz': [round(v * 10) for t in tree_sz for v in t]} if tree_sz is not None else {}),
-       'passages': passages, 'lilacs': lilacs, 'pollards': pollards, 'origin': [LON0, LAT0]}
+       'passages': passages, 'lilacs': lilacs, 'pollards': pollards, 'walls': WALLS, 'origin': [LON0, LAT0]}
 _gm = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ortho', 'frame.json')
 if os.path.exists(_gm): out['gmask'] = json.load(open(_gm))  # ground cover masks from the orthophoto, see ortho/cover.py
 json.dump(out, open(OUT, 'w'), separators=(',', ':'), ensure_ascii=False)

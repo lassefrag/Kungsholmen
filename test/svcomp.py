@@ -18,9 +18,9 @@ async def main():
         await pg.evaluate("document.querySelectorAll('#menuext button, #card button').forEach(b=>{ if(/Fri promenad/.test(b.textContent)) b.click(); })"); await pg.wait_for_timeout(2500)
         await pg.evaluate("__k.setTime(13); document.body.classList.add('owphoto')")
         for v in V:
-            if len(v) > 4: await pg.evaluate(f"window.__ctx.setSeason('{v[4]}')"); await pg.wait_for_timeout(800)
+            if len(v) > 4 and v[4]: await pg.evaluate(f"window.__ctx.setSeason('{v[4]}')"); await pg.wait_for_timeout(800)
             await pg.evaluate(f"__k.teleport({v[1]},{v[2]})"); await pg.wait_for_timeout(500)
-            await pg.evaluate(f"window.__fpCam = {{x:{v[1]}, y:{v[2]}, h:2.4, hd:{math.radians(v[3])}, p:0.1, fov:100}}")
+            await pg.evaluate(f"window.__fpCam = {{x:{v[1]}, y:{v[2]}, h:{v[5] if len(v)>5 else 2.4}, hd:{math.radians(v[3])}, p:{v[6] if len(v)>6 else 0.1}, fov:{v[7] if len(v)>7 else 100}}}")
             await pg.wait_for_timeout(2500)
             await pg.screenshot(path=os.path.join(OUT, 'c_' + v[0] + '.png'))
         print('errors', err[:3]); await b.close()

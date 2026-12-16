@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import * as SkeletonUtils from '../utils/SkeletonUtils.js';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initCharacters } from './characters.js?v=26';
+import { initCharacters } from './characters.js?v=27';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -156,7 +156,7 @@ const GROUND_PAL = {
 const groundCanvas = document.createElement('canvas'); groundCanvas.width = Math.ceil((W1 - W0) * GS); groundCanvas.height = Math.ceil((N1 - N0) * GS);
 const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = aniso;
 const GMASK = {}; // aerial-photo ground cover masks, loaded after the first paint
-if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=26'; } }
+if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=27'; } }
 function drawGround() {
   const c = groundCanvas, x = c.getContext('2d'), pal = GROUND_PAL[season.s];
   x.clearRect(0, 0, c.width, c.height);
@@ -221,6 +221,17 @@ function densify(pts, max) {
   return o;
 }
 const markG = new Geo(false);
+// footpaths and cycle paths are not painted where they run inside a street's carriageway: OSM's pavement lines sit inside the widened streets
+const CARG = new Map(), CARC = 16;
+for (const r of D.roads) if (r.k === 0) { const p = P(r.p); for (let i = 0; i < p.length - 1; i++) { const a = p[i], b = p[i + 1], s = [a[0], a[1], b[0], b[1], r.w / 2];
+  for (let gx = Math.floor((Math.min(a[0], b[0]) - s[4]) / CARC); gx <= Math.floor((Math.max(a[0], b[0]) + s[4]) / CARC); gx++) for (let gy = Math.floor((Math.min(a[1], b[1]) - s[4]) / CARC); gy <= Math.floor((Math.max(a[1], b[1]) + s[4]) / CARC); gy++) { const k = gx + ',' + gy; if (!CARG.has(k)) CARG.set(k, []); CARG.get(k).push(s); } } }
+const inCarriage = (x, y, m = .3) => { for (const s of CARG.get(Math.floor(x / CARC) + ',' + Math.floor(y / CARC)) || []) { const ex = s[2] - s[0], ey = s[3] - s[1], l2 = ex * ex + ey * ey || 1, t = Math.max(0, Math.min(1, ((x - s[0]) * ex + (y - s[1]) * ey) / l2)); if (Math.hypot(x - s[0] - ex * t, y - s[1] - ey * t) < s[4] - m) return true; } return false; };
+const PARK0 = new Map(); // parks and pitches, for the colour of the paths through them
+for (const a of D.areas) if (a.c === 'park' || a.c === 'pitch') { const r = P(a.p); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; r.forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
+  for (let gx = Math.floor(x0 / CARC); gx <= Math.floor(x1 / CARC); gx++) for (let gy = Math.floor(y0 / CARC); gy <= Math.floor(y1 / CARC); gy++) { const k = gx + ',' + gy; if (!PARK0.has(k)) PARK0.set(k, []); PARK0.get(k).push([x0, y0, x1, y1, r]); } }
+const inPark0 = (x, y) => (PARK0.get(Math.floor(x / CARC) + ',' + Math.floor(y / CARC)) || []).some(p => x >= p[0] && x <= p[2] && y >= p[1] && y <= p[3] && pip(p[4], x, y));
+// paths in parks are gravel; pavements and paths elsewhere are the same grey stone as the ground, and cycle paths are asphalt
+const PATHC = [null, [col('#c3c0b9'), ROAD[1]], [col('#7f848b'), ROAD[2]]];
 const lane0 = r => 1.05 * ((r.pr || 0) - (r.pl || 0)); // centre of the free carriageway, in the road's left-normal coordinate
 for (const r of D.roads) {
   if (r.k === 0) { // centre line on two-way streets, lane lines between lanes in the same direction
@@ -244,7 +255,7 @@ for (const r of D.roads) {
     }
     continue;
   }
-  const pts = densify(P(r.p), 6), w = r.w / 2, off = .12, c = ROAD[r.k];
+  const pts = densify(P(r.p), 2), w = r.w / 2, off = .12, c = ROAD[r.k];
   const n = pts.length; if (n < 2) continue;
   const L = [], R = [];
   for (let i = 0; i < n; i++) {
@@ -257,11 +268,13 @@ for (const r of D.roads) {
     L.push([b[0] + m[0] * s, b[1] + m[1] * s]); R.push([b[0] - m[0] * s, b[1] - m[1] * s]);
   }
   const V = p => [p[0], hAt(p[0], p[1]) + off, -p[1]];
-  for (let i = 0; i < n - 1; i++) { const q = [L[i], R[i], R[i + 1], L[i + 1]].map(V); roadG.tri(q[0], q[1], q[2], c); roadG.tri(q[0], q[2], q[3], c); }
-  for (const e of [pts[0], pts[n - 1]]) { const ce = V(e); ce[1] -= .003; for (let k = 0; k < 8; k++) {
+  const inC = pts.map(p => inCarriage(p[0], p[1]));
+  const cAt = p => PATHC[r.k] ? PATHC[r.k][inPark0(p[0], p[1]) ? 1 : 0] : c;
+  for (let i = 0; i < n - 1; i++) { if (inC[i] && inC[i + 1]) continue; const q = [L[i], R[i], R[i + 1], L[i + 1]].map(V), cc = cAt([(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2]); roadG.tri(q[0], q[1], q[2], cc); roadG.tri(q[0], q[2], q[3], cc); }
+  for (const e of [pts[0], pts[n - 1]]) { if (inCarriage(e[0], e[1])) continue; const ce = V(e); ce[1] -= .003; for (let k = 0; k < 8; k++) {
     const a1 = k / 8 * Math.PI * 2, a2 = (k + 1) / 8 * Math.PI * 2;
     const p1 = V([e[0] + Math.cos(a1) * w, e[1] + Math.sin(a1) * w]), p2 = V([e[0] + Math.cos(a2) * w, e[1] + Math.sin(a2) * w]); p1[1] -= .003; p2[1] -= .003;
-    roadG.tri(ce, p1, p2, c);
+    roadG.tri(ce, p1, p2, cAt(e));
   } }
 }
 { const m = new THREE.Mesh(roadG.build(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.receiveShadow = true; scene.add(m); }
@@ -1310,6 +1323,38 @@ const streetTrees = [];
     tiled(merged(parts), new THREE.MeshLambertMaterial({ vertexColors: true }), fences, h => M4.compose(V3.set(h[0], hAt(h[0], h[1]) - .05, -h[1]), Q4.setFromAxisAngle(Y_UP, h[2]), S3.set(h[3], 1, 1)));
   }
   for (const h of hedges) addBox(h[0], h[1], h[2], .5, h[3] / 2 + .05);
+  // granite retaining walls with a capstone, and stairs up them (Kungsklippan, from Street View)
+  if ((D.walls || []).length) {
+    const capC = () => col('#aaa69e'), stepC = () => col('#9d9991'), parts = [];
+    for (const w of D.walls) {
+      const p = P(w.p.map(v => v * 10));
+      for (let i = 0; i < p.length - 1; i++) {
+        const a = p[i], b = p[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        const nx = -(b[1] - a[1]) / len * w.hs, ny = (b[0] - a[0]) / len * w.hs, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+        const hi = Math.max(hAt(a[0] + nx * 3, a[1] + ny * 3), hAt(b[0] + nx * 3, b[1] + ny * 3), hAt(mx + nx * 3, my + ny * 3)), lo = Math.min(hAt(a[0] - nx * 3, a[1] - ny * 3), hAt(b[0] - nx * 3, b[1] - ny * 3), hAt(mx - nx * 3, my - ny * 3));
+        const top = Math.max(hi + (w.par || .3), lo + 1.4), base = Math.min(lo, hi) - .8, H = top - base;
+        parts.push([new THREE.BoxGeometry(len + .5, H, .56).translate(0, H / 2, 0).rotateY(ang).translate(mx, base, -my), () => col('#6e6a64')]); // mortar behind the blocks
+        const nb = Math.max(1, Math.round((len + .5) / 1.25)), nc = Math.max(1, Math.round(H / .62)), bw = (len + .5) / nb, bh = H / nc;
+        for (let ci = 0; ci < nc; ci++) for (let bi = 0; bi < nb + (ci % 2); bi++) { // rough granite blocks in courses, every other course shifted half a block
+          const u0 = Math.max(0, bi * bw - (ci % 2) * bw / 2), u1 = Math.min(len + .5, (bi + 1) * bw - (ci % 2) * bw / 2); if (u1 - u0 < .2) continue;
+          const hv = hash(i * 977 + ci * 131 + bi * 17 + w.p[0]), sh = .82 + hv * .3, cc = col('#908b84').multiplyScalar(sh), uc = (u0 + u1) / 2 - (len + .5) / 2;
+          parts.push([new THREE.BoxGeometry(u1 - u0 - .05, bh - .05, .6 + hv * .06).translate(uc, ci * bh + bh / 2, 0).rotateY(ang).translate(mx, base, -my), () => cc]); }
+        parts.push([new THREE.BoxGeometry(len + .6, .14, .78).translate(0, H + .07, 0).rotateY(ang).translate(mx, base, -my), capC]);
+        addBox(mx, my, ang, .35, len / 2 + .2);
+      }
+      for (const s of w.st || []) { // a flight of steps rising along heading s[2] from (s[0], s[1])
+        const dx = Math.cos(s[2]), dy = Math.sin(s[2]), lo = hAt(s[0], s[1]), hi = Math.max(lo + .6, hAt(s[0] + dx * s[3], s[1] + dy * s[3]) + .3), n = Math.max(4, Math.min(18, Math.round((hi - lo) / .17))), run = s[3] / n;
+        for (let k = 0; k < n; k++) { const t = (k + .5) * run, x = s[0] + dx * t, y = s[1] + dy * t, h1 = lo + (hi - lo) * (k + 1) / n, b0 = lo - .5;
+          parts.push([new THREE.BoxGeometry(run + .02, h1 - b0, s[4]).translate(0, (h1 - b0) / 2, 0).rotateY(s[2]).translate(x, b0, -y), stepC]); }
+        for (const sd of [-1, 1]) { const ox = -dy * sd * (s[4] / 2 + .05), oy = dx * sd * (s[4] / 2 + .05); // black handrails
+          const p0 = [s[0] + ox, lo + .95, -(s[1] + oy)], p1 = [s[0] + dx * s[3] + ox, hi + .95, -(s[1] + dy * s[3] + oy)], L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]);
+          const m4 = new THREE.Matrix4().lookAt(new THREE.Vector3(...p0), new THREE.Vector3(...p1), new THREE.Vector3(0, 1, 0));
+          const gr = new THREE.CylinderGeometry(.03, .03, L, 5).rotateX(Math.PI / 2).applyMatrix4(m4).translate((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2);
+          parts.push([gr, () => col('#26282a')]); }
+      }
+    }
+    const m = new THREE.Mesh(merged(parts), new THREE.MeshLambertMaterial({ vertexColors: true })); m.castShadow = m.receiveShadow = true; scene.add(m);
+  }
   for (const b of beds) { const n = 10, r = b[2] + .15; for (let i = 0; i < n; i++) { const a0 = i / n * 6.283, a1 = (i + 1) / n * 6.283; const e = [b[0] + Math.cos(a0) * r, b[1] + Math.sin(a0) * r, b[0] + Math.cos(a1) * r, b[1] + Math.sin(a1) * r]; e.tree = 1; edges.push(e); gridAdd(grid, e[0], e[1], e[2], e[3], e); } }
   for (const b of bushes) addBox(b[0], b[1], 0, .7, .7);
   const hedgeGeo = merged([[new THREE.BoxGeometry(1, .95, .9).translate(0, .47, 0), grad('#2f6233', '#5e9a4c', 0, 1)]]);
@@ -3079,8 +3124,8 @@ window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, rid
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, pushOutOfVehicles, traffic, segHit, streetAt, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=26'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
-try { const ow = await import('./openworld.js?v=26'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+try { const mod = await import('./missions.js?v=27'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const ow = await import('./openworld.js?v=27'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
 go.disabled = false; go.textContent = '🚶 Fri promenad';
 go.focus();
 }
