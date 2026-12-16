@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import * as SkeletonUtils from '../utils/SkeletonUtils.js';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initCharacters } from './characters.js?v=25';
+import { initCharacters } from './characters.js?v=26';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -149,14 +149,14 @@ const GS = Math.min(isTouch ? 1.1 : 1.6, (maxTex >= 8192 ? 8192 : 4096) / Math.m
 const SEASON_DEFAULT = (m => m === 11 || m <= 1 ? 'vinter' : m <= 4 ? 'var' : m <= 7 ? 'sommar' : 'host')(new Date().getMonth());
 const season = { s: SEASON_DEFAULT };
 const GROUND_PAL = {
-  sommar: { paving: '#f1e8d8', plaza: '#f8f1e4', asph: '#767c84', park: '#a6d884', pitch: '#8fd06e', gravel: '#a59c8e', sand: '#ecd9a3', rock: '#b9b4aa', water: '#6cc0cf', light: 'rgba(220,240,160,.16)', dark: 'rgba(40,90,30,.13)' },
-  var: { paving: '#efe8da', plaza: '#f6f0e4', asph: '#767c84', park: '#b4df8c', pitch: '#98d474', gravel: '#a59c8e', sand: '#ecd9a3', rock: '#b9b4aa', water: '#6cc0cf', light: 'rgba(240,250,190,.2)', dark: 'rgba(60,110,40,.1)' },
-  host: { paving: '#ece4d4', plaza: '#f3ecde', asph: '#6f757d', park: '#b9c97f', pitch: '#9cc46a', gravel: '#9b9284', sand: '#e5d4a0', rock: '#b4afa6', water: '#68b2c4', light: 'rgba(240,200,110,.2)', dark: 'rgba(90,80,30,.13)' },
+  sommar: { paving: '#d2cfc8', plaza: '#dcd8cf', asph: '#767c84', park: '#a6d884', pitch: '#8fd06e', gravel: '#a59c8e', sand: '#ecd9a3', rock: '#b9b4aa', water: '#6cc0cf', light: 'rgba(220,240,160,.16)', dark: 'rgba(40,90,30,.13)' },
+  var: { paving: '#d0cdc6', plaza: '#dad6cd', asph: '#767c84', park: '#b4df8c', pitch: '#98d474', gravel: '#a59c8e', sand: '#ecd9a3', rock: '#b9b4aa', water: '#6cc0cf', light: 'rgba(240,250,190,.2)', dark: 'rgba(60,110,40,.1)' },
+  host: { paving: '#cbc7be', plaza: '#d5d1c7', asph: '#6f757d', park: '#b9c97f', pitch: '#9cc46a', gravel: '#9b9284', sand: '#e5d4a0', rock: '#b4afa6', water: '#68b2c4', light: 'rgba(240,200,110,.2)', dark: 'rgba(90,80,30,.13)' },
   vinter: { paving: '#e9ebec', plaza: '#eef0f1', asph: '#5f656d', park: '#f4f7f9', pitch: '#eef3f6', gravel: '#e4e6e7', sand: '#eef0f0', rock: '#d9dde0', water: '#5f9fb5', light: 'rgba(255,255,255,.35)', dark: 'rgba(150,170,190,.12)' } };
 const groundCanvas = document.createElement('canvas'); groundCanvas.width = Math.ceil((W1 - W0) * GS); groundCanvas.height = Math.ceil((N1 - N0) * GS);
 const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = aniso;
 const GMASK = {}; // aerial-photo ground cover masks, loaded after the first paint
-if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=25'; } }
+if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=26'; } }
 function drawGround() {
   const c = groundCanvas, x = c.getContext('2d'), pal = GROUND_PAL[season.s];
   x.clearRect(0, 0, c.width, c.height);
@@ -366,7 +366,7 @@ if (TS) {
     if (flowers) { x.fillStyle = '#8a5a44'; x.fillRect(18, 49, 28, 5); for (let k = 0; k < 7; k++) { x.fillStyle = ['#f06b7e', '#ffd166', '#f6f2ea', '#ef8a5a'][k % 4]; x.beginPath(); x.arc(20 + k * 4, 48, 2.6, 0, 7); x.fill(); } }
   };
   TEX.townA = tex(x => win(x, false)); TEX.townB = tex(x => win(x, true)); TEX.funkis = tex(x => win(x, false, false)); TEX.french = tex(x => win(x, false));
-  TEX.plinth = tex(x => { x.fillStyle = 'rgba(0,0,0,.07)'; x.fillRect(0, 58, 64, 6); x.fillStyle = '#ffffff'; arch(x, 16, 10, 32, 54, 16); x.fillStyle = '#2f4d5e'; arch(x, 21, 15, 22, 49, 11); x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(23, 22, 6, 12); });
+  TEX.plinth = tex(x => { x.fillStyle = 'rgba(0,0,0,.06)'; for (let y = 8; y < 50; y += 8) x.fillRect(0, y, 64, 1.2); x.fillStyle = '#ffffff'; arch(x, 16, 10, 32, 54, 16); x.fillStyle = '#2f4d5e'; arch(x, 21, 15, 22, 49, 11); x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(23, 22, 6, 12); x.fillStyle = 'rgba(70,70,72,.32)'; x.fillRect(0, 52, 64, 12); x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(0, 52, 64, 1.5); }); // rusticated joints and a granite base
 }
 const wallGeo = {}; for (const k of [...Object.keys(TEX), 'plain']) wallGeo[k] = new Geo(true);
 function brickFill(x, w, h, base = '#a8523a') {
@@ -485,6 +485,7 @@ const NMS_E = TS && !GOLD ? ['#f4a27f', '#f7c58a', '#f2b5a4', '#f5d79a', '#e98f7
 const NMS_W = ['#f0d48a', '#efe6cf', '#f3dca0', '#ebe3cf', '#f2cf7f'];
 const GRUB = ['#e8955a', '#f4f0e8', '#efc56a', '#d9644f', '#e9a77d', '#f1ddb0'];
 const fcAt = (fc, a, c) => { const mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2; for (const f of fc) if (Math.hypot(mx - f[0], my - f[1]) < f[2]) return f.col || (f.col = col(f[3])); return null; }; // facades painted by position, where one footprint holds several houses
+const STONE_G = col('#8e8a83');
 const kkJobs = [], radhusJobs = [], ctwJobs = [];
 for (const b of D.buildings) {
   const outer = P(b.p), holes = b.o.map(P), rings = [outer, ...holes];
@@ -520,7 +521,7 @@ for (const b of D.buildings) {
     for (let i = 0; i < r.length; i++, ei++) {
       const a = r[i], c = r[(i + 1) % r.length], ya = gh[j][i] - .4, yc = gh[j][(i + 1) % r.length] - .4, len = Math.hypot(c[0] - a[0], c[1] - a[1]);
       const nx = (c[1] - a[1]) / len, ny = -(c[0] - a[0]) / len;
-      const ew = (b.fc && fcAt(b.fc, a, c)) || (edgeCol ? edgeCol(len, u) : wc), dark = ew.clone().multiplyScalar(.86), plinthC = ew.clone().multiplyScalar(L === 'landsting' ? .8 : .82), partyC = ew.clone().multiplyScalar(.93);
+      const ew = (b.fc && fcAt(b.fc, a, c)) || (edgeCol ? edgeCol(len, u) : wc), dark = ew.clone().multiplyScalar(.86), plinthC = L === 'landsting' ? ew.clone().multiplyScalar(.8) : ew.clone().lerp(STONE_G, .42).multiplyScalar(.86), partyC = ew.clone().multiplyScalar(.93);
       const u0 = Math.round(u / bay), u1 = u0 + Math.max(1, Math.round(len / bay)); u += len;
       edges.push([a[0], a[1], c[0], c[1]]);
       if (party.has(ei)) { wall(wallGeo.plain, a, c, ya, yc, top, 0, 0, 0, 0, 0, partyC, partyC); continue; }
@@ -619,7 +620,7 @@ for (const b of D.buildings) {
     if (lv >= 4) outer.forEach((a, i) => { // balconies stacked near the corners
       if (party.has(i)) return; const c = outer[(i + 1) % outer.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]); if (len < 6) return;
       const nx = (c[1] - a[1]) / len, ny = -(c[0] - a[0]) / len, ts = len > 14 ? [2.2 / len, 1 - 2.2 / len] : [.5];
-      for (let f = 1; f < lv; f++) for (const t of ts) balconies.push([a[0] + (c[0] - a[0]) * t + nx * .6, base + f * fh, a[1] + (c[1] - a[1]) * t + ny * .6, Math.atan2(nx, -ny), L === 'klippan' || L === 'funkisY' ? '#f6f4ef' : L === 'brickY' ? '#6f8fae' : '#f4f1ea', L === 'klippan' ? 1.45 : 1, L === 'klippan' ? 1.5 : 1]); // Kungsklippan's slabs have big cantilevered balconies
+      for (let f = 1; f < lv; f++) for (const t of ts) balconies.push([a[0] + (c[0] - a[0]) * t + nx * .6, base + f * fh, a[1] + (c[1] - a[1]) * t + ny * .6, Math.atan2(nx, -ny), L === 'klippan' || L === 'funkisY' ? '#f6f4ef' : L === 'brickY' ? (b.bc || '#6f8fae') : '#f4f1ea', L === 'klippan' ? 1.45 : 1, L === 'klippan' ? 1.5 : 1]); // Kungsklippan's slabs have big cantilevered balconies
     });
   }
   if (b.bal && lv >= 3) outer.forEach((a, i) => { // balconies asked for by hand, in the colour seen on the photos
@@ -1120,7 +1121,7 @@ const streetTrees = [];
   const T = P(D.trees).concat(D.xtrees || []), kinds = { lind: [], bjork: [], gran: [] };
   T.forEach((t, i) => {
     const r = rng(i, 9), park = inPark(t[0], t[1]);
-    const k = park ? (r < .62 ? 'lind' : r < .95 ? 'bjork' : 'gran') : (r < .88 ? 'lind' : 'bjork'); // few spruces: the parks here are mostly lime, maple and birch
+    let k = park ? (r < .62 ? 'lind' : r < .95 ? 'bjork' : 'gran') : (r < .88 ? 'lind' : 'bjork'); if (k === 'gran') { const nr = nearestRoad(t[0], t[1], [0]); if (nr && nr.d - nr.w / 2 < 14) k = 'lind'; } // few spruces: the parks here are mostly lime, maple and birch
     kinds[k].push([t[0], t[1], i, k]);
     if (k !== 'gran') { const nr = nearestRoad(t[0], t[1], [0]); if ((nr && nr.d - nr.w / 2 < 9) || (t[0] > 900 && t[1] < -560)) streetTrees.push([t[0], t[1], i]); }
     const e = [t[0] - .25, t[1], t[0] + .25, t[1]]; e.tree = 1; edges.push(e); gridAdd(grid, e[0], e[1], e[2], e[3], e);
@@ -1293,8 +1294,15 @@ const streetTrees = [];
   });
   // the churchyard has a tall dark plank fence with pointed tops, not a hedge
   const isYard = h => /kyrkogård|begravning/i.test(D.areas[h[4]].n || '');
-  const fences = hedges.filter(isYard); for (let i = hedges.length - 1; i >= 0; i--) if (isYard(hedges[i])) hedges.splice(i, 1);
-  for (const h of fences) addBox(h[0], h[1], h[2], .12, h[3] / 2 + .05);
+  const yard = hedges.filter(isYard); for (let i = hedges.length - 1; i >= 0; i--) if (isYard(hedges[i])) hedges.splice(i, 1);
+  const RAIL_ST = /^(Bergsgatan|Parmmätargatan)$/, railed = h => { const nr = nearestRoad(h[0], h[1], [0]); return nr && nr.r && RAIL_ST.test(D.names[nr.r.n] || ''); };
+  const rails = yard.filter(railed), fences = yard.filter(h => !railed(h));
+  for (const h of yard) addBox(h[0], h[1], h[2], .12, h[3] / 2 + .05);
+  if (rails.length) {
+    const blk = () => col('#232527'), parts = [[new THREE.BoxGeometry(1, .42, .38).translate(0, .21, 0), () => col('#a7a39b')], [new THREE.BoxGeometry(1, .04, .44).translate(0, .43, 0), () => col('#bdb9b1')], [new THREE.BoxGeometry(1, .04, .03).translate(0, .55, 0), blk], [new THREE.BoxGeometry(1, .04, .03).translate(0, 1.38, 0), blk]];
+    for (let k = 0; k < 7; k++) { const x = -.5 + (k + .5) / 7; parts.push([new THREE.BoxGeometry(.022, 1.02, .022).translate(x, .95, 0), blk], [new THREE.ConeGeometry(.03, .1, 4).translate(x, 1.5, 0), blk]); }
+    tiled(merged(parts), new THREE.MeshLambertMaterial({ vertexColors: true }), rails, h => M4.compose(V3.set(h[0], hAt(h[0], h[1]) - .05, -h[1]), Q4.setFromAxisAngle(Y_UP, h[2]), S3.set(h[3], 1, 1)));
+  }
   if (fences.length) {
     const dk = () => col('#2f2b27'), dk2 = () => col('#3a352f'), parts = [];
     for (let k = 0; k < 8; k++) { const x = -.5 + (k + .5) / 8; parts.push([new THREE.BoxGeometry(.11, 1.55, .04).translate(x, .85, 0), dk], [new THREE.ConeGeometry(.078, .14, 4).rotateY(Math.PI / 4).scale(1, 1, .5).translate(x, 1.69, 0), dk]); }
@@ -3044,6 +3052,7 @@ function frame(now) {
   camTarget.set(camX, camH, -camY);
   if (snapCam || !playing) { camera.position.copy(camTarget); snapCam = false; } else camera.position.lerp(camTarget, Math.min(1, dt * 10));
   camera.lookAt(pos.x, pY + 1.4, -pos.y);
+  if (window.__fpCam) { const c = window.__fpCam, g = hAt(c.x, c.y) + c.h; camera.position.set(c.x, g, -c.y); camera.lookAt(c.x + Math.sin(c.hd) * 10, g + Math.tan(c.p) * 10, -(c.y + Math.cos(c.hd) * 10)); if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); } player.visible = false; } // test hook: a street-level camera to compare with Street View
   sun.position.set(pos.x + SUN_DIR.x * 200, pY + SUN_DIR.y * 200, -pos.y + SUN_DIR.z * 200); sun.target.position.set(pos.x, pY, -pos.y);
   sky.position.copy(camera.position);
   clock.t = (clock.t + dt * clock.speed) % 24;
@@ -3070,8 +3079,8 @@ window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, rid
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, pushOutOfVehicles, traffic, segHit, streetAt, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=25'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
-try { const ow = await import('./openworld.js?v=25'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+try { const mod = await import('./missions.js?v=26'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const ow = await import('./openworld.js?v=26'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
 go.disabled = false; go.textContent = '🚶 Fri promenad';
 go.focus();
 }

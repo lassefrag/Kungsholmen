@@ -333,6 +333,9 @@ if _ptill and _pforb:
         if rd['k'] == 0 and rd.get('car') and 'w0' not in rd and not rd.get('sv'):
             rd['w0'] = rd['w']; rd['w'] = round(min(rd['w'] * _f, rd['w'] + 4), 1)
     print('kerbs from Trafikkontoret parking rules:', len(kerb_segs), 'pieces, widened', _widened, 'streets, typical factor', round(_f, 2))
+    # Kungsklippan's loop measured kerb to kerb across its grass islands (Street View: one lane each way and parking, about 9 m)
+    for rd in roads:
+        if rd['k'] == 0 and rd['n'] >= 0 and names[rd['n']] == 'Kungsklippan' and rd['w'] > 9: rd['w'] = 9.0
 # viaduct heights: bridges stand on their layer, ramps and approaches blend between their ends
 DECK = lambda layer: 4.5 + 2.6 * max(1, layer)
 _bridge_pts = [(c, DECK(m['layer'])) for m in mways if m['br'] for c in m['line'].coords]
@@ -534,6 +537,8 @@ print('areas', len(areas))
 trees = []
 road_buf = prep(unary_union([LineString([(rd['p'][i] / 10, rd['p'][i + 1] / 10) for i in range(0, len(rd['p']), 2)]).buffer(rd['w'] / 2 + 0.8)
                              for rd in roads if len(rd['p']) >= 4]))
+car_buf = prep(unary_union([LineString([(rd['p'][i] / 10, rd['p'][i + 1] / 10) for i in range(0, len(rd['p']), 2)]).buffer(rd['w'] / 2 + 0.3)
+                            for rd in roads if len(rd['p']) >= 4 and rd['k'] == 0]))
 def ok(x, y):
     pt = Point(x, y)
     return island_p.contains(pt) and not footprints.contains(pt) and not asph_p.contains(pt)
@@ -571,15 +576,18 @@ if os.path.exists(_lmt):
         if h <= 9 or rad > 5: return False
         pt = Point(x, y)
         return any((d < 2.5 and h >= .4 * _bh[i]) or (d < 4 and h >= .78 * _bh[i]) for i in _bt.query(pt.buffer(4)) for d in (_bp[i].distance(pt),))
+    _okBig = lambda x, y: island_p.contains(Point(x, y)) and not footprints.contains(Point(x, y))  # big crowns are real trees even on paved ground (Street View: Kungsklippan's island, bike stands under limes)
     for x, y, h, rad, *_ in json.load(open(_lmt)):
-        if not ok(x, y): continue
+        okT = _okBig if rad >= 4.5 and h >= 8 else ok
+        if not okT(x, y): continue
         if _roof_echo(x, y, h, rad): _roofy += 1; _echoes.append((x, y)); continue
         if road_buf.contains(Point(x, y)):  # crown over a path or street: the trunk stands beside it
-            for d in (1.2, 2.4):
+            for d in ((1.2, 2.4, 3.6, 4.8) if rad >= 4.5 else (1.2, 2.4)):  # big crowns overhang the street far; their trunks still stand beside it
                 cand = [(x + dx * d, y + dy * d) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (.7, .7), (-.7, .7), (.7, -.7), (-.7, -.7))]
-                cand = [c for c in cand if ok(*c) and not road_buf.contains(Point(*c))]
+                cand = [c for c in cand if okT(*c) and not road_buf.contains(Point(*c))]
                 if cand: x, y = cand[0]; break
-            else: continue
+            else:
+                if not (okT is _okBig and not car_buf.contains(Point(x, y))): continue  # a big tree on a path or island stays where the scan saw it
         trees.append((x, y)); tree_sz.append((h, rad))
     print('trees from laser scan', len(trees), 'roof echoes dropped', _roofy); json.dump(_echoes, open('/tmp/echoes.json', 'w'))
 else:
@@ -991,18 +999,24 @@ for a in areas:
 # facade colours from Lars's evening photos of Bergsgatan and Parmmätargatan, the Serafen houses
 LOOK2 = [
     # Street View pass (Dec 2026): Bergsgatan and Parmmätargatan read in daylight
-    ((1478, -315), {'c': '#c9d0c6', 'bal': 1, 'bc': '#2d4a46'}),                   # Bergsgatan 12: pale sage with dark green balconies
+    ((1478, -315), {'c': '#c9d0c6', 'bal': 1, 'bc': '#2d4a46', 'fc': [[1497, -315, 14, '#d8c4a0']]}),  # sand towards the church square                   # Bergsgatan 12: pale sage with dark green balconies
     ((1448, -312), {'c': '#d8a98f'}),                                            # Bergsgatan 14-16: salmon, the corner too
     ((1403, -302), {'c': '#e4dacb'}),                                            # Bergsgatan 18 corner, pale cream
     ((1388, -341), {'c': '#ddcbb0', 'fc': [[1388, -322, 12, '#8a8c82']]}),        # Parmmätargatan 11 beige, grey-olive towards Bergsgatan
     ((1336, -327), {'c': '#d9d1c1'}),                                            # Bergsgatan 3, light stone-grey plaster
-    ((1349, -292), {'lm': 'brickY', 'c': '#c79f6c'}),                            # Bergsgatan, yellow brick with balconies
+    ((1349, -292), {'lm': 'brickY', 'c': '#c79f6c', 'bc': '#d9dcdc'}),                            # Bergsgatan, yellow brick with balconies
     ((1524, -344), {'c': '#c4b27a'}),                                            # Bergsgatan 6, khaki ochre
-    ((1453, -279), {'c': '#dac7a3'}),                                            # Parmmätargatan 24, sand with stone base
+    ((1453, -279), {'c': '#dac7a3', 'fc': [[1460, -264, 14, '#d9a88c']]}),         # Parmmätargatan 24 sand; Kungsklippan 9 salmon with a bay
+    ((1485, -286), {'bal': 1, 'bc': '#3f5a3c'}),                                 # Kungsklippan 5: dark green balconies towards the church square
+    ((1532, -324), {'c': '#d8b97c'}),                                            # Kungsholms kyrkoplan 2, ochre
+    ((1535, -226), {'c': '#8f4c3c'}),                                            # Stadsarkivet, dark red-brown brick
+    ((1391, -269), {'bc': '#6e9488'}),                                           # yellow brick with verdigris copper bays
+
     ((1356, -439), {'c': '#d6c4a6'}),                                            # Parmmätargatan corner, beige
     ((1351, -465), {'c': '#cfd2d2'}),                                            # Parmmätargatan 10, grey granite
     ((1391, -477), {'c': '#cdb27a'}),                                            # Eiraskolans gymnastikhall, yellow brick
-    ((1393, -366), {'c': '#a9493c', 'bal': 1, 'bc': '#2f8f86'}),                  # Parmmätargatan 9, red with green rounded balconies
+    ((1393, -366), {'c': '#e2d5be'}),                                            # Parmmätargatan 9: cream on Street View (Mar 2023)
+    ((1448, -532), {'fc': [[1405, -445, 35, '#9ea4a8']]}),                       # the modern grey court building at Parmmätargatan's south end
     ((1371, -394), {'c': '#d6c49e'}),                                            # Parmmätargatan 7, sandstone beige
     ((1687, -350), {'c': '#efeadd', 'rc': '#4a4f55', 'st': 0}),                   # Serafimerlasarettet, white
     ((1670, -431), {'c': '#e2bb66', 'rc': '#2f3235', 'st': 0, 'rl': 1}),          # Gripenhielmska malmgården, yellow with a black mansard
