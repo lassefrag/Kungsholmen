@@ -679,6 +679,17 @@ print('height range', H.min(), H.max())
 heights = {'x0': float(GX0), 'y0': float(GY0), 'c': GC, 'nx': len(xs), 'ny': len(ys), 'v': [round(float(v), 1) for v in H.ravel()]}
 _lmh = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lm', 'heights.json')
 if os.path.exists(_lmh): heights = json.load(open(_lmh)); print('heights from Lantmäteriet DTM', heights['nx'], 'x', heights['ny'])  # real 1 m terrain, see lm/heights.py
+_lmhr = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lm', 'heights_raw.json')
+if os.path.exists(_lmh) and os.path.exists(_lmhr):  # each building keeps the base height of the unlowered terrain, so roofs stay where the laser saw them
+    import base64 as _b64
+    _hr = json.load(open(_lmhr)); _v = np.frombuffer(_b64.b64decode(_hr['b64']), '<i2').astype(float).reshape(_hr['ny'], _hr['nx']) / 10
+    def _hat(x, y):
+        gx = min(max((x - _hr['x0']) / _hr['c'], 0), _hr['nx'] - 1.001); gy = min(max((y - _hr['y0']) / _hr['c'], 0), _hr['ny'] - 1.001)
+        i, j = int(gx), int(gy); fx, fy = gx - i, gy - j
+        return (_v[j, i] * (1 - fx) + _v[j, i + 1] * fx) * (1 - fy) + (_v[j + 1, i] * (1 - fx) + _v[j + 1, i + 1] * fx) * fy
+    for b in buildings:
+        pp = b['p']
+        if len(pp) >= 6: b['gb'] = round(sum(_hat(pp[i] / 10, pp[i + 1] / 10) for i in range(0, len(pp), 2)) / (len(pp) // 2), 1)
 spawn = None
 for f in feats:
     if f['properties'].get('@id') == 'way/35278611':

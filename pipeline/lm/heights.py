@@ -20,6 +20,27 @@ inside = contains_xy(shore.buffer(2), XX, YY)
 h = np.where(inside, np.maximum(h, 1.0), np.nan)
 idx = ndimage.distance_transform_edt(np.isnan(h), return_distances=False, return_indices=True)
 h = h[tuple(idx)]
+# under buildings the laser terrain is interpolated across from the back yards, so a house on a slope gets a hillside
+# right in front of its facade (Kungsholms strand under the ridge). Inside footprints the ground is lowered to the
+# lowest open ground within a cell and a half; the step then happens inside the house, where nobody sees it.
+from shapely.geometry import Polygon as _P
+from shapely.ops import unary_union as _U
+raw_h = h.copy()
+blds = _U([_P([(b['p'][i] / 10, b['p'][i + 1] / 10) for i in range(0, len(b['p']), 2)]).buffer(0) for b in D0['buildings'] if len(b['p']) >= 6])
+inb = contains_xy(blds.buffer(.5), XX, YY)
+_cross = np.array([[0, 1, 0], [1, 0, 1], [0, 1, 0]], bool)
+near = contains_xy(blds.buffer(4.5), XX, YY) & ~inb
+for _ in range(3):
+    # just outside a facade the smoothed terrain still carries some of the house's hillside: lower such points to their open neighbours
+    for _ in range(2):
+        o_ = np.where(inb, np.inf, h)
+        nbmin = ndimage.minimum_filter(o_, footprint=_cross, mode='nearest')
+        h = np.where(near & np.isfinite(nbmin) & (h > nbmin + 1.5), nbmin + .5, h)
+    # the ground under a house climbs at most 1.2 m per grid step from its lowest side
+    h = np.where(inb, np.minimum(h, ndimage.minimum_filter(h, footprint=_cross, mode='nearest') + 1.2), h)
+print('ground lowered under facades at', int(((h < raw_h - .05)).sum()), 'grid points')
+qr = np.round(raw_h * 10).astype('<i2')
+json.dump({'x0': float(x0), 'y0': float(y0), 'c': C, 'nx': int(len(xs)), 'ny': int(len(ys)), 'b64': base64.b64encode(qr.tobytes()).decode()}, open('/home/claude/kgame/lm/heights_raw.json', 'w'))
 q = np.round(h * 10).astype('<i2')
 out = {'x0': float(x0), 'y0': float(y0), 'c': C, 'nx': int(len(xs)), 'ny': int(len(ys)), 'b64': base64.b64encode(q.tobytes()).decode()}
 json.dump(out, open('/home/claude/kgame/lm/heights.json', 'w'))
