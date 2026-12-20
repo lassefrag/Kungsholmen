@@ -62,6 +62,18 @@ DEF_LEVELS = {'apartments': 6, 'residential': 5, 'office': 6, 'commercial': 5, '
 SKIP_B = {'roof', 'houseboat', 'construction', 'ruins', 'bridge'}
 buildings = []
 fp_union = []
+# facade colours read off Street View (sv/colours.py): where one footprint holds houses of different colours, a corner is
+# added on the facade where the colour changes, so each house gets its own wall
+_svc = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sv', 'colours.json'))) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sv', 'colours.json')) else {}
+_svsplits = [Point(*q) for o in _svc.values() for q in o.get('splits', [])]
+def _split_ring(coords):
+    pts = list(coords)[:-1]; out_ = []
+    for k in range(len(pts)):
+        a, c = pts[k], pts[(k + 1) % len(pts)]; out_.append(a); seg = LineString([a, c])
+        if seg.length < 3: continue
+        ins = sorted((seg.project(q), q) for q in _svsplits if seg.distance(q) < .6 and 1.5 < seg.project(q) < seg.length - 1.5)
+        for t, q in ins: pp = seg.interpolate(t); out_.append((pp.x, pp.y))
+    return out_ + [out_[0]]
 for f in feats:
     p = f['properties']; b = p.get('building')
     if not b or f['geometry']['type'] not in ('Polygon', 'MultiPolygon'): continue
@@ -89,12 +101,14 @@ for f in feats:
         poly = poly.buffer(0)
         if not isinstance(poly, Polygon): continue
         poly = orient(Polygon(poly.exterior.coords, [i.coords for i in poly.interiors if Polygon(i).area > 8]), 1.0)
+        _va = [sum(q[0] for q in list(poly.exterior.coords)[:-1]) / (len(poly.exterior.coords) - 1), sum(q[1] for q in list(poly.exterior.coords)[:-1]) / (len(poly.exterior.coords) - 1)]
+        if _svsplits and any(poly.buffer(1).contains(q) for q in _svsplits): poly = Polygon(_split_ring(poly.exterior.coords), [i.coords for i in poly.interiors])
         sd = num((p.get('start_date') or '')[:4])
         buildings.append({'p': ring(poly.exterior.coords), 'o': [ring(i.coords) for i in poly.interiors],
                           'h': round(h, 1), 'l': lvls, 'k': kind, 'c': col, 's': hval(p.get('@id', '')) % 997,
                           'rc': p.get('roof:colour', ''), 'b': b, 'sd': sd or 0, 'mat': p.get('building:material', ''),
                           **({'rs': p['roof:shape']} if p.get('roof:shape') else {}), **({'rl': num(p.get('roof:levels'))} if num(p.get('roof:levels')) else {}),
-                          **({'n': p['name']} if p.get('name') else {})})
+                          **({'n': p['name']} if p.get('name') else {}), '_va': _va})
         fp_union.append(poly)
 print('buildings', len(buildings))
 # real heights and roofs from Lantmäteriet's laser scan (lm/buildings.py); OSM levels stay where they agree
@@ -1057,14 +1071,25 @@ WALLS = [
 ]
 _lmw = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lm', 'walls.json')
 if os.path.exists(_lmw): _aw = json.load(open(_lmw)); WALLS += _aw; print('retaining walls from the laser terrain', len(_aw))  # see lm/walls.py
+_hand = set()
 for (x, y), look in LOOK2:
     best, bd = None, 6
-    for b in buildings:
-        pts = [(b['p'][i] / 10, b['p'][i + 1] / 10) for i in range(0, len(b['p']), 2)]
-        d = math.dist((sum(q[0] for q in pts) / len(pts), sum(q[1] for q in pts) / len(pts)), (x, y))
-        if d < bd: best, bd = b, d
-    if best is not None: best.update(look)
+    for bi_, b in enumerate(buildings):
+        d = math.dist(b['_va'], (x, y))
+        if d < bd: best, bd = bi_, d
+    if best is not None: buildings[best].update(look); _hand.add(best)
     else: print('LOOK2 miss', x, y)
+# Street View colours for the houses not set by hand above
+_svn = 0
+for o in _svc.values():
+    for bi_, b in enumerate(buildings):
+        if bi_ in _hand or b.get('lm') in ('landsting', 'grubben', 'klippan', 'nms'): continue
+        if fp_union[bi_].centroid.distance(Point(*o['at'])) < 1.5:
+            b['c'] = o['c']
+            if len(o['fc']) > 1: b['fc'] = o['fc']
+            _svn += 1; break
+print('Street View facade colours on', _svn, 'houses')
+for b in buildings: b.pop('_va', None)
 out = {'island': {'p': ring(island.exterior.coords), 'o': [ring(i.coords) for i in island.interiors]},
        'buildings': buildings, 'roads': roads, 'plazas': plazas, 'areas': areas, 'names': names,
        'trees': [r(v) for t in trees for v in t], 'benches': benches, 'spawn': spawn, 'shops': shops, 'shopSigns': shop_signs, 'places': places, 'heights': heights, 'boats': boats, 'boatPath': boat_path, 'parking': park_lines, 'asph': asph_out, 'curbs': curbs, 'crossings': crossings, 'xcross': xcross, 'xsig': xsig, 'lamps': lamps, 'doors': doors, 'signsAll': signs_all, 'stops': stops, 'graph': graph, 'junctions': [[round(x, 1), round(y, 1)] for x, y in junctions], 'bikes': bikes, 'seating': seating, 'cycle': cycle_routes, 'graves': graves, 'mways': mways_out, 'canopies': canopies, 'piers': piers, 'xtrees': [] if tree_sz is not None else [[round(x, 1), round(y, 1)] for x, y in extra_trees], **({'tsz': [round(v * 10) for t in tree_sz for v in t]} if tree_sz is not None else {}),
