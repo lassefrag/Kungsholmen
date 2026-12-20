@@ -1092,6 +1092,20 @@ for o in _svc.values():
             if len(o['fc']) > 1: b['fc'] = o['fc']
             _svn += 1; break
 print('Street View facade colours on', _svn, 'houses')
+# how each house is built, read off Street View pictures (sv/looks.py: style, brick, plinth, shop fronts, balconies,
+# bay windows, mansards); houses no picture shows borrow it from described neighbours on their street
+_lk = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sv', 'looks.json'))) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sv', 'looks.json')) else []
+_lkn = [0, 0]
+for o in _lk:
+    for bi_, b in enumerate(buildings):
+        if fp_union[bi_].centroid.distance(Point(*o['at'])) < 1.5:
+            for k, v in o.items():
+                if k in ('at', 'seen', 'style'): continue
+                if bi_ in _hand and k in b: continue                       # what was set by hand from photos stays
+                if b.get('lm') and k in ('st', 'up', 'l', 'mt'): continue  # hand-modelled kinds keep their build
+                b[k] = v
+            _lkn[0 if o['seen'] else 1] += 1; break
+print('Street View build-up on', _lkn[0], 'houses seen and', _lkn[1], 'filled in from their street')
 for b in buildings: b.pop('_va', None)
 out = {'island': {'p': ring(island.exterior.coords), 'o': [ring(i.coords) for i in island.interiors]},
        'buildings': buildings, 'roads': roads, 'plazas': plazas, 'areas': areas, 'names': names,

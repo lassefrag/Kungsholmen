@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import * as SkeletonUtils from '../utils/SkeletonUtils.js';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initCharacters } from './characters.js?v=32';
+import { initCharacters } from './characters.js?v=33';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -156,7 +156,7 @@ const GROUND_PAL = {
 const groundCanvas = document.createElement('canvas'); groundCanvas.width = Math.ceil((W1 - W0) * GS); groundCanvas.height = Math.ceil((N1 - N0) * GS);
 const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = aniso;
 const GMASK = {}; // aerial-photo ground cover masks, loaded after the first paint
-if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=32'; } }
+if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=33'; } }
 function drawGround() {
   const c = groundCanvas, x = c.getContext('2d'), pal = GROUND_PAL[season.s];
   x.clearRect(0, 0, c.width, c.height);
@@ -381,7 +381,15 @@ if (TS) {
   TEX.townA = tex(x => win(x, false)); TEX.townB = tex(x => win(x, true)); TEX.funkis = tex(x => win(x, false, false)); TEX.french = tex(x => win(x, false));
   TEX.plinth = tex(x => { x.fillStyle = 'rgba(0,0,0,.06)'; for (let y = 8; y < 50; y += 8) x.fillRect(0, y, 64, 1.2); x.fillStyle = '#ffffff'; arch(x, 16, 10, 32, 54, 16); x.fillStyle = '#2f4d5e'; arch(x, 21, 15, 22, 49, 11); x.fillStyle = 'rgba(255,255,255,.25)'; x.fillRect(23, 22, 6, 12); x.fillStyle = 'rgba(70,70,72,.32)'; x.fillRect(0, 52, 64, 12); x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(0, 52, 64, 1.5); }); // rusticated joints and a granite base
 }
+{ // brick: mortar courses over the house's own colour, windows like the town houses (Street View: Kungsholms strand, Norr Mälarstrand)
+  const bricks = x => { x.fillStyle = 'rgba(60,40,32,.16)'; for (let y = 0; y < 64; y += 4) { x.fillRect(0, y, 64, 1); for (let xx = (y / 4) % 2 ? 0 : 4; xx < 64; xx += 8) x.fillRect(xx, y, 1, 4); } };
+  TEX.tbrick = tex(x => { bricks(x); x.fillStyle = '#f2ece0'; x.fillRect(19, 11, 26, 40); x.fillStyle = GLASS; x.fillRect(22, 14, 20, 34); x.fillStyle = '#f2ece0'; x.fillRect(31, 14, 2, 34); x.fillRect(22, 28, 20, 2); x.fillStyle = 'rgba(255,255,255,.3)'; x.fillRect(23, 15, 6, 10); });
+  TEX.tbrickA = tex(x => { bricks(x); x.fillStyle = '#f2ece0'; x.fillRect(18, 22, 28, 32); x.beginPath(); x.arc(32, 23, 14, Math.PI, 0); x.fill(); x.fillStyle = GLASS; x.fillRect(22, 24, 20, 28); x.beginPath(); x.arc(32, 25, 10, Math.PI, 0); x.fill(); x.fillStyle = '#f2ece0'; x.fillRect(31, 16, 2, 36); });
+  TEX.granite = tex(x => { x.fillStyle = 'rgba(0,0,0,.05)'; for (let y = 6; y < 64; y += 8) x.fillRect(0, y, 64, 1.2); x.fillStyle = '#ffffff'; x.fillRect(18, 14, 28, 36); x.fillStyle = '#35576a'; x.fillRect(22, 18, 20, 30); x.fillStyle = '#ffffff'; x.fillRect(31, 18, 2, 30); x.fillStyle = 'rgba(60,60,62,.38)'; x.fillRect(0, 52, 64, 12); });
+}
 const wallGeo = {}; for (const k of [...Object.keys(TEX), 'plain']) wallGeo[k] = new Geo(true);
+// a street within r metres of a point (before the road grid exists): used for which facades face the street
+const nearCar = (x, y, r) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const s of CARG.get((Math.floor(x / CARC) + i) + ',' + (Math.floor(y / CARC) + j)) || []) { const ex = s[2] - s[0], ey = s[3] - s[1], l2 = ex * ex + ey * ey || 1, t = Math.max(0, Math.min(1, ((x - s[0]) * ex + (y - s[1]) * ey) / l2)); if (Math.hypot(x - s[0] - ex * t, y - s[1] - ey * t) < s[4] + r) return true; } return false; };
 function brickFill(x, w, h, base = '#a8523a') {
   x.fillStyle = base; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(60,20,12,.22)';
   for (let y = 0; y < h; y += 3) { x.fillRect(0, y, w, .8); for (let xx = (y / 3) % 2 ? 0 : 3; xx < w; xx += 6) x.fillRect(xx, y, .8, 3); }
@@ -527,21 +535,26 @@ for (const b of D.buildings) {
   if (st === 4 && !L) wc = b.c ? (b.svc ? wc : wc.clone().lerp(WHITE, .3)) : col(pick(PAL[4], s));
   if (!rc) rc = col(pick(ROOF[sk], s * 13 + 5));
   if (!upper) upper = st === 0 ? (hash(s * 3) < .55 ? 'townA' : 'townB') : st === 1 ? 'funkis' : st === 2 ? (b.k === 1 ? 'office' : 'funkis') : st === 3 ? 'hut' : 'brick';
-  const plinthTex = L === 'landsting' ? 'classicBase' : 'plinth';
+  if (!L && b.up && TEX[b.up]) upper = b.up; // window style read off Street View
+  if (!L && b.mt === 'brick' && upper !== 'office') upper = b.up === 'townB' || b.aw2 ? 'tbrickA' : 'tbrick';
+  if (b.aw) awnC = col(b.aw);
+  if (b.rf === 'mansard' && !L && !b.rr) { plansO = [[1.3, 0]]; riseO = 3.2; }
+  const plinthTex = L === 'landsting' ? 'classicBase' : b.pl === 1 ? 'granite' : 'plinth';
   let ei = 0;
   rings.forEach((r, j) => {
     let u = 0;
     for (let i = 0; i < r.length; i++, ei++) {
       const a = r[i], c = r[(i + 1) % r.length], ya = gh[j][i] - .4, yc = gh[j][(i + 1) % r.length] - .4, len = Math.hypot(c[0] - a[0], c[1] - a[1]);
       const nx = (c[1] - a[1]) / len, ny = -(c[0] - a[0]) / len;
-      const ew = (b.fc && fcAt(b.fc, a, c)) || (edgeCol ? edgeCol(len, u) : wc), dark = ew.clone().multiplyScalar(.86), plinthC = L === 'landsting' ? ew.clone().multiplyScalar(.8) : ew.clone().lerp(STONE_G, .42).multiplyScalar(.86), partyC = ew.clone().multiplyScalar(.93);
+      const ew = (b.fc && fcAt(b.fc, a, c)) || (edgeCol ? edgeCol(len, u) : wc), dark = ew.clone().multiplyScalar(.86), plinthC = L === 'landsting' ? ew.clone().multiplyScalar(.8) : b.pc ? col(b.pc) : ew.clone().lerp(STONE_G, .42).multiplyScalar(.86), partyC = ew.clone().multiplyScalar(.93);
       const u0 = Math.round(u / bay), u1 = u0 + Math.max(1, Math.round(len / bay)); u += len;
       edges.push([a[0], a[1], c[0], c[1]]);
       if (party.has(ei)) { wall(wallGeo.plain, a, c, ya, yc, top, 0, 0, 0, 0, 0, partyC, partyC); continue; }
       if (len > 1.6 && (!L || L === 'nms')) facadeE.push([a[0], a[1], c[0], c[1], base, fh, j, st]);
       const tx = edgeTex ? edgeTex(j, nx, ny) : upper;
-      const st_ = j === 0 && (st === 0 || st === 2) && lv >= 2 && !L ? shopNear(a, c) : (nmsEast && j === 0 ? shopNear(a, c) : -1);
-      const split = ((st === 0 && lv >= 2) && splitOK) || st_ >= 0;
+      let st_ = j === 0 && (st === 0 || st === 2) && lv >= 2 && !L ? shopNear(a, c) : (nmsEast && j === 0 ? shopNear(a, c) : -1);
+      if (st_ < 0 && b.gf === 'shops' && j === 0 && len > 4 && lv >= 2 && nearCar((a[0] + c[0]) / 2 + nx * 2, (a[1] + c[1]) / 2 + ny * 2, 9)) st_ = .5; // shop fronts seen on Street View
+      const split = ((st === 0 && lv >= 2) && splitOK && b.pl !== 0) || st_ >= 0 || (b.pl >= 1 && lv >= 2 && !L);
       if (split) {
         const g1 = base + fh;
         wall(st_ >= 0 ? wallGeo.shop : wallGeo[plinthTex], a, c, ya, yc, g1, u0, u1, (ya - base) / fh, (yc - base) / fh, 1, st_ >= 0 ? WHITE : plinthC.clone().multiplyScalar(.95), st_ >= 0 ? WHITE : plinthC);
@@ -578,7 +591,7 @@ for (const b of D.buildings) {
         roofG.tri([a[0], top, -a[1]], [c[0], top, -c[1]], [qc[0], top + rise, -qc[1]], cc, cc, cl);
         roofG.tri([a[0], top, -a[1]], [qc[0], top + rise, -qc[1]], [qa[0], top + rise, -qa[1]], cc, cl, cl);
         const len = Math.hypot(c[0] - a[0], c[1] - a[1]), nx = (c[1] - a[1]) / len, ny = -(c[0] - a[0]) / len;
-        if (st === 0 && j === 0 && !pty && d > 2 && lv >= 3 && dormerC !== false) {
+        if ((st === 0 || b.rf === 'mansard') && j === 0 && !pty && (d > 2 || b.rf === 'mansard') && lv >= 3 && dormerC !== false && b.dorm !== false) {
           const n = Math.floor((len - 1.5) / 4.2);
           for (let k2 = 0; k2 < n; k2++) { const t = (k2 + .5) / n, px = a[0] + (c[0] - a[0]) * t - nx * d * .5, py = a[1] + (c[1] - a[1]) * t - ny * d * .5; dormers.push([px, top + rise * .2, py, Math.atan2(nx, -ny), dormerC || rcL]); }
         }
@@ -636,16 +649,37 @@ for (const b of D.buildings) {
       for (let f = 1; f < lv; f++) for (const t of ts) balconies.push([a[0] + (c[0] - a[0]) * t + nx * .6, base + f * fh, a[1] + (c[1] - a[1]) * t + ny * .6, Math.atan2(nx, -ny), L === 'klippan' || L === 'funkisY' ? '#f6f4ef' : L === 'brickY' ? (b.bc || '#6f8fae') : '#f4f1ea', L === 'klippan' ? 1.45 : 1, L === 'klippan' ? 1.5 : 1]); // Kungsklippan's slabs have big cantilevered balconies
     });
   }
-  if (b.bal && lv >= 3) outer.forEach((a, i) => { // balconies asked for by hand, in the colour seen on the photos
-    if (party.has(i)) return; const c = outer[(i + 1) % outer.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]); if (len < 9) return;
-    const n = Math.floor(len / 7), nx = (c[1] - a[1]) / len, ny = -(c[0] - a[0]) / len;
-    for (let f = 1; f < lv; f++) for (let k2 = 0; k2 < n; k2++) { const t = (k2 + .5) / n; balconies.push([a[0] + (c[0] - a[0]) * t + nx * .6, base + f * fh, a[1] + (c[1] - a[1]) * t + ny * .6, Math.atan2(nx, -ny), b.bc || '#f4f1ea']); }
+  if (b.bal && lv >= 3) outer.forEach((a, i) => { // balconies as seen on photos and Street View: type, colour, which bays, which floors
+    if (party.has(i)) return; const c = outer[(i + 1) % outer.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]); if (len < 6) return;
+    const nx = (c[1] - a[1]) / len, ny = -(c[0] - a[0]) / len;
+    if (b.bt && !nearCar((a[0] + c[0]) / 2 + nx * 2, (a[1] + c[1]) / 2 + ny * 2, 10) && b.bstreet) return; // seen only towards the street
+    const ts = b.bw === 'centre' ? [.5] : b.bw === 'corners' ? (len > 12 ? [2.4 / len, 1 - 2.4 / len] : [.5]) : (() => { const n = Math.max(1, Math.floor(len / (b.bw === 'some' ? 9 : 4.6))); return Array.from({ length: n }, (_, k2) => (k2 + .5) / n); })();
+    for (let f = 1; f < lv; f++) { if (b.bf === 'some' && f % 2 === 0) continue; for (const t of ts) balconies.push([a[0] + (c[0] - a[0]) * t + nx * .6, base + f * fh, a[1] + (c[1] - a[1]) * t + ny * .6, Math.atan2(nx, -ny), b.bc || '#f4f1ea', 1, 1, b.bt || 'concrete']); }
   });
   else if (st === 1 && lv >= 3) outer.forEach((a, i) => {
     if (party.has(i)) return; const c = outer[(i + 1) % outer.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]); if (len < 9) return;
     const n = Math.floor(len / 6.5), nx = (c[1] - a[1]) / len, ny = -(c[0] - a[0]) / len, bc = pick(['#f4f1ea', '#e8dcc0', '#c96f52', '#6f8f7a', '#e9e4d6'], s);
     for (let f = 1; f < lv; f++) for (let k2 = 0; k2 < n; k2++) { const t = (k2 + .5) / n; balconies.push([a[0] + (c[0] - a[0]) * t + nx * .6, base + f * fh, a[1] + (c[1] - a[1]) * t + ny * .6, Math.atan2(nx, -ny), bc]); }
   });
+  if (b.bays && lv >= 3 && !L) { // bay windows (burspråk) on the street facades, from the first floor to just under the cornice
+    const sides = []; outer.forEach((a, i) => { if (party.has(i)) return; const c = outer[(i + 1) % outer.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]); if (len < 7) return; const nx = (c[1] - a[1]) / len, ny = -(c[0] - a[0]) / len; if (nearCar((a[0] + c[0]) / 2 + nx * 2, (a[1] + c[1]) / 2 + ny * 2, 10)) sides.push([a, c, len, nx, ny]); });
+    sides.sort((p, q) => q[2] - p[2]);
+    let left = b.bays;
+    for (const [a, c, len, nx, ny] of sides) {
+      const n = Math.min(left, Math.max(1, Math.floor(len / 7))); left -= n; if (n <= 0) break;
+      const ex = (c[0] - a[0]) / len, ey = (c[1] - a[1]) / len, y0 = base + fh * (b.bay0 || 1), y1 = top - fh * .25, ew = (b.fc && fcAt(b.fc, a, c)) || wc, dk = ew.clone().multiplyScalar(.86), sideC = ew.clone().multiplyScalar(.74), D_ = 1.15, Wd = 3;
+      for (let k2 = 0; k2 < n; k2++) {
+        const t = (k2 + .5) / n, mx = a[0] + (c[0] - a[0]) * t, my = a[1] + (c[1] - a[1]) * t;
+        const P0 = [mx - ex * Wd / 2, my - ey * Wd / 2], P3 = [mx + ex * Wd / 2, my + ey * Wd / 2];
+        const inset = b.bs === 'box' ? 0 : .65, P1 = [P0[0] + ex * inset + nx * D_, P0[1] + ey * inset + ny * D_], P2 = [P3[0] - ex * inset + nx * D_, P3[1] - ey * inset + ny * D_];
+        wall(wallGeo.plain, P0, P1, y0, y0, y1, 0, 0, 0, 0, 0, sideC.clone().multiplyScalar(.9), sideC);
+        wall(wallGeo[upper] || wallGeo.plain, P1, P2, y0, y0, y1, 0, 1, 0, 0, (y1 - y0) / fh, dk, ew);
+        wall(wallGeo.plain, P2, P3, y0, y0, y1, 0, 0, 0, 0, 0, sideC.clone().multiplyScalar(.9), sideC);
+        const capC = rc.clone();
+        for (const yy of [y0, y1 + .02]) { wallGeo.plain.tri([P0[0], yy, -P0[1]], [P1[0], yy, -P1[1]], [P2[0], yy, -P2[1]], capC); wallGeo.plain.tri([P0[0], yy, -P0[1]], [P2[0], yy, -P2[1]], [P3[0], yy, -P3[1]], capC); }
+      }
+    }
+  }
   // stepped gables on the old Norr Mälarstrand houses
   if (nmsEast && b.fe != null && hash(s * 11) < .5) {
     const a = outer[b.fe], c = outer[(b.fe + 1) % outer.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]);
@@ -683,8 +717,19 @@ const placeRot = it => { M4.compose(V3.set(it[0], it[1], -it[2]), Q4.setFromAxis
   instanced(new THREE.BoxGeometry(1.4, 1.5, 1.8).translate(0, .75, .2), new THREE.MeshLambertMaterial({ color: 0xffffff }), dormers, placeRot, it => it[4]);
   instanced(new THREE.PlaneGeometry(.9, 1.0).translate(0, .8, 1.11), new THREE.MeshLambertMaterial({ map: winT }), dormers, placeRot);
   const slab = new THREE.BoxGeometry(2.6, .14, 1.2).translate(0, -.05, 0), front = new THREE.BoxGeometry(2.6, .95, .08).translate(0, .45, .58);
-  instanced(slab, new THREE.MeshLambertMaterial({ color: 0xf2f0ea }), balconies, placeRot);
-  instanced(front, new THREE.MeshLambertMaterial({ color: 0xffffff }), balconies, placeRot, it => col(it[4]));
+  // balconies by the kind seen on Street View: solid fronts, wrought-iron railings, glass fronts, glazed-in
+  const bk = t => balconies.filter(it => (it[7] || 'concrete') === t);
+  instanced(slab, new THREE.MeshLambertMaterial({ color: 0xf2f0ea }), balconies.filter(it => it[7] !== 'glazed' && it[7] !== 'iron'), placeRot);
+  instanced(new THREE.BoxGeometry(2.4, .12, .7).translate(0, -.05, .28), new THREE.MeshLambertMaterial({ color: 0xb9b4aa }), bk('iron'), placeRot); // shallow stone slab under a wrought-iron railing
+  instanced(front, new THREE.MeshLambertMaterial({ color: 0xffffff }), bk('concrete'), placeRot, it => col(it[4]));
+  { const parts = [[new THREE.BoxGeometry(2.6, .06, .07).translate(0, .95, .58), () => WHITE], [new THREE.BoxGeometry(2.6, .05, .05).translate(0, .12, .58), () => WHITE]];
+    for (let k = 0; k < 14; k++) parts.push([new THREE.BoxGeometry(.035, .85, .035).translate(-1.15 + k * 2.3 / 13, .52, .6), () => WHITE]);
+    parts.push([new THREE.TorusGeometry(.16, .025, 4, 10).translate(-.65, .5, .58), () => WHITE], [new THREE.TorusGeometry(.16, .025, 4, 10).translate(.65, .5, .58), () => WHITE]);
+    instanced(merged(parts), new THREE.MeshLambertMaterial({ vertexColors: true }), bk('iron'), placeRot, it => col(it[4])); }
+  instanced(new THREE.BoxGeometry(2.6, .9, .04).translate(0, .5, .58), new THREE.MeshLambertMaterial({ color: 0x9fb6c2, transparent: true, opacity: .45 }), bk('glass'), placeRot);
+  instanced(new THREE.BoxGeometry(2.66, .07, .1).translate(0, .97, .58), new THREE.MeshLambertMaterial({ color: 0xffffff }), bk('glass'), placeRot, it => col(it[4]));
+  { const t = tex(x => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#6f8a98'; x.fillRect(4, 30, 56, 30); for (const xx of [4, 22, 40]) x.fillRect(xx, 4, 16, 22); x.fillStyle = 'rgba(255,255,255,.35)'; x.fillRect(6, 6, 6, 8); });
+    instanced(new THREE.BoxGeometry(2.6, 2.55, 1.15).translate(0, 1.2, .05), new THREE.MeshLambertMaterial({ map: t }), bk('glazed'), placeRot, it => col(it[4])); }
   const awn = new THREE.BoxGeometry(1, .1, 1.3).rotateX(.35).translate(0, 0, .45);
   instanced(awn, new THREE.MeshLambertMaterial({ color: 0xffffff }), awnings, it => { M4.compose(V3.set(it[0], it[1], -it[2]), Q4.setFromAxisAngle(Y_UP, it[3]), S3.set(it[4], 1, 1)); }, it => it[5]);
   instanced(new THREE.BoxGeometry(3.2, 1.6, 2.2).translate(0, .8, 0), new THREE.MeshLambertMaterial({ color: 0xb9c0c6 }), rooftop, placeRot);
@@ -3124,8 +3169,8 @@ window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, rid
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, pushOutOfVehicles, traffic, segHit, streetAt, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=32'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
-try { const ow = await import('./openworld.js?v=32'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+try { const mod = await import('./missions.js?v=33'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const ow = await import('./openworld.js?v=33'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
 go.disabled = false; go.textContent = '🚶 Fri promenad';
 go.focus();
 }

@@ -1,0 +1,1201 @@
+[
+ {
+  "img": "sv/ann/berg_00.jpg",
+  "orig": "sv/img/berg_00.jpg",
+  "cam": [
+   1349.2,
+   -309.3
+  ],
+  "heading": 195,
+  "visible": [
+   {
+    "building": 974,
+    "x_from": 0,
+    "x_to": 90,
+    "dist_m": 9.2,
+    "laser_height_m": 22.5,
+    "levels_in_data": 7
+   },
+   {
+    "building": 973,
+    "x_from": 90,
+    "x_to": 260,
+    "dist_m": 8.7,
+    "laser_height_m": 22.3,
+    "levels_in_data": 6
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/berg_03.jpg",
+  "orig": "sv/img/berg_03.jpg",
+  "cam": [
+   1390.9,
+   -320.2
+  ],
+  "heading": 15,
+  "visible": [
+   {
+    "building": 1193,
+    "x_from": 0,
+    "x_to": 36,
+    "dist_m": 11.9,
+    "laser_height_m": 19.3,
+    "levels_in_data": 6
+   },
+   {
+    "building": 1194,
+    "x_from": 36,
+    "x_to": 260,
+    "dist_m": 9.3,
+    "laser_height_m": 19.9,
+    "levels_in_data": 6
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/berg_06.jpg",
+  "orig": "sv/img/berg_06.jpg",
+  "cam": [
+   1474.6,
+   -341.4
+  ],
+  "heading": 194,
+  "visible": [
+   {
+    "building": 112,
+    "x_from": 0,
+    "x_to": 120,
+    "dist_m": 22.6,
+    "laser_height_m": 12.4,
+    "levels_in_data": 4
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/berg_09.jpg",
+  "orig": "sv/img/berg_09.jpg",
+  "cam": [
+   1513.8,
+   -356.4
+  ],
+  "heading": 15,
+  "visible": [
+   {
+    "building": 1323,
+    "x_from": 0,
+    "x_to": 48,
+    "dist_m": 41.2,
+    "laser_height_m": 21.6,
+    "levels_in_data": 7
+   },
+   {
+    "building": 1327,
+    "x_from": 48,
+    "x_to": 260,
+    "dist_m": 3.4,
+    "laser_height_m": 21.3,
+    "levels_in_data": 6
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/berg_12.jpg",
+  "orig": "sv/img/berg_12.jpg",
+  "cam": [
+   1388.0,
+   -434.6
+  ],
+  "heading": 102,
+  "visible": [
+   {
+    "building": 463,
+    "x_from": 134,
+    "x_to": 260,
+    "dist_m": 6.4,
+    "laser_height_m": 20.6,
+    "levels_in_data": 6
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/berg_15.jpg",
+  "orig": "sv/img/berg_15.jpg",
+  "cam": [
+   1397.1,
+   -394.8
+  ],
+  "heading": 287,
+  "visible": [
+   {
+    "building": 988,
+    "x_from": 0,
+    "x_to": 260,
+    "dist_m": 4.5,
+    "laser_height_m": 21.2,
+    "levels_in_data": 7
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/berg_19.jpg",
+  "orig": "sv/img/berg_19.jpg",
+  "cam": [
+   1419.7,
+   -316.6
+  ],
+  "heading": 285,
+  "visible": [
+   {
+    "building": 980,
+    "x_from": 0,
+    "x_to": 80,
+    "dist_m": 26.3,
+    "laser_height_m": 22.1,
+    "levels_in_data": 7
+   },
+   {
+    "building": 1194,
+    "x_from": 102,
+    "x_to": 260,
+    "dist_m": 5.6,
+    "laser_height_m": 19.9,
+    "levels_in_data": 6
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/berg_22.jpg",
+  "orig": "sv/img/berg_22.jpg",
+  "cam": [
+   1372.3,
+   -219.0
+  ],
+  "heading": 27,
+  "visible": [
+   {
+    "building": 127,
+    "x_from": 0,
+    "x_to": 160,
+    "dist_m": 5.9,
+    "laser_height_m": 34.4,
+    "levels_in_data": 10
+   },
+   {
+    "building": 125,
+    "x_from": 168,
+    "x_to": 260,
+    "dist_m": 27.6,
+    "laser_height_m": 31.9,
+    "levels_in_data": 10
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/berg_25.jpg",
+  "orig": "sv/img/berg_25.jpg",
+  "cam": [
+   1406.8,
+   -250.2
+  ],
+  "heading": 14,
+  "visible": [
+   {
+    "building": 127,
+    "x_from": 0,
+    "x_to": 60,
+    "dist_m": 51.5,
+    "laser_height_m": 34.4,
+    "levels_in_data": 10
+   },
+   {
+    "building": 125,
+    "x_from": 98,
+    "x_to": 228,
+    "dist_m": 27.1,
+    "laser_height_m": 31.9,
+    "levels_in_data": 10
+   },
+   {
+    "building": 124,
+    "x_from": 306,
+    "x_to": 462,
+    "dist_m": 33.5,
+    "laser_height_m": 31.5,
+    "levels_in_data": 10
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/berg_28.jpg",
+  "orig": "sv/img/berg_28.jpg",
+  "cam": [
+   1489.1,
+   -270.1
+  ],
+  "heading": 193,
+  "visible": [
+   {
+    "building": 1324,
+    "x_from": 0,
+    "x_to": 462,
+    "dist_m": 5.4,
+    "laser_height_m": 26.5,
+    "levels_in_data": 8
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/berg_31.jpg",
+  "orig": "sv/img/berg_31.jpg",
+  "cam": [
+   1391.5,
+   -196.7
+  ],
+  "heading": 173,
+  "visible": [
+   {
+    "building": 125,
+    "x_from": 0,
+    "x_to": 210,
+    "dist_m": 11.6,
+    "laser_height_m": 31.9,
+    "levels_in_data": 10
+   },
+   {
+    "building": 1191,
+    "x_from": 214,
+    "x_to": 294,
+    "dist_m": 54.3,
+    "laser_height_m": 23.9,
+    "levels_in_data": 7
+   },
+   {
+    "building": 447,
+    "x_from": 294,
+    "x_to": 336,
+    "dist_m": 34.6,
+    "laser_height_m": 7.9,
+    "levels_in_data": 2
+   },
+   {
+    "building": 1191,
+    "x_from": 336,
+    "x_to": 456,
+    "dist_m": 54.3,
+    "laser_height_m": 23.9,
+    "levels_in_data": 7
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/berg_34.jpg",
+  "orig": "sv/img/berg_34.jpg",
+  "cam": [
+   1466.2,
+   -223.2
+  ],
+  "heading": 104,
+  "visible": [
+   {
+    "building": 123,
+    "x_from": 0,
+    "x_to": 462,
+    "dist_m": 5.3,
+    "laser_height_m": 32.5,
+    "levels_in_data": 10
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/berg_37.jpg",
+  "orig": "sv/img/berg_37.jpg",
+  "cam": [
+   1511.0,
+   -330.5
+  ],
+  "heading": 284,
+  "visible": [
+   {
+    "building": 1323,
+    "x_from": 126,
+    "x_to": 462,
+    "dist_m": 21.0,
+    "laser_height_m": 21.6,
+    "levels_in_data": 7
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/hantv_00.jpg",
+  "orig": "sv/img/hantv_00.jpg",
+  "cam": [
+   1162.9,
+   -366.0
+  ],
+  "heading": 195,
+  "visible": [
+   {
+    "building": 879,
+    "x_from": 0,
+    "x_to": 36,
+    "dist_m": 46.3,
+    "laser_height_m": 22.6,
+    "levels_in_data": 7
+   },
+   {
+    "building": 884,
+    "x_from": 36,
+    "x_to": 94,
+    "dist_m": 49.8,
+    "laser_height_m": 23.5,
+    "levels_in_data": 7
+   },
+   {
+    "building": 1241,
+    "x_from": 300,
+    "x_to": 326,
+    "dist_m": 37.2,
+    "laser_height_m": 24.0,
+    "levels_in_data": 8
+   },
+   {
+    "building": 1245,
+    "x_from": 326,
+    "x_to": 512,
+    "dist_m": 13.7,
+    "laser_height_m": 21.1,
+    "levels_in_data": 7
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/hantv_03.jpg",
+  "orig": "sv/img/hantv_03.jpg",
+  "cam": [
+   1197.5,
+   -375.1
+  ],
+  "heading": 15,
+  "visible": [
+   {
+    "building": 1184,
+    "x_from": 0,
+    "x_to": 426,
+    "dist_m": 8.2,
+    "laser_height_m": 22.8,
+    "levels_in_data": 7
+   },
+   {
+    "building": 1187,
+    "x_from": 426,
+    "x_to": 512,
+    "dist_m": 10.1,
+    "laser_height_m": 22.0,
+    "levels_in_data": 7
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/hantv_06.jpg",
+  "orig": "sv/img/hantv_06.jpg",
+  "cam": [
+   1266.6,
+   -393.0
+  ],
+  "heading": 195,
+  "visible": [
+   {
+    "building": 17,
+    "x_from": 0,
+    "x_to": 512,
+    "dist_m": 7.9,
+    "laser_height_m": 24.7,
+    "levels_in_data": 8
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/hantv_09.jpg",
+  "orig": "sv/img/hantv_09.jpg",
+  "cam": [
+   1301.2,
+   -401.9
+  ],
+  "heading": 15,
+  "visible": [
+   {
+    "building": 979,
+    "x_from": 0,
+    "x_to": 366,
+    "dist_m": 7.9,
+    "laser_height_m": 20.7,
+    "levels_in_data": 6
+   },
+   {
+    "building": 984,
+    "x_from": 366,
+    "x_to": 512,
+    "dist_m": 8.7,
+    "laser_height_m": 22.2,
+    "levels_in_data": 6
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/hantv_12.jpg",
+  "orig": "sv/img/hantv_12.jpg",
+  "cam": [
+   1370.3,
+   -420.1
+  ],
+  "heading": 195,
+  "visible": [
+   {
+    "building": 880,
+    "x_from": 0,
+    "x_to": 512,
+    "dist_m": 7.9,
+    "laser_height_m": 23.1,
+    "levels_in_data": 7
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/hantv_15.jpg",
+  "orig": "sv/img/hantv_15.jpg",
+  "cam": [
+   1404.8,
+   -429.3
+  ],
+  "heading": 15,
+  "visible": [
+   {
+    "building": 988,
+    "x_from": 0,
+    "x_to": 110,
+    "dist_m": 28.4,
+    "laser_height_m": 21.2,
+    "levels_in_data": 7
+   },
+   {
+    "building": 450,
+    "x_from": 110,
+    "x_to": 212,
+    "dist_m": 23.9,
+    "laser_height_m": 9.2,
+    "levels_in_data": 3
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/hantv_18.jpg",
+  "orig": "sv/img/hantv_18.jpg",
+  "cam": [
+   1190.3,
+   -316.5
+  ],
+  "heading": 106,
+  "visible": [
+   {
+    "building": 1176,
+    "x_from": 0,
+    "x_to": 342,
+    "dist_m": 8.7,
+    "laser_height_m": 21.0,
+    "levels_in_data": 7
+   },
+   {
+    "building": 1185,
+    "x_from": 342,
+    "x_to": 512,
+    "dist_m": 9.3,
+    "laser_height_m": 22.1,
+    "levels_in_data": 7
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/hantv_21.jpg",
+  "orig": "sv/img/hantv_21.jpg",
+  "cam": [
+   1200.2,
+   -281.3
+  ],
+  "heading": 286,
+  "visible": [
+   {
+    "building": 1111,
+    "x_from": 0,
+    "x_to": 292,
+    "dist_m": 8.9,
+    "laser_height_m": 21.7,
+    "levels_in_data": 6
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/hantv_24.jpg",
+  "orig": "sv/img/hantv_24.jpg",
+  "cam": [
+   1288.4,
+   -293.5
+  ],
+  "heading": 195,
+  "visible": [
+   {
+    "building": 982,
+    "x_from": 0,
+    "x_to": 156,
+    "dist_m": 19.4,
+    "laser_height_m": 21.2,
+    "levels_in_data": 7
+   },
+   {
+    "building": 978,
+    "x_from": 156,
+    "x_to": 192,
+    "dist_m": 36.5,
+    "laser_height_m": 18.8,
+    "levels_in_data": 5
+   },
+   {
+    "building": 1182,
+    "x_from": 234,
+    "x_to": 512,
+    "dist_m": 8.7,
+    "laser_height_m": 21.3,
+    "levels_in_data": 7
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/hantv_27.jpg",
+  "orig": "sv/img/hantv_27.jpg",
+  "cam": [
+   1322.6,
+   -302.4
+  ],
+  "heading": 15,
+  "visible": [
+   {
+    "building": 1196,
+    "x_from": 0,
+    "x_to": 218,
+    "dist_m": 9.3,
+    "laser_height_m": 20.1,
+    "levels_in_data": 6
+   },
+   {
+    "building": 1195,
+    "x_from": 218,
+    "x_to": 512,
+    "dist_m": 9.2,
+    "laser_height_m": 19.9,
+    "levels_in_data": 6
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/route2_02.jpg",
+  "orig": "sv/img/route2_02.jpg",
+  "cam": [
+   912.3,
+   -566.1
+  ],
+  "heading": 17,
+  "visible": [
+   {
+    "building": 192,
+    "x_from": 0,
+    "x_to": 134,
+    "dist_m": 35.7,
+    "laser_height_m": 22.1,
+    "levels_in_data": 6
+   },
+   {
+    "building": 185,
+    "x_from": 224,
+    "x_to": 270,
+    "dist_m": 26.0,
+    "laser_height_m": 9.6,
+    "levels_in_data": 3
+   },
+   {
+    "building": 478,
+    "x_from": 270,
+    "x_to": 384,
+    "dist_m": 11.5,
+    "laser_height_m": 14.0,
+    "levels_in_data": 4
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/route2_05.jpg",
+  "orig": "sv/img/route2_05.jpg",
+  "cam": [
+   778.3,
+   -526.1
+  ],
+  "heading": 17,
+  "visible": [
+   {
+    "building": 193,
+    "x_from": 0,
+    "x_to": 138,
+    "dist_m": 26.6,
+    "laser_height_m": 22.1,
+    "levels_in_data": 6
+   },
+   {
+    "building": 193,
+    "x_from": 162,
+    "x_to": 512,
+    "dist_m": 9.8,
+    "laser_height_m": 22.1,
+    "levels_in_data": 6
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/route2_08.jpg",
+  "orig": "sv/img/route2_08.jpg",
+  "cam": [
+   644.2,
+   -486.2
+  ],
+  "heading": 17,
+  "visible": [
+   {
+    "building": 1272,
+    "x_from": 0,
+    "x_to": 192,
+    "dist_m": 14.8,
+    "laser_height_m": 27.3,
+    "levels_in_data": 8
+   },
+   {
+    "building": 1270,
+    "x_from": 192,
+    "x_to": 216,
+    "dist_m": 39.7,
+    "laser_height_m": 25.5,
+    "levels_in_data": 8
+   },
+   {
+    "building": 1264,
+    "x_from": 312,
+    "x_to": 340,
+    "dist_m": 41.1,
+    "laser_height_m": 25.5,
+    "levels_in_data": 7
+   },
+   {
+    "building": 1265,
+    "x_from": 340,
+    "x_to": 512,
+    "dist_m": 18.7,
+    "laser_height_m": 27.7,
+    "levels_in_data": 8
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/route2_11.jpg",
+  "orig": "sv/img/route2_11.jpg",
+  "cam": [
+   508.6,
+   -452.6
+  ],
+  "heading": 10,
+  "visible": [
+   {
+    "building": 1286,
+    "x_from": 0,
+    "x_to": 154,
+    "dist_m": 32.4,
+    "laser_height_m": 26.7,
+    "levels_in_data": 8
+   },
+   {
+    "building": 1273,
+    "x_from": 254,
+    "x_to": 480,
+    "dist_m": 16.9,
+    "laser_height_m": 27.4,
+    "levels_in_data": 8
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/route2_14.jpg",
+  "orig": "sv/img/route2_14.jpg",
+  "cam": [
+   382.3,
+   -404.2
+  ],
+  "heading": 20,
+  "visible": [
+   {
+    "building": 1284,
+    "x_from": 0,
+    "x_to": 320,
+    "dist_m": 6.6,
+    "laser_height_m": 22.7,
+    "levels_in_data": 7
+   },
+   {
+    "building": 1288,
+    "x_from": 320,
+    "x_to": 512,
+    "dist_m": 7.0,
+    "laser_height_m": 22.6,
+    "levels_in_data": 7
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/route2_17.jpg",
+  "orig": "sv/img/route2_17.jpg",
+  "cam": [
+   265.9,
+   -327.2
+  ],
+  "heading": 33,
+  "visible": [
+   {
+    "building": 1294,
+    "x_from": 0,
+    "x_to": 472,
+    "dist_m": 7.4,
+    "laser_height_m": 20.7,
+    "levels_in_data": 6
+   },
+   {
+    "building": 1296,
+    "x_from": 472,
+    "x_to": 512,
+    "dist_m": 10.0,
+    "laser_height_m": 19.2,
+    "levels_in_data": 6
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/route2_20.jpg",
+  "orig": "sv/img/route2_20.jpg",
+  "cam": [
+   149.9,
+   -249.0
+  ],
+  "heading": 35,
+  "visible": [
+   {
+    "building": 19,
+    "x_from": 0,
+    "x_to": 26,
+    "dist_m": 55.4,
+    "laser_height_m": 26.1,
+    "levels_in_data": 8
+   },
+   {
+    "building": 205,
+    "x_from": 56,
+    "x_to": 512,
+    "dist_m": 6.1,
+    "laser_height_m": 26.2,
+    "levels_in_data": 8
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/route2_23.jpg",
+  "orig": "sv/img/route2_23.jpg",
+  "cam": [
+   1091.7,
+   -621.3
+  ],
+  "heading": 3,
+  "visible": [
+   {
+    "building": 482,
+    "x_from": 0,
+    "x_to": 250,
+    "dist_m": 16.3,
+    "laser_height_m": 26.9,
+    "levels_in_data": 8
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/route2_26.jpg",
+  "orig": "sv/img/route2_26.jpg",
+  "cam": [
+   1157.7,
+   -616.6
+  ],
+  "heading": 360,
+  "visible": [
+   {
+    "building": 653,
+    "x_from": 0,
+    "x_to": 202,
+    "dist_m": 12.2,
+    "laser_height_m": 24.0,
+    "levels_in_data": 8
+   },
+   {
+    "building": 657,
+    "x_from": 202,
+    "x_to": 512,
+    "dist_m": 11.8,
+    "laser_height_m": 23.2,
+    "levels_in_data": 7
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/route2_29.jpg",
+  "orig": "sv/img/route2_29.jpg",
+  "cam": [
+   1257.0,
+   -617.3
+  ],
+  "heading": 1,
+  "visible": [
+   {
+    "building": 658,
+    "x_from": 0,
+    "x_to": 214,
+    "dist_m": 21.2,
+    "laser_height_m": 23.4,
+    "levels_in_data": 7
+   },
+   {
+    "building": 656,
+    "x_from": 300,
+    "x_to": 512,
+    "dist_m": 11.3,
+    "laser_height_m": 22.6,
+    "levels_in_data": 7
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/route2_32.jpg",
+  "orig": "sv/img/route2_32.jpg",
+  "cam": [
+   1405.9,
+   -614.5
+  ],
+  "heading": 357,
+  "visible": [
+   {
+    "building": 463,
+    "x_from": 0,
+    "x_to": 512,
+    "dist_m": 10.1,
+    "laser_height_m": 20.6,
+    "levels_in_data": 6
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/route2_35.jpg",
+  "orig": "sv/img/route2_35.jpg",
+  "cam": [
+   1554.7,
+   -606.6
+  ],
+  "heading": 356,
+  "visible": [
+   {
+    "building": 177,
+    "x_from": 0,
+    "x_to": 106,
+    "dist_m": 25.1,
+    "laser_height_m": 20.0,
+    "levels_in_data": 6
+   },
+   {
+    "building": 174,
+    "x_from": 134,
+    "x_to": 354,
+    "dist_m": 38.3,
+    "laser_height_m": 6.1,
+    "levels_in_data": 1
+   },
+   {
+    "building": 176,
+    "x_from": 364,
+    "x_to": 512,
+    "dist_m": 19.6,
+    "laser_height_m": 4.9,
+    "levels_in_data": 1
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/route2_38.jpg",
+  "orig": "sv/img/route2_38.jpg",
+  "cam": [
+   1715.1,
+   -591.0
+  ],
+  "heading": 350,
+  "visible": [
+   {
+    "building": 168,
+    "x_from": 0,
+    "x_to": 192,
+    "dist_m": 26.6,
+    "laser_height_m": 15.4,
+    "levels_in_data": 4
+   },
+   {
+    "building": 167,
+    "x_from": 266,
+    "x_to": 450,
+    "dist_m": 23.0,
+    "laser_height_m": 17.0,
+    "levels_in_data": 5
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/route2_41.jpg",
+  "orig": "sv/img/route2_41.jpg",
+  "cam": [
+   838.3,
+   440.1
+  ],
+  "heading": 199,
+  "visible": [
+   {
+    "building": 162,
+    "x_from": 0,
+    "x_to": 216,
+    "dist_m": 8.8,
+    "laser_height_m": 22.8,
+    "levels_in_data": 7
+   },
+   {
+    "building": 163,
+    "x_from": 254,
+    "x_to": 512,
+    "dist_m": 9.1,
+    "laser_height_m": 20.2,
+    "levels_in_data": 6
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/route2_44.jpg",
+  "orig": "sv/img/route2_44.jpg",
+  "cam": [
+   966.0,
+   391.5
+  ],
+  "heading": 205,
+  "visible": [
+   {
+    "building": 155,
+    "x_from": 0,
+    "x_to": 210,
+    "dist_m": 8.4,
+    "laser_height_m": 20.0,
+    "levels_in_data": 6
+   },
+   {
+    "building": 156,
+    "x_from": 310,
+    "x_to": 512,
+    "dist_m": 18.3,
+    "laser_height_m": 22.2,
+    "levels_in_data": 6
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/route2_47.jpg",
+  "orig": "sv/img/route2_47.jpg",
+  "cam": [
+   1207.6,
+   -254.2
+  ],
+  "heading": 285,
+  "visible": [
+   {
+    "building": 1111,
+    "x_from": 0,
+    "x_to": 84,
+    "dist_m": 36.3,
+    "laser_height_m": 21.7,
+    "levels_in_data": 6
+   },
+   {
+    "building": 1112,
+    "x_from": 84,
+    "x_to": 136,
+    "dist_m": 45.5,
+    "laser_height_m": 20.4,
+    "levels_in_data": 6
+   },
+   {
+    "building": 23,
+    "x_from": 330,
+    "x_to": 512,
+    "dist_m": 24.6,
+    "laser_height_m": 20.7,
+    "levels_in_data": 6
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/route2_50.jpg",
+  "orig": "sv/img/route2_50.jpg",
+  "cam": [
+   1231.7,
+   -161.6
+  ],
+  "heading": 105,
+  "visible": [
+   {
+    "building": 119,
+    "x_from": 0,
+    "x_to": 226,
+    "dist_m": 13.7,
+    "laser_height_m": 19.6,
+    "levels_in_data": 6
+   },
+   {
+    "building": 120,
+    "x_from": 284,
+    "x_to": 346,
+    "dist_m": 56.1,
+    "laser_height_m": 14.2,
+    "levels_in_data": 4
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/route2_53.jpg",
+  "orig": "sv/img/route2_53.jpg",
+  "cam": [
+   1244.3,
+   -115.4
+  ],
+  "heading": 285,
+  "visible": [
+   {
+    "building": 23,
+    "x_from": 0,
+    "x_to": 246,
+    "dist_m": 19.1,
+    "laser_height_m": 20.7,
+    "levels_in_data": 6
+   },
+   {
+    "building": 552,
+    "x_from": 324,
+    "x_to": 360,
+    "dist_m": 21.1,
+    "laser_height_m": 2.6,
+    "levels_in_data": 1
+   },
+   {
+    "building": 828,
+    "x_from": 432,
+    "x_to": 512,
+    "dist_m": 48.7,
+    "laser_height_m": 20.1,
+    "levels_in_data": 6
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/route2_56.jpg",
+  "orig": "sv/img/route2_56.jpg",
+  "cam": [
+   1274.3,
+   -24.9
+  ],
+  "heading": 106,
+  "visible": [
+   {
+    "building": 1022,
+    "x_from": 0,
+    "x_to": 374,
+    "dist_m": 8.8,
+    "laser_height_m": 21.0,
+    "levels_in_data": 7
+   },
+   {
+    "building": 1029,
+    "x_from": 374,
+    "x_to": 512,
+    "dist_m": 9.8,
+    "laser_height_m": 21.2,
+    "levels_in_data": 7
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/route2_59.jpg",
+  "orig": "sv/img/route2_59.jpg",
+  "cam": [
+   1287.6,
+   21.0
+  ],
+  "heading": 286,
+  "visible": [
+   {
+    "building": 832,
+    "x_from": 0,
+    "x_to": 512,
+    "dist_m": 9.2,
+    "laser_height_m": 24.7,
+    "levels_in_data": 8
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/route2_62.jpg",
+  "orig": "sv/img/route2_62.jpg",
+  "cam": [
+   1308.9,
+   114.0
+  ],
+  "heading": 107,
+  "visible": [
+   {
+    "building": 113,
+    "x_from": 0,
+    "x_to": 512,
+    "dist_m": 14.4,
+    "laser_height_m": 20.4,
+    "levels_in_data": 7
+   }
+  ]
+ },
+ {
+  "img": "sv/ann/route2_65.jpg",
+  "orig": "sv/img/route2_65.jpg",
+  "cam": [
+   1322.9,
+   159.7
+  ],
+  "heading": 288,
+  "visible": [
+   {
+    "building": 21,
+    "x_from": 0,
+    "x_to": 512,
+    "dist_m": 14.9,
+    "laser_height_m": 26.3,
+    "levels_in_data": 8
+   }
+  ]
+ }
+]
