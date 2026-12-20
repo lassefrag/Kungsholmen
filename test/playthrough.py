@@ -18,7 +18,7 @@ async def main():
         shot = lambda n: pg.screenshot(path=os.path.join(OUT, n + '.png'))
         await shot('00_title')
         await pg.evaluate("localStorage.setItem('khr_intro', 'true')")
-        await pg.click('#runbtn'); await pg.wait_for_timeout(1200); await pg.fill('#rname', 'Test'); await shot('01_setup')
+        await pg.click('#runbtn'); await pg.wait_for_timeout(1500); await pg.mouse.click(300, 300); await pg.wait_for_timeout(2500); await pg.fill('#rname', 'Test'); await shot('01_setup')
         await pg.click('#rstart'); await pg.wait_for_timeout(3300)
         S = lambda: pg.evaluate("JSON.stringify({done: Object.keys(__rdbg.S.done), money: __rdbg.S.money, t: +__rdbg.S.t.toFixed(1)})")
         async def at(expr):

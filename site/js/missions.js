@@ -686,7 +686,13 @@ export async function init(K) {
     setLook(look); focusRow = 0; renderSetup(); setup.classList.add('on'); RUN.frozen = true;
   }
   const runBtn = document.createElement('button'); runBtn.className = 'btn'; runBtn.id = 'runbtn'; runBtn.textContent = '🎉 Spela Kungsholmen-rundan';
-  $('go').after(runBtn); runBtn.addEventListener('click', () => { if (!$('go').disabled) openSetup(); });
+  $('go').after(runBtn); runBtn.addEventListener('click', () => { if (!$('go').disabled) openIntro(); });
+  let introOn = false;
+  async function openIntro() {
+    if (introOn) return; introOn = true; $('title').style.display = 'none'; runBtn.blur();
+    try { const { playIntro } = await import('./intro.js?v=34'); playIntro(K, () => { introOn = false; openSetup(); }); }
+    catch (e) { introOn = false; openSetup(); }
+  }
   addEventListener('keydown', e => { if ($('title').style.display === 'none') return; if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { (document.activeElement === runBtn ? $('go') : runBtn).focus(); e.preventDefault(); } });
 
   // ---------------------------------------------------------------- run lifecycle

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import * as SkeletonUtils from '../utils/SkeletonUtils.js';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initCharacters } from './characters.js?v=33';
+import { initCharacters } from './characters.js?v=34';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -156,7 +156,7 @@ const GROUND_PAL = {
 const groundCanvas = document.createElement('canvas'); groundCanvas.width = Math.ceil((W1 - W0) * GS); groundCanvas.height = Math.ceil((N1 - N0) * GS);
 const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = aniso;
 const GMASK = {}; // aerial-photo ground cover masks, loaded after the first paint
-if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=33'; } }
+if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=34'; } }
 function drawGround() {
   const c = groundCanvas, x = c.getContext('2d'), pal = GROUND_PAL[season.s];
   x.clearRect(0, 0, c.width, c.height);
@@ -2041,7 +2041,7 @@ const leaves = (() => {
 window.__weather = (dt, T) => {
   if ((weather.t -= dt) < 0) { weather.t = 90 + Math.random() * 200; weather.snow = Math.random() < .6; }
   const indoors = !!(window.__ow && window.__ow.room);
-  flakes.visible = season.s === 'vinter' && weather.snow && !indoors;
+  flakes.visible = season.s === 'vinter' && weather.snow && !indoors && !window.__cine;
   leaves.visible = season.s === 'host' && !indoors;
   const cam = camera.position;
   if (flakes.visible) { const a = flakes.geometry.attributes.position.array; for (let i = 0; i < a.length; i += 3) { a[i + 1] -= dt * (1 + (i % 7) * .08); a[i] += Math.sin(T + i) * dt * .3; if (a[i + 1] < 0) a[i + 1] += 34; } flakes.geometry.attributes.position.needsUpdate = true; flakes.position.set(Math.round(cam.x / 70) * 70, Math.max(0, cam.y - 18), Math.round(cam.z / 70) * 70); }
@@ -3143,7 +3143,9 @@ function frame(now) {
   if (snapCam || !playing) { camera.position.copy(camTarget); snapCam = false; } else camera.position.lerp(camTarget, Math.min(1, dt * 10));
   camera.lookAt(pos.x, pY + 1.4, -pos.y);
   if (window.__fpCam) { const c = window.__fpCam, g = hAt(c.x, c.y) + c.h; camera.position.set(c.x, g, -c.y); camera.lookAt(c.x + Math.sin(c.hd) * 10, g + Math.tan(c.p) * 10, -(c.y + Math.cos(c.hd) * 10)); if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); } player.visible = false; } // test hook: a street-level camera to compare with Street View
-  sun.position.set(pos.x + SUN_DIR.x * 200, pY + SUN_DIR.y * 200, -pos.y + SUN_DIR.z * 200); sun.target.position.set(pos.x, pY, -pos.y);
+  if (window.__cine) { const c = window.__cine; camera.position.set(c.p[0], c.p[2], -c.p[1]); camera.lookAt(c.l[0], c.l[2], -c.l[1]); if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); } player.visible = false; } // intro drone camera
+  { const sx = window.__cine ? window.__cine.l[0] : pos.x, sy = window.__cine ? window.__cine.l[1] : pos.y, sh = window.__cine ? hAt(sx, sy) : pY;
+    sun.position.set(sx + SUN_DIR.x * 200, sh + SUN_DIR.y * 200, -sy + SUN_DIR.z * 200); sun.target.position.set(sx, sh, -sy); }
   sky.position.copy(camera.position);
   clock.t = (clock.t + dt * clock.speed) % 24;
   if ((todT += dt) > 1) { todT = 0; applyTime(); window.__hud.label(); }
@@ -3169,8 +3171,8 @@ window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, rid
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, pushOutOfVehicles, traffic, segHit, streetAt, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=33'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
-try { const ow = await import('./openworld.js?v=33'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+try { const mod = await import('./missions.js?v=34'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const ow = await import('./openworld.js?v=34'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
 go.disabled = false; go.textContent = '🚶 Fri promenad';
 go.focus();
 }
