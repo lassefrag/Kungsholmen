@@ -1044,6 +1044,8 @@ WALLS = [
     {'p': [1372.5, -213.2, 1378, -212.2, 1384.5, -211], 'hs': 1, 'st': [[1371.2, -216.5, 1.62, 4.5, 2.0]]},  # Kungsklippan 11, stairs by the white house
     {'p': [1369.8, -223.5, 1368.9, -240, 1367.8, -257], 'hs': 1, 'par': .9},                                   # parapet along the raised pavement down Kungsklippan
 ]
+_lmw = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lm', 'walls.json')
+if os.path.exists(_lmw): _aw = json.load(open(_lmw)); WALLS += _aw; print('retaining walls from the laser terrain', len(_aw))  # see lm/walls.py
 for (x, y), look in LOOK2:
     best, bd = None, 6
     for b in buildings:

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import * as SkeletonUtils from '../utils/SkeletonUtils.js';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initCharacters } from './characters.js?v=27';
+import { initCharacters } from './characters.js?v=28';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -156,7 +156,7 @@ const GROUND_PAL = {
 const groundCanvas = document.createElement('canvas'); groundCanvas.width = Math.ceil((W1 - W0) * GS); groundCanvas.height = Math.ceil((N1 - N0) * GS);
 const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = aniso;
 const GMASK = {}; // aerial-photo ground cover masks, loaded after the first paint
-if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=27'; } }
+if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=28'; } }
 function drawGround() {
   const c = groundCanvas, x = c.getContext('2d'), pal = GROUND_PAL[season.s];
   x.clearRect(0, 0, c.width, c.height);
@@ -1332,7 +1332,7 @@ const streetTrees = [];
         const a = p[i], b = p[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
         const nx = -(b[1] - a[1]) / len * w.hs, ny = (b[0] - a[0]) / len * w.hs, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
         const hi = Math.max(hAt(a[0] + nx * 3, a[1] + ny * 3), hAt(b[0] + nx * 3, b[1] + ny * 3), hAt(mx + nx * 3, my + ny * 3)), lo = Math.min(hAt(a[0] - nx * 3, a[1] - ny * 3), hAt(b[0] - nx * 3, b[1] - ny * 3), hAt(mx - nx * 3, my - ny * 3));
-        const top = Math.max(hi + (w.par || .3), lo + 1.4), base = Math.min(lo, hi) - .8, H = top - base;
+        const top = Math.max(hi + (w.par || .3), lo + Math.min(1.4, w.dh || 1.4)), base = Math.min(lo, hi) - .8, H = top - base;
         parts.push([new THREE.BoxGeometry(len + .5, H, .56).translate(0, H / 2, 0).rotateY(ang).translate(mx, base, -my), () => col('#6e6a64')]); // mortar behind the blocks
         const nb = Math.max(1, Math.round((len + .5) / 1.25)), nc = Math.max(1, Math.round(H / .62)), bw = (len + .5) / nb, bh = H / nc;
         for (let ci = 0; ci < nc; ci++) for (let bi = 0; bi < nb + (ci % 2); bi++) { // rough granite blocks in courses, every other course shifted half a block
@@ -3124,8 +3124,8 @@ window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, rid
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, pushOutOfVehicles, traffic, segHit, streetAt, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=27'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
-try { const ow = await import('./openworld.js?v=27'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+try { const mod = await import('./missions.js?v=28'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const ow = await import('./openworld.js?v=28'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
 go.disabled = false; go.textContent = '🚶 Fri promenad';
 go.focus();
 }
