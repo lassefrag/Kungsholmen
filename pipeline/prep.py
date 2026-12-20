@@ -1067,7 +1067,10 @@ for _s in (1, -1): park_lines.append({'p': [1512.3, -288, 1506.4, -311, 1500.6, 
 WALLS = [
     {'p': [1494, -250.5, 1512, -253.5, 1531, -256.8], 'hs': 1, 'st': [[1533.2, -259.5, 1.35, 5.5, 2.6]]},   # under Stadsarkivet, stairs up at the east end
     {'p': [1372.5, -213.2, 1378, -212.2, 1384.5, -211], 'hs': 1, 'st': [[1371.2, -216.5, 1.62, 4.5, 2.0]]},  # Kungsklippan 11, stairs by the white house
-    {'p': [1369.8, -223.5, 1368.9, -240, 1367.8, -257], 'hs': 1, 'par': .9},                                   # parapet along the raised pavement down Kungsklippan
+    {'p': [1369.8, -223.5, 1368.9, -240, 1367.8, -257], 'hs': 1, 'par': .9},
+    # the abutment of S:t Eriksbron: the plateau of S:t Eriksgatan stands 14 m above Kungsholms strand (laser terrain step), as
+    # one stone wall between the corner houses, thick enough to fill the slope behind it
+    {'p': [655, 494.6, 668, 493.4, 680, 492.0, 690, 489.0, 696, 486.6], 'hs': -1, 'top': 17.25, 'th': 4.5},                                   # parapet along the raised pavement down Kungsklippan
 ]
 _lmw = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lm', 'walls.json')
 if os.path.exists(_lmw): _aw = json.load(open(_lmw)); WALLS += _aw; print('retaining walls from the laser terrain', len(_aw))  # see lm/walls.py
@@ -1083,9 +1086,9 @@ for (x, y), look in LOOK2:
 _svn = 0
 for o in _svc.values():
     for bi_, b in enumerate(buildings):
-        if bi_ in _hand or b.get('lm') in ('landsting', 'grubben', 'klippan', 'nms'): continue
+        if bi_ in _hand or b.get('lm') in ('landsting', 'grubben', 'klippan'): continue
         if fp_union[bi_].centroid.distance(Point(*o['at'])) < 1.5:
-            b['c'] = o['c']
+            b['c'] = o['c']; b['svc'] = 1
             if len(o['fc']) > 1: b['fc'] = o['fc']
             _svn += 1; break
 print('Street View facade colours on', _svn, 'houses')

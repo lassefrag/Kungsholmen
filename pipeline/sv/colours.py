@@ -54,7 +54,7 @@ for f in sys.argv[1:]:
 
 def hexc(rgb):
     r, g, b = [v / 255 for v in rgb]; h, l, s = colorsys.rgb_to_hls(r, g, b)
-    l = min(.9, l * 1.22 + .03); s = min(1, s * 1.35)                    # Street View is shot in shade and haze: lift it to the game's light
+    l = min(.95, l * 1.22 + .03 + max(0, l - .5) * .4); s = min(1, s * 1.35)  # light houses get lifted more: white render reads grey in the pictures' shade                    # Street View is shot in shade and haze: lift it to the game's light
     return '#%02x%02x%02x' % tuple(int(round(v * 255)) for v in colorsys.hls_to_rgb(h, l, s))
 def differ(c1, c2):
     s1, s2 = c1.sum() + 1, c2.sum() + 1
@@ -83,9 +83,16 @@ for (bi, e), cols in acc.items():
         mid = a + dv * (t0 + t1) / 2
         o['fc'].append([round(float(mid[0]), 1), round(float(mid[1]), 1), round(max(.8, (t1 - t0) / 2 - .3), 1), hexc(r_['m'])])
         o['n'] += r_['n']; o['sum'] += r_['m'] * r_['n']
+out = {bi: o for bi, o in out.items() if o['n'] > 0}
 for bi, o in out.items():
     o['c'] = hexc(o['sum'] / o['n']); del o['sum']
     c_ = polys[idx.index(int(bi))].centroid; o['at'] = [round(c_.x, 1), round(c_.y, 1)]
+# corners added on earlier runs stay, so the footprints the facade pieces refer to stay the same between runs
+import os
+_old = [q for o in (json.load(open('/home/claude/kgame/sv/colours.json')).values() if os.path.exists('/home/claude/kgame/sv/colours.json') else []) for q in o.get('splits', [])]
+_new = [q for o in out.values() for q in o['splits']]
+_keep = [q for q in _old if all(math.dist(q, n) > 1.0 for n in _new)]
+out['_kept'] = {'fc': [], 'splits': _keep, 'c': '#000000', 'n': 0, 'at': [1e9, 1e9]}
 json.dump(out, open('/home/claude/kgame/sv/colours.json', 'w'))
 print('buildings coloured', len(out), 'facade pieces', sum(len(o['fc']) for o in out.values()), 'splits', sum(len(o['splits']) for o in out.values()))
 for bi, o in sorted(out.items(), key=lambda kv: -kv[1]['n'])[:30]:

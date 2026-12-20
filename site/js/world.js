@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import * as SkeletonUtils from '../utils/SkeletonUtils.js';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initCharacters } from './characters.js?v=30';
+import { initCharacters } from './characters.js?v=32';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -156,7 +156,7 @@ const GROUND_PAL = {
 const groundCanvas = document.createElement('canvas'); groundCanvas.width = Math.ceil((W1 - W0) * GS); groundCanvas.height = Math.ceil((N1 - N0) * GS);
 const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = aniso;
 const GMASK = {}; // aerial-photo ground cover masks, loaded after the first paint
-if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=30'; } }
+if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=32'; } }
 function drawGround() {
   const c = groundCanvas, x = c.getContext('2d'), pal = GROUND_PAL[season.s];
   x.clearRect(0, 0, c.width, c.height);
@@ -518,13 +518,13 @@ for (const b of D.buildings) {
     edgeTex = (j, nx, ny) => j === 0 && ny < -.6 ? 'stadshusS' : 'stadshus'; }
   else if (L === 'landsting') { st = 0; h = 20; lv = 4; bay = 3.5; wc = col('#f3ecdc'); rc = col('#7f878b'); upper = 'classic'; plansO = [[3.5, 1], [2, 1]]; riseO = 3; dormerC = false; corniceC = col('#fbf7ee'); }
   else if (L === 'grubben') { st = 0; h = 17.5; lv = 5; upper = 'french'; splitOK = false; edgeCol = (len, u) => col(GRUB[Math.floor(u / 15) % GRUB.length]); }
-  else if (L === 'klippan' || L === 'funkisY' || L === 'brickY' || (L === 'nms' && !nmsEast)) { st = 5; flatTall = true; upper = 'funkisT'; splitOK = false; wc = col(L === 'klippan' ? '#f1eee6' : L === 'funkisY' || L === 'brickY' ? b.c : pick(NMS_W, s)); }
-  else if (nmsEast) { st = 0; wc = col(pick(NMS_E, s * 3)); dormerC = hash(s * 5) < .5 ? col('#6fa08c') : null; awnC = col('#c8463a'); if (!rc) rc = col(pick(TS ? ['#565b63', '#a85a43', '#4b5058', '#7a4a3c'] : ['#3f454d', '#6b3a30', '#4f5763'], s)); }
+  else if (L === 'klippan' || L === 'funkisY' || L === 'brickY' || (L === 'nms' && !nmsEast)) { st = 5; flatTall = true; upper = 'funkisT'; splitOK = false; wc = col(L === 'klippan' ? '#f1eee6' : L === 'funkisY' || L === 'brickY' || b.svc ? b.c : pick(NMS_W, s)); }
+  else if (nmsEast) { st = 0; wc = col(b.svc ? b.c : pick(NMS_E, s * 3)); dormerC = hash(s * 5) < .5 ? col('#6fa08c') : null; awnC = col('#c8463a'); if (!rc) rc = col(pick(TS ? ['#565b63', '#a85a43', '#4b5058', '#7a4a3c'] : ['#3f454d', '#6b3a30', '#4f5763'], s)); }
   const gh = rings.map(r => r.map(p => hAt(p[0], p[1])));
   const base = b.gb != null ? b.gb : gh[0].reduce((s, v) => s + v, 0) / gh[0].length, fh = h / lv, top = base + h;
   const sk = st === 5 ? 1 : st;
   if (!wc) wc = col(pick(PAL[sk], s * 7 + 1));
-  if (st === 4 && !L) wc = b.c ? wc.clone().lerp(WHITE, .3) : col(pick(PAL[4], s));
+  if (st === 4 && !L) wc = b.c ? (b.svc ? wc : wc.clone().lerp(WHITE, .3)) : col(pick(PAL[4], s));
   if (!rc) rc = col(pick(ROOF[sk], s * 13 + 5));
   if (!upper) upper = st === 0 ? (hash(s * 3) < .55 ? 'townA' : 'townB') : st === 1 ? 'funkis' : st === 2 ? (b.k === 1 ? 'office' : 'funkis') : st === 3 ? 'hut' : 'brick';
   const plinthTex = L === 'landsting' ? 'classicBase' : 'plinth';
@@ -1332,14 +1332,14 @@ const streetTrees = [];
         const a = p[i], b = p[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
         const nx = -(b[1] - a[1]) / len * w.hs, ny = (b[0] - a[0]) / len * w.hs, mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
         const hi = Math.max(hAt(a[0] + nx * 3, a[1] + ny * 3), hAt(b[0] + nx * 3, b[1] + ny * 3), hAt(mx + nx * 3, my + ny * 3)), lo = Math.min(hAt(a[0] - nx * 3, a[1] - ny * 3), hAt(b[0] - nx * 3, b[1] - ny * 3), hAt(mx - nx * 3, my - ny * 3));
-        const top = Math.max(hi + (w.par || .3), lo + Math.min(1.4, w.dh || 1.4)), base = Math.min(lo, hi) - .8, H = top - base;
-        parts.push([new THREE.BoxGeometry(len + .5, H, .56).translate(0, H / 2, 0).rotateY(ang).translate(mx, base, -my), () => col('#6e6a64')]); // mortar behind the blocks
+        const top = w.top != null ? w.top : Math.max(hi + (w.par || .3), lo + Math.min(1.4, w.dh || 1.4)), base = Math.min(lo, hi) - .8, H = top - base, th = w.th || .6, ox = nx * (th - .6) / 2, oy = ny * (th - .6) / 2;
+        parts.push([new THREE.BoxGeometry(len + .5, H, th - .04).translate(0, H / 2, 0).rotateY(ang).translate(mx + ox, base, -(my + oy)), () => col('#6e6a64')]); // mortar behind the blocks
         const nb = Math.max(1, Math.round((len + .5) / 1.25)), nc = Math.max(1, Math.round(H / .62)), bw = (len + .5) / nb, bh = H / nc;
         for (let ci = 0; ci < nc; ci++) for (let bi = 0; bi < nb + (ci % 2); bi++) { // rough granite blocks in courses, every other course shifted half a block
           const u0 = Math.max(0, bi * bw - (ci % 2) * bw / 2), u1 = Math.min(len + .5, (bi + 1) * bw - (ci % 2) * bw / 2); if (u1 - u0 < .2) continue;
           const hv = hash(i * 977 + ci * 131 + bi * 17 + w.p[0]), sh = .82 + hv * .3, cc = col('#908b84').multiplyScalar(sh), uc = (u0 + u1) / 2 - (len + .5) / 2;
-          parts.push([new THREE.BoxGeometry(u1 - u0 - .05, bh - .05, .6 + hv * .06).translate(uc, ci * bh + bh / 2, 0).rotateY(ang).translate(mx, base, -my), () => cc]); }
-        parts.push([new THREE.BoxGeometry(len + .6, .14, .78).translate(0, H + .07, 0).rotateY(ang).translate(mx, base, -my), capC]);
+          parts.push([new THREE.BoxGeometry(u1 - u0 - .05, bh - .05, th + hv * .06).translate(uc, ci * bh + bh / 2, 0).rotateY(ang).translate(mx + ox, base, -(my + oy)), () => cc]); }
+        parts.push([new THREE.BoxGeometry(len + .6, .14, th + .18).translate(0, H + .07, 0).rotateY(ang).translate(mx + ox, base, -(my + oy)), capC]);
         addBox(mx, my, ang, .35, len / 2 + .2);
       }
       for (const s of w.st || []) { // a flight of steps rising along heading s[2] from (s[0], s[1])
@@ -3124,8 +3124,8 @@ window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, rid
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, pushOutOfVehicles, traffic, segHit, streetAt, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=30'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
-try { const ow = await import('./openworld.js?v=30'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+try { const mod = await import('./missions.js?v=32'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const ow = await import('./openworld.js?v=32'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
 go.disabled = false; go.textContent = '🚶 Fri promenad';
 go.focus();
 }
