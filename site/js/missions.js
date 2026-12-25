@@ -679,10 +679,36 @@ export async function init(K) {
     else return;
     e.preventDefault(); if (focusRow === rows) focusRow = rows - 1; renderSetup();
   });
+  // a camera angle with nothing (parked car, building, bus shelter) between the lens and the character
+  function clearYaw(p, want, cd, cp) {
+    const blocked = (yw, m) => { for (const sd of m ? [0, -1, 1] : [0]) if (blocked1(yw, sd * m)) return true; return false; };
+    const blocked1 = (yw, off) => { const hx = Math.sin(yw) * Math.cos(cp) * cd, hy = -Math.cos(yw) * Math.cos(cp) * cd, nx = -hy / cd, ny = hx / cd;
+      const ax = p[0] + hx * .12 + nx * off * .35, ay = p[1] + hy * .12 + ny * off * .35, bx = p[0] + hx + nx * off, by = p[1] + hy + ny * off, seen = new Set(); // every edge counts here, parked cars and trunks too
+      for (let t = 0; t <= 1.001; t += .1) for (const e of near(grid, ax + (bx - ax) * t, ay + (by - ay) * t)) { if (seen.has(e) || e.gap) continue; seen.add(e);
+        const rx = bx - ax, ry = by - ay, sx = e[2] - e[0], sy = e[3] - e[1], den = rx * sy - ry * sx; if (Math.abs(den) < 1e-9) continue;
+        const u = ((e[0] - ax) * sy - (e[1] - ay) * sx) / den, v = ((e[0] - ax) * ry - (e[1] - ay) * rx) / den; if (u >= 0 && u <= 1 && v >= 0 && v <= 1) return true; }
+      for (let t = .12; t <= 1.001; t += .08) { const q = { x: p[0] + hx * t, y: p[1] + hy * t }; try { K.pushOutOfVehicles(q, .45); } catch (e) { return false; } if (Math.hypot(q.x - p[0] - hx * t, q.y - p[1] - hy * t) > .01) return true; }
+      for (const l of D.lamps || []) { const vx = l[0] - ax, vy = l[1] - ay, L2 = (bx - ax) ** 2 + (by - ay) ** 2, t = Math.max(0, Math.min(1, (vx * (bx - ax) + vy * (by - ay)) / L2)); if (Math.hypot(l[0] - ax - (bx - ax) * t, l[1] - ay - (by - ay) * t) < .55) return true; }
+      return false; };
+    for (const [m, pen] of [[1.1, 0], [.5, 4], [0, 9]]) for (let k = 0; k <= 24; k++) for (const sg of k ? [1, -1] : [1]) { const yw = want + sg * k * Math.PI / 24; if (!blocked(yw, m)) return { yw, k: k + pen }; }
+    return null;
+  }
+  // try the home spot first, then a few steps along the pavement, until the camera sees the character's face with nothing in between
+  function setupView(hs) {
+    const want = Math.PI - hs.face - .45, ux = Math.cos(hs.face), uy = -Math.sin(hs.face);
+    let best = null;
+    for (const o of [0, 3, -3, 6, -6, 9, -9]) {
+      const p = o ? findFree(hs.p[0] + ux * o, hs.p[1] + uy * o, { sidewalk: true }) : hs.p;
+      const r = clearYaw(p, want, 4.6, .22); if (!r) continue;
+      const sc = r.k + Math.abs(o) * .6; if (!best || sc < best.sc) best = { p, yaw: r.yw, sc };
+      if (sc < 2) break;
+    }
+    return best || { p: hs.p, yaw: want };
+  }
   function openSetup() {
     RUN.setupOpen = true; $('title').style.display = 'none';
     K.enterWorld(false); $('help').style.display = 'none';
-    const hs = homeSpot(); pos.x = hs.p[0]; pos.y = hs.p[1]; K.setHeading(hs.face); K.setYaw(Math.PI - hs.face - .45); K.setPitch(.22); K.setDist(4.6); K.snap();
+    const hs = homeSpot(); pos.x = hs.p[0]; pos.y = hs.p[1]; const sv = setupView(hs); pos.x = sv.p[0]; pos.y = sv.p[1]; K.setHeading(Math.PI - sv.yaw - .45); K.setYaw(sv.yaw); K.setPitch(.22); K.setDist(4.6); K.snap();
     setLook(look); focusRow = 0; renderSetup(); setup.classList.add('on'); RUN.frozen = true;
   }
   const runBtn = document.createElement('button'); runBtn.className = 'btn'; runBtn.id = 'runbtn'; runBtn.textContent = '🎉 Spela Kungsholmen-rundan';
@@ -690,7 +716,7 @@ export async function init(K) {
   let introOn = false;
   async function openIntro() {
     if (introOn) return; introOn = true; $('title').style.display = 'none'; runBtn.blur();
-    try { const { playIntro } = await import('./intro.js?v=34'); playIntro(K, () => { introOn = false; openSetup(); }); }
+    try { const { playIntro } = await import('./intro.js?v=35'); playIntro(K, () => { introOn = false; openSetup(); }); }
     catch (e) { introOn = false; openSetup(); }
   }
   addEventListener('keydown', e => { if ($('title').style.display === 'none') return; if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { (document.activeElement === runBtn ? $('go') : runBtn).focus(); e.preventDefault(); } });

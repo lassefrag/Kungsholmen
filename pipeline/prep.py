@@ -1036,6 +1036,19 @@ for a in areas:
     print('Ivar Hallströms park', round(pg.area))
 # facade colours from Lars's evening photos of Bergsgatan and Parmmätargatan, the Serafen houses
 LOOK2 = [
+    # Polishuset on Bergsgatan (Kronoberg): salmon-orange plaster 1950s blocks, plain punched windows, flat roofs
+    ((992.0, -184.8), {'c': '#cd9273', 'up': 'funkis', 'st': 2, 'svc': None, 'fc': None}),
+    ((991.5, -185.9), {'c': '#c0866a', 'up': 'funkis', 'st': 2}),
+    ((1037.4, -200.8), {'c': '#cd9273', 'up': 'funkis', 'st': 2}), ((1033.9, -210.8), {'c': '#c88a6b', 'up': 'funkis', 'st': 2}),
+    ((1018.0, -206.7), {'c': '#cd9273', 'up': 'funkis', 'st': 2}), ((958.4, -190.5), {'c': '#c88a6b', 'up': 'funkis', 'st': 2}),
+    # towers out west, from Street View: DN-skrapan pale grey-blue glass with silver bands, the Sweco house dark red brick,
+    # Lindhagsskrapan dark blue-grey glass, Kvinnohuset a beige-yellow point block
+    ((-350.9, -477.2), {'c': '#b3c3cf', 'up': 'office', 'rc': '#8a8f94'}),
+    ((-259.0, -500.0), {'c': '#8a4636', 'mt': 'brick', 'up': 'office', 'rc': '#555a5e'}),
+    ((-964.6, 821.2), {'c': '#6f7f8e', 'up': 'office'}),
+    ((100.8, 371.0), {'c': '#cdb98f', 'up': 'funkis', 'st': 1}),
+    # Rådhuset (Ferdinand Boberg 1915): warm sandstone-beige walls, steep red tile roofs full of small dormers, a stone ground floor
+    ((1185, -170), {'c': '#ccb998', 'rc': '#a24a3b', 'rf': 'mansard', 'l': 4, 'h': 17.5, 'pl': 2, 'pc': '#b2a488', 'up': 'funkis', 'fc': None, 'svc': None, 'bal': None, 'bays': None, 'gf': None, '_fix': 1}),
     # Street View pass (Dec 2026): Bergsgatan and Parmmätargatan read in daylight
     ((1478, -315), {'c': '#c9d0c6', 'bal': 1, 'bc': '#2d4a46', 'fc': [[1497, -315, 14, '#d8c4a0']]}),  # sand towards the church square                   # Bergsgatan 12: pale sage with dark green balconies
     ((1448, -312), {'c': '#d8a98f'}),                                            # Bergsgatan 14-16: salmon, the corner too
@@ -1080,7 +1093,14 @@ for (x, y), look in LOOK2:
     for bi_, b in enumerate(buildings):
         d = math.dist(b['_va'], (x, y))
         if d < bd: best, bd = bi_, d
-    if best is not None: buildings[best].update(look); _hand.add(best)
+    if best is None:  # a landmark given by a point inside its footprint
+        for bi_ in range(len(buildings)):
+            if fp_union[bi_].contains(Point(x, y)): best = bi_; break
+    if best is not None:
+        for k_, v_ in look.items():
+            if v_ is None: buildings[best].pop(k_, None)
+            else: buildings[best][k_] = v_
+        _hand.add(best)
     else: print('LOOK2 miss', x, y)
 # Street View colours for the houses not set by hand above
 _svn = 0
@@ -1099,6 +1119,7 @@ _lkn = [0, 0]
 for o in _lk:
     for bi_, b in enumerate(buildings):
         if fp_union[bi_].centroid.distance(Point(*o['at'])) < 1.5:
+            if b.get('_fix'): break                                   # landmarks built by hand take nothing from the street
             for k, v in o.items():
                 if k in ('at', 'seen', 'style'): continue
                 if bi_ in _hand and k in b: continue                       # what was set by hand from photos stays
@@ -1106,7 +1127,7 @@ for o in _lk:
                 b[k] = v
             _lkn[0 if o['seen'] else 1] += 1; break
 print('Street View build-up on', _lkn[0], 'houses seen and', _lkn[1], 'filled in from their street')
-for b in buildings: b.pop('_va', None)
+for b in buildings: b.pop('_va', None); b.pop('_fix', None)
 out = {'island': {'p': ring(island.exterior.coords), 'o': [ring(i.coords) for i in island.interiors]},
        'buildings': buildings, 'roads': roads, 'plazas': plazas, 'areas': areas, 'names': names,
        'trees': [r(v) for t in trees for v in t], 'benches': benches, 'spawn': spawn, 'shops': shops, 'shopSigns': shop_signs, 'places': places, 'heights': heights, 'boats': boats, 'boatPath': boat_path, 'parking': park_lines, 'asph': asph_out, 'curbs': curbs, 'crossings': crossings, 'xcross': xcross, 'xsig': xsig, 'lamps': lamps, 'doors': doors, 'signsAll': signs_all, 'stops': stops, 'graph': graph, 'junctions': [[round(x, 1), round(y, 1)] for x, y in junctions], 'bikes': bikes, 'seating': seating, 'cycle': cycle_routes, 'graves': graves, 'mways': mways_out, 'canopies': canopies, 'piers': piers, 'xtrees': [] if tree_sz is not None else [[round(x, 1), round(y, 1)] for x, y in extra_trees], **({'tsz': [round(v * 10) for t in tree_sz for v in t]} if tree_sz is not None else {}),

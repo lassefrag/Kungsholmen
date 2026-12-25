@@ -6,7 +6,7 @@ const SHOTS = [ // game metres: [x east, y north, height], camera from -> to, lo
   { name: 'Norr Mälarstrand', p0: [560, -690, 14], p1: [830, -680, 18], l0: [760, -540, 14], l1: [1030, -530, 14], fov: 50 },
   { name: 'Hantverkargatan', p0: [1120, -405, 58], p1: [1380, -440, 64], l0: [1760, -540, 22], l1: [1810, -545, 40], fov: 48 },
 ];
-const DUR = 7.5, DIP = .55;
+const DUR = 9, XF = 2.2;
 const CSS = `
 #kintro{position:fixed;inset:0;z-index:60;cursor:pointer;overflow:hidden;user-select:none;-webkit-user-select:none;color:#fff;font-family:Anton,Impact,'Arial Narrow',sans-serif}
 #kintro *{box-sizing:border-box}
@@ -39,6 +39,7 @@ const CSS = `
 #kintro .go{position:absolute;left:0;right:0;bottom:calc(11vh + 6.5vh);text-align:center;font:italic 400 clamp(13px,1.3vw,17px)/1 Fredoka,sans-serif;letter-spacing:.14em;opacity:0;text-shadow:0 1px 10px rgba(0,0,0,.7)}
 #kintro.k4 .go{animation:kpulse 2.4s ease-in-out infinite}
 @keyframes kpulse{0%,100%{opacity:.4}50%{opacity:.95}}
+#kintro .xf{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
 #kintro .dip{position:absolute;inset:0;background:#000;opacity:1;pointer-events:none}
 #kintro .flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,#fff4dc,rgba(255,236,200,.5) 60%,rgba(255,236,200,0));opacity:0;pointer-events:none}
 #kintro .flash.f{animation:kflash .9s ease-out}
@@ -55,14 +56,14 @@ export function playIntro(K, done) {
   if (!document.getElementById('kintro-css')) { const st = document.createElement('style'); st.id = 'kintro-css'; st.textContent = CSS; document.head.appendChild(st); }
   const el = document.createElement('div'); el.id = 'kintro';
   const word = 'KUNGSHOLMEN';
-  el.innerHTML = `<div class="grade"></div><div class="grain"></div>
+  el.innerHTML = `<canvas class="xf"></canvas><div class="grade"></div><div class="grain"></div>
     <div class="mid"><div class="kick">59°20′N · 18°02′E · Stockholm</div>
       <div class="ttl">${[...word].map((c, i) => `<span class="ch" style="--i:${i}">${c}</span>`).join('')}<span class="shine">${word}</span></div>
       <div class="sub"><i></i>RUNDAN<i></i></div></div>
     <div class="go"></div><div class="bar t"></div><div class="bar b"></div><div class="cap"><b>01</b><i></i><span></span></div>
     <div class="flash"></div><div class="dip"></div>`;
   document.body.appendChild(el);
-  const q = s => el.querySelector(s), dip = q('.dip'), cap = q('.cap'), go = q('.go'), flash = q('.flash');
+  const q = s => el.querySelector(s), xf = q('.xf'), dip = q('.dip'), cap = q('.cap'), go = q('.go'), flash = q('.flash');
   // hide the game's own chrome while the intro runs
   const hidden = ['mini', 'sign', 'osm', 'help'].map(id => document.getElementById(id)).filter(Boolean).map(e => [e, e.style.visibility]);
   hidden.forEach(([e]) => e.style.visibility = 'hidden');
@@ -95,17 +96,24 @@ export function playIntro(K, done) {
   const steps = [[.15, () => el.classList.add('on')], [1.5, () => el.classList.add('k1')], [2.0, () => snd && snd.swell(snd.ac.currentTime, .62)],
     [2.6, () => { el.classList.add('k2'); flash.classList.remove('f'); void flash.offsetWidth; flash.classList.add('f'); snd && snd.boom(snd.ac.currentTime); }],
     [3.5, () => el.classList.add('k3')], [4.4, () => el.classList.add('k4')]];
-  let si = 0, shotShown = -1, raf = 0, leaving = false;
+  let si = 0, shotShown = -1, raf = 0, leaving = false, cur = 0, curT0 = 0, grabbing = false, xfT = -9;
+  const glide = u => u * .65 + ease(u) * .35; // keeps moving at the cuts so the crossfade never freezes
   const frame = () => {
     const t = T();
     while (si < steps.length && t >= steps[si][0]) steps[si++][1]();
-    const n = Math.floor(t / DUR), s = SHOTS[n % SHOTS.length], u = (t - n * DUR) / DUR, e = ease(u);
+    let lt = t - curT0;
+    if (lt >= DUR && !grabbing && !leaving) { // copy the last frame of this shot, then cut under it and fade the copy away
+      grabbing = true;
+      window.__cineGrab = cvs => { xf.width = innerWidth; xf.height = innerHeight; xf.getContext('2d').drawImage(cvs, 0, 0, xf.width, xf.height); xf.style.opacity = 1;
+        cur++; curT0 = T(); xfT = curT0; grabbing = false; };
+    }
+    lt = Math.min(DUR, t - curT0);
+    const s = SHOTS[cur % SHOTS.length], u = lt / DUR, e = cur === 0 ? ease(u) * .5 + u * .5 : glide(u);
     const fov = s.fov * (portrait() ? 1.35 : 1);
     const l = mix(s.l0, s.l1, e), p = mix(s.p0, s.p1, e);
-    window.__cine = { p, l, fov }; pos.x = l[0]; pos.y = l[1];
-    const lt = t - n * DUR, d = n === 0 ? Math.min(1, Math.max(0, 1 - lt / 1.6)) : Math.max(0, 1 - lt / DIP, 1 - (DUR - lt) / DIP);
-    if (!leaving) dip.style.opacity = n === 0 ? Math.max(d, Math.max(0, 1 - (DUR - lt) / DIP)) : d;
-    if (n !== shotShown) { shotShown = n; cap.classList.remove('on'); setTimeout(() => { cap.querySelector('b').textContent = String(n % SHOTS.length + 1).padStart(2, '0'); cap.querySelector('span').textContent = s.name; if (!leaving) cap.classList.add('on'); }, n === 0 ? 1800 : 500); }
+    if (!grabbing || !window.__cine) { window.__cine = { p, l, fov }; pos.x = l[0]; pos.y = l[1]; }
+    if (!leaving) { dip.style.opacity = cur === 0 ? Math.max(0, 1 - lt / 1.6) : 0; const k = (t - xfT) / XF; xf.style.opacity = k >= 1 ? 0 : 1 - k * k * (3 - 2 * k); }
+    if (cur !== shotShown) { const n = cur; shotShown = n; cap.classList.remove('on'); setTimeout(() => { cap.querySelector('b').textContent = String(n % SHOTS.length + 1).padStart(2, '0'); cap.querySelector('span').textContent = s.name; if (!leaving) cap.classList.add('on'); }, n === 0 ? 1800 : 900); }
     go.textContent = isTouch ? 'Tryck för att börja' : pad && pad.on ? `Tryck ${pad.ps ? '✕' : 'A'} för att börja` : 'Klicka för att börja';
     raf = requestAnimationFrame(frame);
   };
@@ -120,7 +128,7 @@ export function playIntro(K, done) {
     dip.style.transition = 'opacity .7s ease .35s'; dip.style.opacity = 1;
     removeEventListener('keydown', onKey, true);
     setTimeout(() => {
-      cancelAnimationFrame(raf); window.__cine = null; player.visible = true;
+      cancelAnimationFrame(raf); window.__cine = null; window.__cineGrab = null; player.visible = true;
       clock.t = saved.t; clock.speed = saved.speed; K.applyTime && K.applyTime();
       scene.fog.near = saved.fogN; scene.fog.far = saved.fogF; camera.far = saved.far; camera.fov = portrait() ? 68 : 55; camera.updateProjectionMatrix();
       hidden.forEach(([e, v]) => e.style.visibility = v);

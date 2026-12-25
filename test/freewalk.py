@@ -14,7 +14,7 @@ async def main():
         for _ in range(400):
             if await pg.evaluate("!document.getElementById('go').disabled && /Fri/.test(document.getElementById('go').textContent)"): break
             await pg.wait_for_timeout(500)
-        await pg.click('#go'); await pg.wait_for_timeout(3000)
+        await pg.evaluate("document.getElementById('go').click()"); await pg.wait_for_timeout(3000)
         await pg.screenshot(path=os.path.join(os.path.dirname(__file__), 'out', 'free0.png'))
         a = await pg.evaluate("[__k.pos.x, __k.pos.y]")
         await pg.mouse.click(500, 300)
