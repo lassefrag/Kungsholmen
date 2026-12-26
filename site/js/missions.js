@@ -706,7 +706,7 @@ export async function init(K) {
     return best || { p: hs.p, yaw: want };
   }
   function openSetup() {
-    RUN.setupOpen = true; $('title').style.display = 'none';
+    RUN.setupOpen = true; RUN.setupWidth = () => { const r = (setup.querySelector('.box, .card, .panel') || setup.firstElementChild || setup).getBoundingClientRect(); return r.width < innerWidth * .75 ? Math.round(r.right) : 0; }; $('title').style.display = 'none';
     K.enterWorld(false); $('help').style.display = 'none';
     const hs = homeSpot(); pos.x = hs.p[0]; pos.y = hs.p[1]; const sv = setupView(hs); pos.x = sv.p[0]; pos.y = sv.p[1]; K.setHeading(Math.PI - sv.yaw - .45); K.setYaw(sv.yaw); K.setPitch(.22); K.setDist(4.6); K.snap();
     setLook(look); focusRow = 0; renderSetup(); setup.classList.add('on'); RUN.frozen = true;
@@ -716,7 +716,7 @@ export async function init(K) {
   let introOn = false;
   async function openIntro() {
     if (introOn) return; introOn = true; $('title').style.display = 'none'; runBtn.blur();
-    try { const { playIntro } = await import('./intro.js?v=35'); playIntro(K, () => { introOn = false; openSetup(); }); }
+    try { const { playIntro } = await import('./intro.js?v=36'); playIntro(K, () => { introOn = false; openSetup(); }); }
     catch (e) { introOn = false; openSetup(); }
   }
   addEventListener('keydown', e => { if ($('title').style.display === 'none') return; if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { (document.activeElement === runBtn ? $('go') : runBtn).focus(); e.preventDefault(); } });

@@ -273,10 +273,11 @@ export async function initCharacters(THREE, GLTFLoader, SkeletonUtils, base, mer
     for (let i = 0; i < sl.length; i++) { const c = pal[sl[i]]; cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b; }
     bg.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     const body = new THREE.SkinnedMesh(bg, ghost || toon({ vertexColors: true }));
-    body.bind(skeleton, new THREE.Matrix4()); body.castShadow = !ghost; body.frustumCulled = false;
+    body.bind(skeleton, new THREE.Matrix4()); body.castShadow = !ghost; body.frustumCulled = true; body.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.6);
     root.add(body);
     const headBone = root.getObjectByName('head');
-    const head = new THREE.Group(); head.position.y = HC; headBone.add(head);
+    const PX = .9, PY = 1.06, HK = .54; // build: slimmer and longer-legged than the rig, with a head about 3.4 to the body length; the head itself keeps its own proportions
+    const head = new THREE.Group(); head.position.y = HC * .5; head.scale.set(HK / PX, HK / PY, HK / PX); headBone.add(head);
     const faceOpen = ghost ? null : faceTex(o, false), faceShut = ghost ? null : faceTex(o, true);
     const faceMat = ghost || toon({ map: faceOpen });
     const hm = new THREE.Mesh(HEAD_G(), faceMat); hm.castShadow = !ghost; head.add(hm);
@@ -303,8 +304,8 @@ export async function initCharacters(THREE, GLTFLoader, SkeletonUtils, base, mer
       flowers: item(cg('flowers', () => mergeGeometries([new THREE.ConeGeometry(.12, .36, 10).rotateX(Math.PI).translate(0, .1, .03), ...[0, 1, 2, 3, 4].map(i => new THREE.SphereGeometry(.06, 8, 6).translate(Math.cos(i * 1.3) * .07, .3, .03 + Math.sin(i * 1.3) * .07))])), '#e85d75', handL, 0, 0, 0),
     };
     if (!ghost) items.box.add(new THREE.Mesh(cg('tape', () => new THREE.BoxGeometry(.77, .06, .14).translate(0, .25, 0)), lam('#e8d9b8')));
-    const S = opts.scale || .86;
-    const wrap = new THREE.Group(); wrap.add(root); root.scale.setScalar(S);
+    const S = opts.scale || 1;
+    const wrap = new THREE.Group(); wrap.add(root); root.scale.set(PX * S, PY * S, PX * S);
     const mixer = new THREE.AnimationMixer(root);
     const actions = {}; let current = null;
     const act = n => actions[n] || (clips[n] && (actions[n] = mixer.clipAction(clips[n])));

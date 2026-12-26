@@ -1,11 +1,12 @@
 // Kungsholmen: the world (city, people, traffic, buses, time of day, seasons, input, camera).
 // Loaded by index.html; the party run lives in missions.js, characters in characters.js, music in music.js.
 import * as THREE from 'three';
-import * as LOOK from './look.js?v=35';
+import * as LOOK from './look.js?v=36';
+import * as PERF from './perf.js?v=36';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import * as SkeletonUtils from '../utils/SkeletonUtils.js';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initCharacters } from './characters.js?v=35';
+import { initCharacters } from './characters.js?v=36';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -157,7 +158,7 @@ const GROUND_PAL = {
 const groundCanvas = document.createElement('canvas'); groundCanvas.width = Math.ceil((W1 - W0) * GS); groundCanvas.height = Math.ceil((N1 - N0) * GS);
 const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = aniso;
 const GMASK = {}; // aerial-photo ground cover masks, loaded after the first paint
-if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=35'; } }
+if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=36'; } }
 function drawGround() {
   const c = groundCanvas, x = c.getContext('2d'), pal = GROUND_PAL[season.s];
   x.clearRect(0, 0, c.width, c.height);
@@ -2079,7 +2080,7 @@ const walkers = [];
     const r = routes[k]; if (lens[k] < 15) continue;
     walkers.push({ r, L: lens[k], s: x, dir: hash(i * 5) < .5 ? 1 : -1, side: (hash(i * 9) < .5 ? 1 : -1) * (r.car ? r.w / 2 + 1.3 : (r.w / 2) * (hash(i * 23) - .5)), v: .9 + hash(i * 29) * .7, coat: COATS[i % COATS.length], hat: HATS[(i * 7) % HATS.length], ph: hash(i) * 6, night: hash(i * 31) < .25, x: 0, y: 0, a: 0 });
   }
-  const HS = TS ? 1.3 : 1, NG = npcGeos(HS), VC = () => new THREE.MeshLambertMaterial({ vertexColors: true });
+  const HS = TS ? 1.16 : 1, NG = npcGeos(HS), VC = () => new THREE.MeshLambertMaterial({ vertexColors: true });
   const body = new THREE.InstancedMesh(NG.body, VC(), walkers.length), legs = new THREE.InstancedMesh(NG.legs, VC(), walkers.length), shoes = new THREE.InstancedMesh(NG.shoes, VC(), walkers.length);
   const head = new THREE.InstancedMesh(NG.head, VC(), walkers.length), hair = new THREE.InstancedMesh(NG.hair, VC(), walkers.length), hat = new THREE.InstancedMesh(NG.beanie, VC(), walkers.length);
   walkers.forEach((w, i) => { w.beanie = hash(i * 41) < .3; body.setColorAt(i, w.coat); hat.setColorAt(i, w.hat); head.setColorAt(i, SKIN_T[Math.floor(hash(i * 43) * SKIN_T.length)]); hair.setColorAt(i, NPC_HAIR[Math.floor(hash(i * 47) * NPC_HAIR.length)]); legs.setColorAt(i, NPC_PANTS[Math.floor(hash(i * 53) * NPC_PANTS.length)]); });
@@ -2513,15 +2514,20 @@ const BUS = await (await fetch('buses.json')).json().catch(() => ({ lines: [], s
 }
 
 // ---------- shared small models
-const BIKE_GEO = merged([
-  [new THREE.TorusGeometry(.33, .035, 6, 18).rotateY(Math.PI / 2).translate(0, .34, .52), () => col('#26292c')],
-  [new THREE.TorusGeometry(.33, .035, 6, 18).rotateY(Math.PI / 2).translate(0, .34, -.52), () => col('#26292c')],
-  [new THREE.BoxGeometry(.05, .05, .78).rotateX(.18).translate(0, .62, 0), () => col('#ffffff')],
-  [new THREE.BoxGeometry(.05, .62, .05).rotateX(-.25).translate(0, .62, -.2), () => col('#ffffff')],
-  [new THREE.BoxGeometry(.05, .6, .05).rotateX(.25).translate(0, .66, .42), () => col('#ffffff')],
-  [new THREE.BoxGeometry(.16, .05, .26).translate(0, .95, -.28), () => col('#2b2b2b')],
-  [new THREE.BoxGeometry(.52, .04, .04).translate(0, .98, .5), () => col('#2b2b2b')],
-  [new THREE.BoxGeometry(.3, .16, .22).translate(0, .78, .66), () => col('#c9a46b')]]);
+const tube = (x0, y0, z0, x1, y1, z1, r = .016) => { const d = new THREE.Vector3(x1 - x0, y1 - y0, z1 - z0), L = d.length(); return new THREE.CylinderGeometry(r, r, L, 6).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); };
+const BIKE_GEO = (() => { // a city bike: 28 inch wheels with spokes, diamond frame, fork, mudguards, chain guard, saddle, swept bars and a basket
+  const W = () => col('#ffffff'), K = () => col('#24272a'), M = () => col('#b9bec2'), Y = .39, F = .54, B = -.54, bbY = .33, bbZ = -.08, st = [.86, -.24], hd = [.86, .36];
+  const wheel = z => [[new THREE.TorusGeometry(.335, .021, 6, 26).rotateY(Math.PI / 2).translate(0, Y, z), K], [new THREE.TorusGeometry(.308, .009, 4, 22).rotateY(Math.PI / 2).translate(0, Y, z), M], [new THREE.CylinderGeometry(.025, .025, .09, 8).rotateZ(Math.PI / 2).translate(0, Y, z), M],
+    ...[0, 1, 2, 3, 4].map(k => { const a = k * Math.PI / 5; return [tube(0, Y - Math.cos(a) * .3, z - Math.sin(a) * .3, 0, Y + Math.cos(a) * .3, z + Math.sin(a) * .3, .0035), M]; })];
+  const guard = (z, a) => [new THREE.TorusGeometry(.375, .014, 4, 14, 2.1).rotateZ(a).scale(1, 1, 2.2).rotateY(-Math.PI / 2).translate(0, Y, z), K];
+  return merged([...wheel(F), ...wheel(B), guard(F, .75), guard(B, .55),
+    [tube(0, bbY, bbZ, 0, st[0], st[1], .019), W], [tube(0, bbY, bbZ, 0, .66, .4, .022), W], [tube(0, .8, -.22, 0, hd[0] - .06, .37, .019), W], [tube(0, .64, .405, 0, hd[0] + .06, .345, .024), W],
+    ...[-1, 1].flatMap(x => [[tube(x * .045, bbY, bbZ, x * .05, Y, B, .011), W], [tube(x * .03, .78, -.21, x * .05, Y, B, .010), W], [tube(x * .035, .65, .40, x * .05, Y, F, .014), W], [tube(x * .09, bbY - x * .15, bbZ + x * .07, x * .06, bbY, bbZ, .012), M], [new THREE.BoxGeometry(.09, .02, .075).translate(x * .13, bbY - x * .15, bbZ + x * .07), K]]),
+    [new THREE.CylinderGeometry(.085, .085, .012, 14).rotateZ(Math.PI / 2).translate(.06, bbY, bbZ), M], [new THREE.BoxGeometry(.02, .075, .5).rotateX(.12).translate(.065, .37, -.3), K],
+    [tube(0, st[0], st[1], 0, .95, -.268, .013), M], [new THREE.SphereGeometry(.1, 10, 6).scale(.95, .38, 1.35).translate(0, .975, -.29), K],
+    [tube(0, hd[0], .345, 0, 1.04, .315, .013), M], [tube(-.2, 1.07, .27, .2, 1.07, .27, .012), M], ...[-1, 1].flatMap(x => [[tube(x * .2, 1.07, .27, x * .27, 1.05, .12, .012), M], [tube(x * .26, 1.053, .15, x * .28, 1.045, .04, .02), K]]),
+    [new THREE.BoxGeometry(.32, .2, .23).translate(0, .88, .58), () => col('#b9935c')], [new THREE.BoxGeometry(.28, .02, .19).translate(0, .981, .58), () => col('#6e5230')], [new THREE.SphereGeometry(.03, 8, 6).translate(0, .72, .47), () => col('#fff6d8')]]);
+})();
 const BIKE_COLS = ['#2f4a63', '#c8303a', '#f4f1ea', '#3f6e4f', '#e3a63b', '#1f2a33', '#8fc7d9', '#e889b5', '#6b4f7a'].map(col);
 const CAR_COLS = ['#f2f2ee', '#c9ced3', '#2b2f36', '#1f3550', '#8f9aa3', '#b5473a', '#f2f2ee', '#3f6e4f', '#e8d9b8', '#2b2f36', '#a9c6d4', '#f0c36d'].map(col);
 // ---------- car models: rounded little cars (body is tinted per car, details keep their own colours)
@@ -2660,7 +2666,7 @@ const parkedCars = [];
   });
   const near_ = CAR_TYPES.map(t => { const n = Math.max(1, parkedCars.filter(c => CAR_TYPES[c[4]] === t).length); const b = new THREE.InstancedMesh(t.m.body, carBodyMat, n), d = new THREE.InstancedMesh(t.m.det, carDetMat, n); [b, d].forEach(m => { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); }); return { b, d }; });
   const far = tiledRef(FAR_CAR, carBodyMat, parkedCars, c => M4.compose(V3.set(c[0], hAt(c[0], c[1]), -c[1]), Q4.setFromAxisAngle(Y_UP, c[2]), S3.set(1, 1, 1)), c => c[3]);
-  let lx = 1e9, ly = 1e9; const R = isTouch ? 110 : 170, HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
+  let lx = 1e9, ly = 1e9; const R = isTouch ? 90 : 130, HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
   window.__carLOD = (px, py) => {
     if (Math.hypot(px - lx, py - ly) < 25) return; lx = px; ly = py;
     near_.forEach(n => n.b.count = n.d.count = 0);
@@ -2839,7 +2845,7 @@ const parkedBikes = [];
   const bm = new THREE.InstancedMesh(BIKE_GEO, new THREE.MeshLambertMaterial({ vertexColors: true }), parkedBikes.length + 1);
   bm.castShadow = true; bm.frustumCulled = false; scene.add(bm);
   const put = (b, i) => { M4.compose(V3.set(b.x, hAt(b.x, b.y), -b.y), Q4.setFromAxisAngle(Y_UP, b.a), S3.set(1, 1, 1)); bm.setMatrixAt(i, b.hidden ? new THREE.Matrix4().makeScale(0, 0, 0) : M4); bm.setColorAt(i, b.c); };
-  parkedBikes.forEach(put); bm.count = parkedBikes.length;
+  bm.userData.lim = 170; parkedBikes.forEach(put); bm.count = parkedBikes.length;
   window.__bikes = { list: parkedBikes, refresh: () => { parkedBikes.forEach(put); bm.instanceMatrix.needsUpdate = true; if (bm.instanceColor) bm.instanceColor.needsUpdate = true; } };
 }
 
@@ -2908,7 +2914,7 @@ const riders = [];
 
 // ---------- shared people meshes (walkers are drawn separately; these cover statics and riders)
 {
-  const HS = TS ? 1.3 : 1, N = statics.length + riders.length;
+  const HS = TS ? 1.16 : 1, N = statics.length + riders.length;
   const NG = npcGeos(HS), VC = () => new THREE.MeshLambertMaterial({ vertexColors: true });
   const body = new THREE.InstancedMesh(NG.body, VC(), N), head = new THREE.InstancedMesh(NG.head, VC(), N), hat = new THREE.InstancedMesh(NG.hair, VC(), N);
   const legsS = new THREE.InstancedMesh(NG.legs, VC(), N), legsSit = new THREE.InstancedMesh(NG.legsSit, VC(), N);
@@ -3054,7 +3060,7 @@ function animateChar(c, o) {
   c.update(o.dt || 0);
   const it = c.items; if (it) { it.box.visible = !!carry.box; it.bag.visible = !!carry.bag && !carry.box; it.cup.visible = !!carry.cup && !carry.box; it.flowers.visible = !!carry.flowers && !carry.cup && !carry.box; }
   c.group.getWorldDirection(_fw); _fw.y = 0; _fw.normalize();
-  c.root.position.y = o.bike ? .5 : o.sit ? (o.sitY ?? .45) : 0;
+  c.root.position.y = o.bike ? .59 : o.sit ? (o.sitY ?? .45) : 0; c.root.position.z = o.bike ? -.2 : 0;
   if (carry.box || o.bike || o.voi) {
     // arms forward: to the box, the handlebars or the scooter stem
     const down = carry.box ? -.15 : o.bike ? -.55 : -.7;
@@ -3062,7 +3068,7 @@ function animateChar(c, o) {
   }
   if (o.bike) { // pedal
     const ph = (o.walkT || 0) * 1.3;
-    for (const [s, k] of [['l', 0], ['r', Math.PI]]) { const a = ph + k; c.aim('upperleg' + s, 'lowerleg' + s, _v1.copy(_fw).multiplyScalar(.75 + Math.sin(a) * .35).add(new THREE.Vector3(0, -.65 + Math.cos(a) * .25, 0))); c.aim('lowerleg' + s, 'foot' + s, _v1.copy(_fw).multiplyScalar(.12 + Math.sin(a) * .25).add(new THREE.Vector3(0, -1, 0))); }
+    for (const [s, k] of [['l', 0], ['r', Math.PI]]) { const a = ph + k; c.aim('upperleg' + s, 'lowerleg' + s, _v1.copy(_fw).multiplyScalar(.62 + Math.sin(a) * .32).add(new THREE.Vector3(0, -.8 + Math.cos(a) * .3, 0))); c.aim('lowerleg' + s, 'foot' + s, _v1.copy(_fw).multiplyScalar(-.12 + Math.sin(a) * .2).add(new THREE.Vector3(0, -1, 0))); }
   }
 }
 // ---------- gamepad (TV play): left stick walk, right stick camera, A action, B bike/scooter, X taxi, Y map, RT/RB sprint, Start pause
@@ -3083,13 +3089,13 @@ function pollPad() {
   }
 }
 // ---------- loop
-let stuckT = 0, stuckLog = [];
+let stuckT = 0, stuckLog = [], viewKey = '';
 let todT = 0, heading = 0, walkT = 0, speedNow = 0, last = performance.now(), signT = 0, pY = hAt(pos.x, pos.y);
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 68 : 55; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 const camTarget = new THREE.Vector3();
 function frame(now) {
-  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  const rawMs = now - last, dt = Math.min(.05, rawMs / 1000); last = now;
   let mx = 0, my = 0;
   pollPad(dt);
   if (window.__run && window.__run.pre) window.__run.pre(dt, now / 1000);
@@ -3129,7 +3135,7 @@ function frame(now) {
   } else stuckT = 0;
   const gy = window.__owGround ? window.__owGround(pos.x, pos.y) : hAt(pos.x, pos.y); pY = snapCam ? gy : pY + (gy - pY) * Math.min(1, dt * 12);
   walkT += dt * (ride.on ? speedNow * .8 : ride.voi ? 0 : Math.min(speedNow, 10.5) * 1.45);
-  if (ride.mesh) ride.mesh.position.y = parts.char ? 0 : -.2;
+  if (ride.mesh) ride.mesh.position.y = parts.char ? .03 : -.2;
   poseAvatar(parts, { walkT, speed: speedNow, bike: ride.on, sit: !!window.__owSit, voi: !!ride.voi, carry: ride.carry, dt, idleT: now / 1000, cheer: window.__cheer });
   player.position.set(pos.x, pY + (parts.char ? (ride.voi ? .17 : 0) : (ride.on ? .2 : ride.voi ? .17 : Math.abs(Math.sin(walkT)) * (speedNow > 8 ? .09 : .05) * Math.min(1, speedNow / 5))), -pos.y);
   player.rotation.y = Math.PI - heading;
@@ -3143,17 +3149,21 @@ function frame(now) {
   const camX = pos.x + (hx - pos.x) * k, camY = pos.y + (hy - pos.y) * k;
   const camH = Math.max(pY + 1.6 + Math.sin(cp) * cd * Math.max(k, .5), hAt(camX, camY) + .8);
   camTarget.set(camX, camH, -camY);
-  if (snapCam || !playing) { camera.position.copy(camTarget); snapCam = false; } else camera.position.lerp(camTarget, Math.min(1, dt * 10));
+  if (snapCam || !playing) { camera.position.copy(camTarget); snapCam = false; } else camera.position.lerp(camTarget, 1 - Math.exp(-dt * 11));
   camera.lookAt(pos.x, pY + 1.4, -pos.y);
+  { // while you choose a character the picture is shifted so the character stands in the middle of the free space beside the panel
+    const open = !!(window.__run && window.__run.setupOpen), w = innerWidth, h = innerHeight, pn = open && w > h && window.__run.setupWidth ? window.__run.setupWidth() : 0, key = pn ? w + 'x' + h + ':' + pn : '';
+    if (key !== viewKey) { viewKey = key; if (pn) camera.setViewOffset(w, h, -pn / 2, 0, w, h); else camera.clearViewOffset(); } }
   if (window.__fpCam) { const c = window.__fpCam, g = hAt(c.x, c.y) + c.h; camera.position.set(c.x, g, -c.y); camera.lookAt(c.x + Math.sin(c.hd) * 10, g + Math.tan(c.p) * 10, -(c.y + Math.cos(c.hd) * 10)); if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); } player.visible = false; } // test hook: a street-level camera to compare with Street View
   if (window.__cine) { const c = window.__cine; camera.position.set(c.p[0], c.p[2], -c.p[1]); camera.lookAt(c.l[0], c.l[2], -c.l[1]); if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); } player.visible = false; } // intro drone camera
   { const sx = window.__cine ? window.__cine.l[0] : pos.x, sy = window.__cine ? window.__cine.l[1] : pos.y, sh = window.__cine ? hAt(sx, sy) : pY;
-    sun.position.set(sx + SUN_DIR.x * 200, sh + SUN_DIR.y * 200, -sy + SUN_DIR.z * 200); sun.target.position.set(sx, sh, -sy); }
+    PERF.snapSun(sun, SUN_DIR, V3.set(sx, sh, -sy)); }
   sky.position.copy(camera.position); LOOK.U.time.value = performance.now() / 1000 % 3600;
   clock.t = (clock.t + dt * clock.speed) % 24;
   if ((todT += dt) > 1) { todT = 0; applyTime(); window.__hud.label(); }
   window.__walkers(dt, pos.x, pos.y); window.__birds(dt, pos.x, pos.y, now); window.__boats(dt, now / 1000); window.__buses(dt, pos.x, pos.y); window.__traffic(dt, pos.x, pos.y, now / 1000, window.__busList); if (window.__mwTraffic) window.__mwTraffic(dt); window.__lights(dt, now / 1000); window.__busUI(dt); window.__carLOD(pos.x, pos.y); window.__people(dt, pos.x, pos.y, now / 1000); window.__rideUI(dt); window.__weather(dt, now / 1000); audioTick(dt);
   if (window.__run) window.__run.tick(dt, now / 1000);
+  PERF.update(scene, camera, sun.target.position.x, sun.target.position.z); PERF.adapt(renderer, rawMs, resize);
   renderer.render(scene, camera);
   if (window.__cineGrab) { const f = window.__cineGrab; window.__cineGrab = null; try { f(renderer.domElement); } catch (e) { } } // intro: copy the frame for a crossfade
   if ((signT += dt) > .15) { signT = 0; updateSign(); drawMini(); }
@@ -3175,8 +3185,9 @@ window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, rid
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, pushOutOfVehicles, traffic, segHit, streetAt, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=35'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
-try { const ow = await import('./openworld.js?v=35'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+try { const mod = await import('./missions.js?v=36'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const ow = await import('./openworld.js?v=36'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+PERF.finalize(scene); PERF.startAdapt(renderer); window.__perf = PERF;
 go.disabled = false; go.textContent = '🚶 Fri promenad';
 go.focus();
 }

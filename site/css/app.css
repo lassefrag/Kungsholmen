@@ -41,3 +41,4 @@ canvas#c{touch-action:none;position:fixed;inset:0;width:100%;height:100%;display
 #stick i{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:var(--paper);box-shadow:0 4px 10px rgba(0,0,0,.2)}
 .touch #help{display:none!important}
 @media(max-width:600px){#card h1{font-size:38px}#mini{width:112px;height:112px}#sign b{font-size:17px}#bigbox{padding:10px}.bh b{font-size:17px}}
+@media (min-width:701px) and (max-width:1050px){#help{max-width:calc(100vw - 300px)}}
