@@ -67,9 +67,18 @@ export function windowTextures(aniso) {
     for (const [a, w] of [[12, 112], [132, 112]]) { T.sash({ rect: [a, 64, w, 150] }); T.glass({ rect: [a + 5, 69, w - 10, 140] }); T.sash({ rect: [a, 96, w, 4] }); } });
   make('office', T => { T.shade({ rect: [0, 54, N, 6] }, .2); T.glass({ rect: [0, 60, N, 124] }); for (const u of [0, 64, 128, 192]) T.keep({ rect: [u - 3, 60, 6, 124] }, '#aeb6bb'); T.keep({ rect: [0, 57, N, 5] }, '#aeb6bb'); T.keep({ rect: [0, 182, N, 6] }, '#c3c9cc'); T.shade({ rect: [0, 188, N, 6] }, .14); for (const u of [126]) T.shade({ rect: [u, 0, 2.5, 54] }, .12), T.shade({ rect: [u, 194, 2.5, 62] }, .12); });
   make('hut', T => { for (let u = 0; u < N; u += 16) T.shade({ rect: [u, 0, 2.5, N] }, .16); T.trim({ rect: [82, 72, 92, 96] }, '#fbf8ef', 255); casement(T, 90, 80, 76, 80, { bars: [.5] }); });
+  // houses from the 2000s: tall windows cut straight into the wall, in an uneven rhythm; and office grids with deep piers
+  const slot = (T, a, b, w, h, cols = 1) => { T.shade({ rect: [a - 3, b - 3, w + 6, h + 6] }, .2, '25,25,30'); T.sash({ rect: [a, b, w, h] }); T.glass({ rect: [a + 5, b + 5, w - 10, h - 10] }); for (let i = 1; i < cols; i++) T.sash({ rect: [a + w * i / cols - 2.5, b, 5, h] }); T.shade({ rect: [a, b, w, 9] }, .3, '20,20,25'); T.trim({ rect: [a - 2, b + h, w + 4, 4] }, '#b9bcbd', 230); };
+  const joints = T => { T.shade({ rect: [0, 252, N, 2.5] }, .1); };
+  make('modA', T => { joints(T); slot(T, 22, 50, 58, 166); slot(T, 142, 74, 92, 104, 2); });
+  make('modB', T => { joints(T); slot(T, 26, 78, 84, 100, 2); slot(T, 152, 44, 74, 176, 2); });
+  make('grid', T => { T.shade({ rect: [0, 224, N, 4] }, .16); for (const u of [10, 95, 180]) { T.shade({ rect: [u - 3, 26, 72, 196] }, .22, '25,25,30'); T.keep({ rect: [u, 28, 66, 192] }, '#3b4247'); T.glass({ rect: [u + 4, 32, 58, 140] }); T.keep({ rect: [u + 4, 176, 58, 40] }, '#59646b'); T.shade({ rect: [u, 28, 66, 12] }, .3, '20,20,25'); T.shade({ rect: [u, 28, 8, 192] }, .22, '20,20,25'); } });
+  // shop fronts under vaults: round-headed openings in a rusticated ground floor
+  make('shopV', T => { courses(T, 12, 224, 27, .16, true); T.light({ rect: [0, 0, N, 8] }, .3); T.shade({ rect: [0, 8, N, 5] }, .25); for (const a of [14, 142]) { T.trim({ arch: [a - 7, 42, 114, 180] }, '#d9d2c4', 60); T.shade({ arch: [a - 2, 47, 104, 175] }, .3); T.sash({ arch: [a, 50, 100, 172] }); T.glass({ arch: [a + 6, 56, 88, 160] }); T.sash({ rect: [a, 98, 100, 7] }); T.sash({ rect: [a + 46.5, 104, 6, 116] }); T.shade({ arch: [a, 50, 100, 16, 50] }, .2, '20,20,25'); } base(T, 226); });
   const bricks = T => { const r = i => { const v = Math.sin(i * 91.7) * 4375.5; return v - Math.floor(v); }; let i = 0; for (let v = 0, k = 0; v < N; v += 8, k++) for (let u = (k % 2) * -8; u < N; u += 16, i++) { const q = r(((u + N) % N) / 8 + k * 37); T.shade({ rect: [u, v, 16, 8] }, q * .16, '60,25,15'); } for (let v = 0; v < N; v += 8) T.light({ rect: [0, v, N, 1.3] }, .3); for (let v = 0, k = 0; v < N; v += 8, k++) for (let u = (k % 2) * 8; u < N; u += 16) T.light({ rect: [u, v, 1.3, 8] }, .26); };
   make('tbrick', T => { bricks(T); T.shade({ rect: [72, 46, 112, 14] }, .22, '70,25,15'); casement(T, 78, 58, 100, 138, { transom: .33 }); sill(T, 74, 196, 108); });
   make('tbrickA', T => { bricks(T); T.shade({ arch: [68, 30, 120, 60] }, .24, '70,25,15'); casement(T, 78, 40, 100, 158, { arch: 1, transom: .36 }); sill(T, 74, 198, 108); });
+  make('tbrickM', T => { bricks(T); slot(T, 26, 72, 80, 110, 2); slot(T, 150, 46, 66, 172); });
   return OUT;
 }
 // flower boxes, advent stars and candle bridges: one shared picture, placed by the shader in some windows only
@@ -91,12 +100,12 @@ const WPV = sh => { if (!sh.vertexShader.includes('vLW')) sh.vertexShader = 'var
 
 // ---------- walls. aE = height above the ground, distance below the eaves, house seed, 1 where a storey band runs along the bottom
 export function facade(m, kind) {
-  EX = EX || extras(); const mask = m.map && m.map.userData && m.map.userData.mask, flowers = /^town|^funkis$|^tbrick/.test(kind), shop = kind === 'shop';
-  return chain(m, 'fac' + (mask ? 'M' : '') + (flowers ? 'F' : '') + (shop ? 'S' : '') + (/^(plinth|granite|classicBase|shop)$/.test(kind) ? 'G' : ''), sh => {
+  EX = EX || extras(); const mask = m.map && m.map.userData && m.map.userData.mask, flowers = /^town|^funkis$|^tbrickA?$/.test(kind), shop = kind === 'shop' || kind === 'shopV';
+  return chain(m, 'fac' + (mask ? 'M' : '') + (flowers ? 'F' : '') + (shop ? 'S' : '') + (/^(plinth|granite|classicBase|shopV?)$/.test(kind) ? 'G' : ''), sh => {
     share(sh); if (mask) { sh.uniforms.uMask = { value: mask }; sh.uniforms.uEx = { value: EX }; }
     WPV(sh);
     sh.vertexShader = 'attribute vec4 aE; varying vec4 vE; flat varying float vS;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvE = aE; vS = aE.z;');
-    if (/^(plinth|granite|classicBase|shop)$/.test(kind)) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, mUV());');
+    if (/^(plinth|granite|classicBase|shopV?)$/.test(kind)) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', 'diffuseColor *= texture2D(map, mUV());');
     else sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', mask ? 'diffuseColor *= texture2D(map, vMapUv);' : '#include <map_fragment>');
     sh.fragmentShader = 'varying vec3 vLW; varying vec4 vE; flat varying float vS;\n' + (mask ? 'uniform sampler2D uMask, uEx;\n' : '') + SHARE + NOISE + 'float gGlass = 0., gLit = 0.; vec3 gEx = vec3(0.); float gH = 0.;\n' + sh.fragmentShader
       .replace('#include <color_fragment>', `
@@ -139,7 +148,7 @@ export function facade(m, kind) {
       ` : 'diffuseColor.rgb *= wallC;') + `
       diffuseColor.rgb *= mix(.66, 1., smoothstep(-.1, 1.7, vE.x)) * mix(.74, 1., smoothstep(.0, 1.1, vE.y)); // contact shade at the pavement and under the eaves
       `)
-      .replace('void main() {', (mask ? 'vec2 vMapUvSafe(){ return vMapUv; }\nvec2 mUV(){ return ' + (/^(plinth|granite|classicBase|shop)$/.test(kind) ? 'vec2(vMapUv.x, max(vMapUv.y, .03))' : 'vMapUv') + '; }' : 'vec2 vMapUvSafe(){ return vec2(.5); }') + '\nvoid main() {')
+      .replace('void main() {', (mask ? 'vec2 vMapUvSafe(){ return vMapUv; }\nvec2 mUV(){ return ' + (/^(plinth|granite|classicBase|shopV?)$/.test(kind) ? 'vec2(vMapUv.x, max(vMapUv.y, .03))' : 'vMapUv') + '; }' : 'vec2 vMapUvSafe(){ return vec2(.5); }') + '\nvoid main() {')
       .replace('#include <opaque_fragment>', (mask ? `
       { vec3 wn = inverseTransformDirection(normal, viewMatrix), V = normalize(vLW - cameraPosition);
         vec3 rr = reflect(V, normalize(wn + vec3(gH - .5, (h21(cell + 3.) - .5) * .8, fract(gH * 9.) - .5) * .07));
