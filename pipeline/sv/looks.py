@@ -65,6 +65,8 @@ def look_of(rs, b):
     if rf == 'mansard': o['rf'] = 'mansard'; o['dorm'] = bool(vote(rs, 'dormers', False))
     elif rf == 'flat': o['rs'] = 'flat'
     if vote(rs, 'arched_windows') in ('many', 'top floor') and o.get('up') in ('funkis', 'townB'): o['up'] = 'townA'
+    fr = vote(rs, 'window_frames')
+    if fr in ('white', 'brown', 'green', 'grey', 'black'): o['fr'] = fr
     if o.get('mt') == 'brick' and vote(rs, 'arched_windows') in ('many', 'top floor'): o['aw2'] = 1
     return o
 

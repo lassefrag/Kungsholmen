@@ -1,12 +1,12 @@
 // Kungsholmen: the world (city, people, traffic, buses, time of day, seasons, input, camera).
 // Loaded by index.html; the party run lives in missions.js, characters in characters.js, music in music.js.
 import * as THREE from 'three';
-import * as LOOK from './look.js?v=36';
-import * as PERF from './perf.js?v=36';
+import * as LOOK from './look.js?v=37';
+import * as PERF from './perf.js?v=37';
 import { GLTFLoader } from '../lib/GLTFLoader.js';
 import * as SkeletonUtils from '../utils/SkeletonUtils.js';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initCharacters } from './characters.js?v=36';
+import { initCharacters } from './characters.js?v=37';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -158,7 +158,7 @@ const GROUND_PAL = {
 const groundCanvas = document.createElement('canvas'); groundCanvas.width = Math.ceil((W1 - W0) * GS); groundCanvas.height = Math.ceil((N1 - N0) * GS);
 const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = aniso;
 const GMASK = {}; // aerial-photo ground cover masks, loaded after the first paint
-if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=36'; } }
+if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=37'; } }
 function drawGround() {
   const c = groundCanvas, x = c.getContext('2d'), pal = GROUND_PAL[season.s];
   x.clearRect(0, 0, c.width, c.height);
@@ -520,7 +520,7 @@ for (const b of D.buildings) {
   if (tower) st = 4;
   let wc, rc, upper, splitOK = true, edgeTex = null, edgeCol = null, plansO = null, riseO = null, dormerC = null, flatTall = false, awnC = null, corniceC = null;
   if (b.c) { try { wc = b.c[0] === '#' ? col(b.c) : col(b.c).lerp(WHITE, TS ? .4 : .22); } catch (e) { } } // '#' colours are hand-picked from photos: keep them as they are
-  if (b.svc && wc && b.mt !== 'brick') { // colours read off Street View came mostly from facades in shade: give the grey ones their warmth and light back
+  if (b.svc === 1 && wc && b.mt !== 'brick') { // colours read off Street View came mostly from facades in shade: give the grey ones their warmth and light back
     const lift = c => { const q = c.getHSL({}, THREE.SRGBColorSpace), g = Math.max(0, 1 - q.s / .2); q.h += ((.095 - q.h + 1.5) % 1 - .5) * g * .8; q.s = Math.max(q.s, .17 * g + q.s * (1 - g)); q.l = Math.min(.93, q.l * (.82 - .22 * g) + .145 + .16 * g); return c.setHSL(q.h, q.s, q.l, THREE.SRGBColorSpace); };
     lift(wc); if (b.fc) for (const f of b.fc) if (!f.col) f.col = lift(col(f[3])); }
   if (b.rc) { try { rc = TS ? roofTag(b.rc) : col(b.rc); } catch (e) { } }
@@ -538,12 +538,13 @@ for (const b of D.buildings) {
   if (st === 4 && !L) wc = b.c ? (b.svc ? wc : wc.clone().lerp(WHITE, .3)) : col(pick(PAL[4], s));
   if (!rc) rc = col(pick(ROOF[sk], s * 13 + 5));
   if (!upper) upper = st === 0 ? (hash(s * 3) < .55 ? 'townA' : 'townB') : st === 1 ? 'funkis' : st === 2 ? (b.k === 1 ? 'office' : 'funkis') : st === 3 ? 'hut' : 'brick';
-  if (!L && b.up && TEX[b.up]) upper = b.up; // window style read off Street View
+  if (!L && b.up && TEX[b.up] && !(b.up === 'office' && b.mt === 'brick' && b.h < 36)) upper = b.up; // window style read off Street View
   if (!L && b.mt === 'brick' && upper !== 'office') upper = b.up === 'townB' || b.aw2 ? 'tbrickA' : 'tbrick';
   if (b.aw) awnC = col(b.aw);
   if (b.rf === 'mansard' && !L && !b.rr) { plansO = [[1.3, 0]]; riseO = 3.2; }
   const plinthTex = L === 'landsting' ? 'classicBase' : b.pl === 1 ? 'granite' : 'plinth';
-  const sd01 = (.02 + .96 * hash(s * 17 + 3)) * (b.k === 1 ? -1 : 1); // negative: public buildings and offices, no flower boxes
+  let sd0 = .02 + .96 * hash(s * 17 + 3); if (b.fr) { const [f0, f1] = { white: [0, .42], brown: [.42, .58], green: [.58, .7], black: [.42, .58], grey: [.8, .9] }[b.fr] || [0, 1], fw = (sd0 * 7.31) % 1, sg = b.k === 1 ? -1 : 1; sd0 = (Math.floor(sd0 * 6) + (sg < 0 ? 1 - (f0 + (f1 - f0) * (.2 + .6 * fw)) : f0 + (f1 - f0) * (.2 + .6 * fw))) / 7.31; } // sash colour read off Street View, see look.js
+  const sd01 = sd0 * (b.k === 1 ? -1 : 1); // negative: public buildings and offices, no flower boxes
   let ei = 0;
   rings.forEach((r, j) => {
     let u = 0;
@@ -560,8 +561,8 @@ for (const b of D.buildings) {
       if (st_ < 0 && b.gf === 'shops' && j === 0 && len > 4 && lv >= 2 && nearCar((a[0] + c[0]) / 2 + nx * 2, (a[1] + c[1]) / 2 + ny * 2, 9)) st_ = .5; // shop fronts seen on Street View
       const split = ((st === 0 && lv >= 2) && splitOK && b.pl !== 0) || st_ >= 0 || (b.pl >= 1 && lv >= 2 && !L);
       if (split) {
-        const kd = Math.max(0, Math.round((base - (ya + yc) / 2 - .4) / fh)), bE = base - kd * fh, g1 = bE + fh; // on a slope the ground floor steps down with the street
-        wall(st_ >= 0 ? wallGeo.shop : wallGeo[plinthTex], a, c, ya, yc, g1, u0, u1, (ya - bE) / fh, (yc - bE) / fh, 1, st_ >= 0 ? WHITE : plinthC.clone().multiplyScalar(.95), st_ >= 0 ? WHITE : plinthC, -.4, top - g1, sd01);
+        const gm = (ya + yc) / 2, kx = (base - gm) / fh, kd = Math.max(0, Math.ceil(kx - .7)), g1 = base - kd * fh + fh, bE = kx > -.3 ? gm : base, fE = Math.max(fh * .6, g1 - bE); // on a slope the ground floor steps down with the street
+        wall(st_ >= 0 ? wallGeo.shop : wallGeo[plinthTex], a, c, ya, yc, g1, u0, u1, (ya - bE) / fE, (yc - bE) / fE, 1, st_ >= 0 ? WHITE : plinthC.clone().multiplyScalar(.95), st_ >= 0 ? WHITE : plinthC, -.4, top - g1, sd01);
         wall(wallGeo[tx], a, c, g1, g1, top, u0, u1, 0, 0, lv - 1 + kd, dark, ew, fh, 0, sd01, 1);
         if (st_ >= 0) {
           const ex = (c[0] - a[0]) / len, ey = (c[1] - a[1]) / len, wdt = Math.min(len - .5, 7), t = Math.max(wdt / 2 / len, Math.min(1 - wdt / 2 / len, st_));
@@ -3185,9 +3186,9 @@ window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, rid
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, pushOutOfVehicles, traffic, segHit, streetAt, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=36'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
-try { const ow = await import('./openworld.js?v=36'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
-PERF.finalize(scene); PERF.startAdapt(renderer); window.__perf = PERF;
+try { const mod = await import('./missions.js?v=37'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const ow = await import('./openworld.js?v=37'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+PERF.finalize(scene); PERF.startAdapt(renderer); await PERF.warm(renderer, scene, camera); window.__perf = PERF;
 go.disabled = false; go.textContent = '🚶 Fri promenad';
 go.focus();
 }

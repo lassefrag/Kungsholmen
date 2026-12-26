@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 
 const TILE = 260, ITILE = 90, NEAR = 125;
-const packs = []; let ready = false;
+const packs = [], tiles = []; let ready = false;
 
 function splitMesh(m) {
   const g = m.geometry, pos = g.attributes.position, idx = g.index ? g.index.array : null, n = (idx ? idx.length : pos.count) / 3 | 0, P = pos.array;
@@ -26,8 +26,8 @@ function splitMesh(m) {
       q.setAttribute(nm, new THREE.BufferAttribute(dst, s, at.normalized)); }
     q.computeBoundingSphere(); return q; });
   m.geometry = geos[0]; m.frustumCulled = true;
-  for (let i = 1; i < geos.length; i++) { const c = new THREE.Mesh(geos[i], m.material); c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; c.renderOrder = m.renderOrder; m.add(c); }
-  g.dispose();
+  for (let i = 1; i < geos.length; i++) { const c = new THREE.Mesh(geos[i], m.material); c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; c.renderOrder = m.renderOrder; m.add(c); tiles.push(c); }
+  tiles.push(m); g.dispose();
 }
 
 class Pack {
@@ -68,6 +68,17 @@ export function finalize(scene) {
 export function update(scene, camera, px, pz) {
   if (!ready) return; camera.updateMatrixWorld(); PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); F.setFromProjectionMatrix(PV);
   const e = camera.matrixWorld.elements, far = scene.fog ? scene.fog.far + 60 : camera.far; for (const p of packs) p.update(F, e[12], e[14], px, pz, far);
+}
+
+// while the start screen is up: build every shader and send every tile to the graphics card, so nothing has to wait mid-walk
+export async function warm(renderer, scene, camera) {
+  const T0 = performance.now();
+  try {
+    await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 8000))]);
+    const rt = new THREE.WebGLRenderTarget(4, 4), sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
+    tiles.forEach(t => t.frustumCulled = false); renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null); tiles.forEach(t => t.frustumCulled = true);
+    renderer.shadowMap.autoUpdate = sh; rt.dispose(); window.__warm = Math.round(performance.now() - T0);
+  } catch (e) { console.warn('warm', e); }
 }
 
 // ---------- steady frame rate: if the machine can't keep up, the picture gets slightly softer instead of jerky
