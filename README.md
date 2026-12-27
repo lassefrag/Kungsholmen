@@ -44,3 +44,9 @@ Markhöjdmodell Nedladdning, grid 1+ och Laserdata Nedladdning, skog (skanning 2
 2. `pipeline/lm/heights.py` markhöjder för spelet (4 m-rutnät)
 3. `pipeline/lm/trees.py` träd med höjd och kronradie
 4. `pipeline/prep.py` bygger `site/kungsholmen.json` och använder resultaten ovan (husens höjder via `lm/buildings.py`)
+
+## Nivåer, broar och landmärken (dec 2026)
+- `pipeline/nivaer/` bygger marken i 1 m (`ground.json`), broar och tunnel (`decks.json`), räcken och murar (`rails.json`) och rättar trottoarkanterna. Kör `prep_kerb.py`, `prep_fine.py`, `prep_decks.py`, `prep_rails.py`. Saknas `/tmp/hfin.npy` körs `prep_fine.py` först. `base.json` är den orörda kartan.
+- `pipeline/far/prep_far.py` bygger staden på andra sidan vattnet från OSM-konturer och laserhöjder (`far.json`).
+- `site/js/decks.js` broarna, `site/js/bike.js` cykeln och simningen, `site/js/places/` handbyggda platser. `pipeline/viewer/view.py` visar en plats för sig.
+- `test/playthrough.py [site]` spelar hela rundan och slutar med `finished True`.

@@ -19,7 +19,7 @@ async def main():
         await shot('00_title')
         await pg.evaluate("localStorage.setItem('khr_intro', 'true')")
         await pg.evaluate("document.getElementById('runbtn').click()"); await pg.wait_for_selector('#kintro', timeout=90000); await pg.wait_for_timeout(3000); await pg.mouse.click(300, 300); await pg.wait_for_function('window.__run.setupOpen', timeout=90000); await pg.wait_for_timeout(2500); await pg.fill('#rname', 'Test'); await shot('01_setup')
-        await pg.click('#rstart'); await pg.wait_for_timeout(3300)
+        await pg.evaluate("document.getElementById('rstart').click()"); await pg.wait_for_timeout(3300)
         S = lambda: pg.evaluate("JSON.stringify({done: Object.keys(__rdbg.S.done), money: __rdbg.S.money, t: +__rdbg.S.t.toFixed(1)})")
         async def at(expr):
             p_ = await pg.evaluate(expr); await pg.evaluate(f"__k.teleport({p_[0]},{p_[1]})"); await pg.wait_for_timeout(2200)
@@ -49,7 +49,7 @@ async def main():
         await shot('05_gates'); print('run', await S())
         print('van', await at("__rdbg.VAN.back"), await pg.evaluate("JSON.stringify({back: __rdbg.VAN.back, pos: [__k.pos.x, __k.pos.y], lock: __rdbg.byId.box.lock(), frozen: __rdbg.S.frozen, mod: !!__rdbg.MOD, ride: [!!__k.ride.on, !!__k.ride.voi, !!__k.ride.bus, !!__k.ride.taxi]})")); await pg.keyboard.press('Space'); await pg.wait_for_timeout(500); await shot('06_box')
         br = await pg.evaluate("__rdbg.bridge")
-        await pg.evaluate(f"__k.pos.x={br['x']+br['dx']*57}; __k.pos.y={br['y']+br['dy']*57}"); await pg.keyboard.down('KeyW'); await pg.wait_for_timeout(2500); await pg.keyboard.up('KeyW'); await pg.wait_for_timeout(3500)
+        await pg.evaluate("(()=>{const K=window.__ctx,b=__rdbg.bridge,q=K.DK.at(b.x+b.dx*90,b.y+b.dy*90).find(e=>e.d===b.d);__k.pos.x=b.x+b.dx*90;__k.pos.y=b.y+b.dy*90;K.setLvl(q.d,q.z+.06);K.setYaw(Math.atan2(-b.dx,b.dy))})()"); await pg.keyboard.down("KeyW"); await pg.wait_for_timeout(60000); await pg.keyboard.up('KeyW'); await pg.wait_for_timeout(3500)
         await shot('07_finish'); fin = await pg.evaluate("!!(__rdbg.S && __rdbg.S.finished)"); print('finished', fin, await S())
         await b.close()
     srv.terminate()

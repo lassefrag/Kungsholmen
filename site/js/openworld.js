@@ -1,7 +1,7 @@
 // Kungsholmen as a small open world, outside the timed run: drive the parked cars, walk into cafés and shops,
 // take photos, hunt for postcards, earn money with small jobs and do what the season offers.
 // Everything here stays out of the way while the party run is on.
-import * as LOOK from './look.js?v=62';
+import * as LOOK from './look.js?v=63';
 export async function init(K) {
   const T0 = performance.now();
   const { THREE, scene, camera, pos, player, ride, keys, hAt, col, CAR_TYPES, carDetMat, collide, findFree, audio, M4, Q4, V3, S3, Y_UP } = K;
@@ -47,7 +47,11 @@ export async function init(K) {
     engine.g = a.createGain(); engine.g.gain.value = 0; engine.o.connect(engine.f).connect(engine.g).connect(audio.master); engine.o.start();
   };
   const engineOff = () => { if (!engine.o) return; const a = audio.ctx; engine.g.gain.setTargetAtTime(0, a.currentTime, .08); const o = engine.o; setTimeout(() => { try { o.stop(); } catch (e) { } }, 400); engine.o = null; };
-  const horn = () => { tone(392, 0, .35, 'square', .05); tone(494, 0, .35, 'square', .04); };
+  let hornN = null; // two reeds a third apart through a bell-shaped filter, for as long as you hold the button
+  const hornOn = () => { const a = audio.ctx; if (!a || hornN) return; if (a.state === 'suspended') a.resume(); const t = a.currentTime, g = a.createGain(), f = a.createBiquadFilter(), pk = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2600; pk.type = 'peaking'; pk.frequency.value = 1150; pk.gain.value = 9; pk.Q.value = 1.1; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.17, t + .018); f.connect(pk).connect(g).connect(audio.master || a.destination);
+    const os = [408, 411, 512, 515].map((q, i) => { const o = a.createOscillator(); o.type = i % 2 ? 'square' : 'sawtooth'; o.frequency.setValueAtTime(q * .97, t); o.frequency.linearRampToValueAtTime(q, t + .03); const og = a.createGain(); og.gain.value = .3; o.connect(og).connect(f); o.start(); return o; }); hornN = { g, os, t0: t }; };
+  const hornOff = () => { if (!hornN) return; const a = audio.ctx, h = hornN, t = Math.max(a.currentTime, h.t0 + .16); hornN = null; h.g.gain.setValueAtTime(.17, t); h.g.gain.linearRampToValueAtTime(0, t + .05); h.os.forEach(o => o.stop(t + .08)); };
+  OW.horn = ms => { hornOn(); setTimeout(hornOff, ms || 300); };
   const thud = () => { tone(90, 0, .2, 'triangle', .12); tone(60, .02, .25, 'sine', .1); };
   const dirOf = h => [Math.sin(h), Math.cos(h)];
 
@@ -100,7 +104,8 @@ export async function init(K) {
     const pc = nearCar(); if (!pc) return false;
     enterCar(pc); return true;
   };
-  addEventListener('keydown', e => { if (e.code === 'KeyB' && car.on && !e.repeat) horn(); });
+  addEventListener('keydown', e => { if (e.code === 'KeyB' && car.on && !e.repeat) { hornOn(); K.scare && K.scare(); } });
+  addEventListener('keyup', e => { if (e.code === 'KeyB') hornOff(); }); addEventListener('blur', hornOff);
 
   function driveStep(dt, mx, my, wantRun) {
     const c = car.on, vmax = wantRun ? 26 : 18;
@@ -117,17 +122,18 @@ export async function init(K) {
     let hit = 0;
     for (let k = 0; k < n; k++) {
       const [fx, fy] = dirOf(c.h);
-      pos.x += fx * dist / n; pos.y += fy * dist / n;
+      const px0 = pos.x, py0 = pos.y; pos.x += fx * dist / n; pos.y += fy * dist / n;
       let bx = 0, by = 0, bl = 0;
       for (const o of offs) {
         const q = { x: pos.x + fx * o, y: pos.y + fy * o }, x0 = q.x, y0 = q.y;
-        collide(q, r); K.pushOutOfVehicles(q, r);
+        collide(q, r); if (!K.getLvl()) K.pushOutOfVehicles(q, r);
         const dx = q.x - x0, dy = q.y - y0, l = Math.hypot(dx, dy);
         if (l > bl) { bl = l; bx = dx; by = dy; }
       }
       if (bl > .005) {
         pos.x += bx; pos.y += by; hit = Math.max(hit, -(bx * fx + by * fy) / bl * Math.sign(c.v));
       }
+      if (!K.tryStep(px0, py0, true)) hit = Math.max(hit, .5);
     }
     if (hit > .45 && sp > 3) { // head-on into something: a soft bounce
       if (sp > 7 && c.bump <= 0) { thud(); c.bump = .5; }
@@ -135,7 +141,7 @@ export async function init(K) {
     } else if (hit > .1) c.v *= Math.max(0, 1 - 2.5 * dt);
     if (c.bump > 0) c.bump -= dt;
     // the car body: heading plus a tilt that follows the slope
-    const [fx, fy] = dirOf(c.h), hf = hAt(pos.x + fx * c.L * .4, pos.y + fy * c.L * .4), hb = hAt(pos.x - fx * c.L * .4, pos.y - fy * c.L * .4);
+    const [fx, fy] = dirOf(c.h), hc = K.settle(), hf = K.LV.surf(pos.x + fx * c.L * .4, pos.y + fy * c.L * .4, hc + .3).z, hb = K.LV.surf(pos.x - fx * c.L * .4, pos.y - fy * c.L * .4, hc + .3).z;
     c.g.position.set(pos.x, (hf + hb) / 2, -pos.y); c.g.rotation.y = Math.PI - c.h; c.g.rotation.x = -Math.atan2(hf - hb, c.L * .8);
     // camera swings in behind
     let dy = -c.h - K.getYaw(); dy = Math.atan2(Math.sin(dy), Math.cos(dy));
@@ -258,7 +264,7 @@ export async function init(K) {
     for (const [gg, cf] of parts) B.parts.push([gg.rotateY(Math.PI - a).translate(x, 0, -y), cf]);
     const ax = Math.abs(Math.sin(a)) > .5; B.solid(x, y, ax ? .85 : w, ax ? w : .85);
     const fx = Math.sin(a), fy = Math.cos(a), seats = [];
-    for (let i = 0; i < Math.max(1, Math.round(w / .8) - (w > 1.7 ? 1 : 0)); i++) { const o = (i - (Math.max(1, Math.round(w / .8) - (w > 1.7 ? 1 : 0)) - 1) / 2) * .75; seats.push({ x: x + fy * o + fx * .1, y: y - fx * o + fy * .1, a, h: .46 }); }
+    for (let i = 0; i < Math.max(1, Math.round(w / .8) - (w > 1.7 ? 1 : 0)); i++) { const o = (i - (Math.max(1, Math.round(w / .8) - (w > 1.7 ? 1 : 0)) - 1) / 2) * .75; seats.push({ x: x + fy * o + fx * .1, y: y - fx * o + fy * .1, sx: x + fy * o + fx * .02, sy: y - fx * o + fy * .02, a, h: .46 }); }
     return seats;
   };
   const plant = (B, x, y, s = 1) => { B.cyl(x, y, .2 * s, .15 * s, .4 * s, 0, '#b0653f', 10); for (let i = 0; i < 5; i++) B.ball(x + Math.cos(i * 1.3) * .14 * s, y + Math.sin(i * 1.3) * .14 * s, (.6 + (i % 3) * .2) * s, .22 * s, i % 2 ? '#4f7f45' : '#3f6d3a'); B.solid(x, y, .4 * s, .4 * s); };
@@ -420,7 +426,8 @@ export async function init(K) {
   }
   function goIn(door) {
     const R = roomOf(door.kind); if (door.x !== undefined) shootStreet(door); else OUTV.uStOn.value = 0; OW.room = R; let real = showWalk(R, true); const W = WALK[door.kind];
-    const back = { x: pos.x, y: pos.y, yaw: K.getYaw(), dist: K.getDist() };
+    const okP = Number.isFinite(pos.x) && K.pip(K.shore, pos.x, pos.y), bp = okP ? [pos.x, pos.y] : findFree(door.x || 0, door.y || 0); // the spot on the pavement you come back to
+    const back = { x: bp[0], y: bp[1], yaw: K.getYaw(), dist: K.getDist() };
     pos.x = R.ox; pos.y = R.oy - R.d / 2 + 1; window.__indoor = true; window.__k.setTime(K.clock.t); K.setHeading(0); K.setYaw(0); K.setPitch(real ? .16 : .78); K.setDist(real ? 3.4 : Math.max(9, R.w * .85)); K.snap();
     hideMap(true); UI.toast(`${door.icon} ${door.kind === 'wilmer' ? 'Välkommen till Wilmer!' : door.name}`);
     const R0 = R; let camWant = 3.4, camSet = K.getDist();
@@ -432,14 +439,16 @@ export async function init(K) {
         if (real) { streetLight(); const cp = K.camera.position, inside = -cp.z > R.oy - R.d / 2 + .15; if (W.front) W.front.visible = inside; if (W.glass) W.glass.visible = inside; if (W.ceiling) W.ceiling.visible = cp.y < FH + 3.1; { // the camera stays in the room: closer to you when there is a wall or a shelf behind
             if (Math.abs(K.getDist() - camSet) > .01) camWant = Math.max(1.6, Math.min(4.6, K.getDist())); const yw = K.getYaw(), cs = Math.cos(K.getPitch ? K.getPitch() : .2), vx = Math.sin(yw) * cs, vy = -Math.cos(yw) * cs, lx = pos.x - R.ox, ly = pos.y - R.oy; let m = camWant;
             if (vx > .01) m = Math.min(m, (R.w / 2 - .4 - lx) / vx); if (vx < -.01) m = Math.min(m, (-R.w / 2 + .4 - lx) / vx); if (vy > .01) m = Math.min(m, (R.d / 2 - .8 - ly) / vy); if (vy < -.01) m = Math.min(m, Math.max((-R.d / 2 + .3 - ly) / vy, ly < -R.d / 2 + 2.2 ? 3.4 : 0)); camSet = Math.max(1.15, m); K.setDist(camSet); } if (K.getPitch) K.setPitch(Math.min(.42, K.getPitch())); myBlob.position.set(pos.x, FH + .113, -pos.y); }
-        if (sit) { if (Math.hypot(mx, my) > .4) standUp(); else { pos.x = R.ox + sit.sx; pos.y = R.oy + sit.sy; K.setHeading(sit.a); return true; } }
-        if (pos.y < R.oy - R.d / 2 - .3) leave(); // out through the door
+        if (sit) { if (Math.hypot(mx, my) > .4) standUp(); else { pos.x = R.ox + (sit.sx ?? sit.x); pos.y = R.oy + (sit.sy ?? sit.y); K.setHeading(sit.a); return true; } }
+        if (!Number.isFinite(pos.x + pos.y)) { pos.x = R.ox; pos.y = R.oy - R.d / 2 + 1; }
+        pos.x = Math.max(R.ox - R.w / 2 + .3, Math.min(R.ox + R.w / 2 - .3, pos.x)); pos.y = Math.min(R.oy + R.d / 2 - .3, pos.y);
+        if (pos.y < R.oy - R.d / 2 - .1) { if (Math.abs(pos.x - R.ox) < 1.3) { leave(); return true; } pos.y = R.oy - R.d / 2 + .1; } // out through the door
         return false;
       },
       leave: () => {
         if (sit) standUp(); if (real) showWalk(R, false); window.__indoor = false; window.__k.setTime(K.clock.t); OW.mode = null; OW.room = null; hideMap(false);
         if (basket.length) { basket.length = 0; UI.toast('Du ställde tillbaka korgen'); }
-        pos.x = back.x; pos.y = back.y; K.setYaw(back.yaw); K.setPitch(.32); K.setDist(back.dist); K.snap();
+        pos.x = back.x; pos.y = back.y; K.resetLvl(); K.setYaw(back.yaw); K.setPitch(.32); K.setDist(back.dist); K.snap();
       },
     };
     void R0;
@@ -467,6 +476,10 @@ export async function init(K) {
   // the people inside move a little
   OW.tickers.push(dt => { if (!OW.room) return; for (const a of OW.room.npcs) K.poseAvatar(a.parts, { dt, speed: 0, sit: a.o.sit, sitY: a.o.sitY, idleT: performance.now() / 1000 }); });
   OW.enterRoom = enterRoom; OW.roomOf = roomOf;
+  const ready = {}; // everything a room needs, fetched, built and sent to the graphics card before you open the door
+  const prepare = async kind => { if (ready[kind]) return; ready[kind] = 1; const W = await loadWalk(kind); await new Promise(r => setTimeout(r, 60)); const R = roomOf(kind); if (!W) return; (oldLooks[kind] || []).forEach(o => o.visible = false); try { K.renderer.initTexture(W.g.children.find(o => o.material.map).material.map); await new Promise(r => setTimeout(r, 60)); W.g.visible = true; await K.renderer.compileAsync(W.g, K.camera, scene); } catch (e) { console.warn('prepare', e); } if (!(OW.room === R)) W.g.visible = false; };
+  let prepT = 2.5; const queue = ['cafe', 'bakery', 'wilmer', 'super'];
+  OW.tickers.push(dt => { if ((prepT -= dt) > 0 || !queue.length || inRun() && prepT > -30) return; prepT = 2.5; const d = nearDoor(), i = d && queue.includes(d.kind) ? queue.indexOf(d.kind) : 0; prepare(queue.splice(i, 1)[0]); });
 
   // ================================================================= 3. photo mode, viewpoints and postcards to collect
   const css2 = document.createElement('style');
@@ -852,25 +865,39 @@ export async function init(K) {
   // ---- summer: Smedsuddsbadet, swimming; picnics and barbecues on Rålis
   const BEACH = shoreNear(235, -585);
   OW.BEACH = BEACH;
-  const swimAt = BEACH && { x: BEACH.x + BEACH.nx * 16, y: BEACH.y + BEACH.ny * 16 };
+  // swimming: from any quay, beach or rock on the island while it is summer; Smedsudden, the rocks at Fredhäll and Kristineberg are the real bathing places
+  const FRED = shoreNear(-985, -520), KRISTB = shoreNear(-1010, 790), BATHS = [['Smedsuddsbadet', BEACH], ['Fredhällsklipporna', FRED], ['Kristinebergs strandbad', KRISTB]].filter(q => q[1]);
+  const shoreD = (x, y) => { let b = 1e9, cx = 0, cy = 0; const S = K.shore; for (let i = 0; i < S.length; i++) { const a = S[i], c = S[(i + 1) % S.length]; if (Math.min(a[0], c[0]) - 45 > x || Math.max(a[0], c[0]) + 45 < x || Math.min(a[1], c[1]) - 45 > y || Math.max(a[1], c[1]) + 45 < y) continue; const ex = c[0] - a[0], ey = c[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey || 1))), px = a[0] + ex * t, py = a[1] + ey * t, d = Math.hypot(x - px, y - py); if (d < b) { b = d; cx = px; cy = py; } } return { d: b, x: cx, y: cy }; };
+  const ripT = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); for (const [r, w, a] of [[56, 3, .55], [44, 5, .35], [30, 4, .3]]) { x.strokeStyle = `rgba(255,255,255,${a})`; x.lineWidth = w; x.beginPath(); x.arc(64, 64, r, 0, 7); x.stroke(); } return new THREE.CanvasTexture(c); })();
+  const RIP = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: ripT, transparent: true, depthWrite: false, opacity: 0 })); m.visible = false; m.renderOrder = 3; scene.add(m); return { m, t: 9 }; }); let ripI = 0;
+  const ripple = (x, y, s = 1) => { const r = RIP[ripI++ % RIP.length]; r.t = 0; r.s = s; r.m.position.set(x, .09, -y); r.m.visible = true; };
+  OW.tickers.push(dt => { for (const r of RIP) if (r.m.visible) { r.t += dt; const k = r.t / 1.8; if (k > 1) { r.m.visible = false; continue; } r.m.scale.setScalar((.7 + k * 3.2) * r.s); r.m.material.opacity = (1 - k) * .7; } });
+  const whoosh = (v = .12, d = .5, f0 = 900) => { const a = audio.ctx; if (!a || !audio.on) return; const n = Math.floor(a.sampleRate * d), bf = a.createBuffer(1, n, a.sampleRate), ch = bf.getChannelData(0); for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.2); const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); s.buffer = bf; f.type = 'bandpass'; f.frequency.value = f0; f.Q.value = .7; g.gain.value = v; s.connect(f).connect(g).connect(audio.master); s.start(); };
   let splash = 0;
   function swimGo() {
-    pos.x = BEACH.x + BEACH.nx * 5; pos.y = BEACH.y + BEACH.ny * 5; K.setHeading(Math.atan2(BEACH.nx, BEACH.ny)); UI.toast('🏊 Plask! Simma tillbaka mot stranden för att gå upp.');
-    tone(200, 0, .3, 'triangle', .06);
-    OW.mode = { kind: 'swim', step: (dt, mx, my) => {
-      const yaw = K.getYaw(), fx = -Math.sin(yaw), fy = Math.cos(yaw), ml = Math.hypot(mx, my);
-      if (ml > .05) {
-        const dx = (fx * my + fy * mx) / ml, dy = (fy * my - fx * mx) / ml, sp = 3.2 * Math.min(1, ml);
-        let nx = pos.x + dx * sp * dt, ny = pos.y + dy * sp * dt;
-        if (Math.hypot(nx - swimAt.x, ny - swimAt.y) > 24) { const a = Math.atan2(ny - swimAt.y, nx - swimAt.x); nx = swimAt.x + Math.cos(a) * 24; ny = swimAt.y + Math.sin(a) * 24; }
-        if (K.pip(K.shore, nx, ny)) { OW.mode = null; const [ex, ey] = findFree(nx, ny); pos.x = ex; pos.y = ey; UI.toast('🏖️ Skönt!'); return true; }
-        pos.x = nx; pos.y = ny; K.setHeading(Math.atan2(dx, dy)); K.setSpeed(2.2);
-        if ((splash -= dt) < 0) { splash = .5; tone(500 + Math.random() * 300, 0, .08, 'sine', .015); }
-      } else K.setSpeed(0);
+    const q = shoreD(pos.x, pos.y); let nx = q.x - pos.x, ny = q.y - pos.y; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; const from = { x: pos.x, y: pos.y, h: hAt(pos.x, pos.y) }; let ox = q.x + nx * 4, oy = q.y + ny * 4; for (let k = 0; k < 6 && K.pip(K.shore, ox, oy); k++) { ox += nx * 2; oy += ny * 2; }
+    K.setHeading(Math.atan2(nx, ny)); let jump = 0; const JT = .55 + Math.min(.6, from.h * .09); let v = 0; UI.toast(from.h > 2.2 ? '🤸 Hoppar i!' : '🏊 Plums i! Simma mot land för att gå upp.');
+    OW.mode = { kind: 'swim', leave: () => { OW.mode = null; window.__owSwim = null; }, step: (dt, mx, my) => {
+      if (jump < 1) { jump = Math.min(1, jump + dt / JT); pos.x = from.x + (ox - from.x) * jump; pos.y = from.y + (oy - from.y) * jump; window.__owSwim = { k: 0, v: 0, air: 1 - jump }; if (jump >= 1) { ripple(pos.x, pos.y, 2); ripple(pos.x, pos.y, 1.2); whoosh(.3, .9, 700); } K.setSpeed(0); return true; }
+      const yaw = K.getYaw(), fx = -Math.sin(yaw), fy = Math.cos(yaw), ml = Math.hypot(mx, my), want = ml > .05 ? 2.6 * Math.min(1, ml) * (K.keys && (K.keys.ShiftLeft || K.keys.ShiftRight) ? 1.6 : 1) : 0; v += (want - v) * Math.min(1, dt * 2.2);
+      if (ml > .05) { const a = Math.atan2((fx * my + fy * mx) / ml, (fy * my - fx * mx) / ml); let dh = a - K.getHeading(); dh = Math.atan2(Math.sin(dh), Math.cos(dh)); K.setHeading(K.getHeading() + dh * Math.min(1, dt * 3.5)); }
+      const h = K.getHeading(), tx = pos.x + Math.sin(h) * v * dt, ty = pos.y + Math.cos(h) * v * dt, s = shoreD(tx, ty);
+      if (K.pip(K.shore, tx, ty)) { const ix = s.x + Math.sin(h) * 2.5, iy = s.y + Math.cos(h) * 2.5; if (hAt(ix, iy) < 2.4 || BATHS.some(b => Math.hypot(b[1].x - tx, b[1].y - ty) < 60)) { climb(ix, iy); return true; } v = 0; }
+      else if (s.d < 42) { pos.x = tx; pos.y = ty; } else v *= .5; // no further out than this: there are boats
+      window.__owSwim = { k: Math.min(1, v / 1.4), v }; K.setSpeed(0);
+      if ((splash -= dt * (v > .3 ? 1 : .35)) < 0) { splash = .55; ripple(pos.x, pos.y, v > .3 ? 1 : .8); if (v > .3) whoosh(.035, .25, 1300); }
       return true;
-    }, ground: () => -.9 };
+    }, ground: () => { const z = window.__owSwim; return z && z.air ? from.h * z.air - 1.3 * (1 - z.air) + Math.sin(z.air * Math.PI) * 1.1 : -1.32 + (z ? z.k : 0) * 1.2 + Math.sin(performance.now() / 620) * .04; } };
   }
-  actions.push(() => (seasonNow() === 'sommar' && BEACH && !OW.mode && !car.on && !ride.on && !ride.voi && Math.hypot(BEACH.x - pos.x, BEACH.y - pos.y) < 12) ? { text: '🏊 Bada (Space)', go: swimGo } : null);
+  const climb = (x, y) => { OW.mode = null; window.__owSwim = null; const [ex, ey] = findFree(x, y); pos.x = ex; pos.y = ey; K.resetLvl(); K.snap(); whoosh(.12, .5, 900); UI.toast('🏖️ Skönt!'); };
+  actions.push(() => OW.mode && OW.mode.kind === 'swim' && window.__owSwim && !window.__owSwim.air && shoreD(pos.x, pos.y).d < 5 ? { text: '🪜 Kliv upp (Space)', go: () => { const s = shoreD(pos.x, pos.y), l = Math.hypot(s.x - pos.x, s.y - pos.y) || 1; climb(s.x + (s.x - pos.x) / l * 2.5, s.y + (s.y - pos.y) / l * 2.5); } } : null);
+  let bathT = 0, bathOK = null;
+  actions.push(() => { if (seasonNow() !== 'sommar' || OW.mode || car.on || ride.on || ride.voi || ride.carry.box || inRun() || K.getLvl()) return null; const now = performance.now(); if (now - bathT > 250) { bathT = now; const s = shoreD(pos.x, pos.y), h = hAt(pos.x, pos.y), b = BATHS.find(q => Math.hypot(q[1].x - pos.x, q[1].y - pos.y) < 45); bathOK = s.d < (b ? 9 : 3.2) && h < (b ? 9 : 4) ? { h, b } : null; } return bathOK ? { text: bathOK.h > 2.4 ? '🤸 Hoppa i vattnet (Space)' : '🏊 Bada (Space)', go: swimGo } : null; });
+  // others are bathing too, and lie on the rocks
+  for (const [name, B] of BATHS) addLazy('sommar', B.x, B.y, () => { const p = [], tx = -B.ny, ty = B.nx;
+    for (let i = 0; i < 4; i++) { const c = [B.x + B.nx * (13 + i * 3) + tx * (i - 1.5) * 8, B.y + B.ny * (13 + i * 3) + ty * (i - 1.5) * 8]; addPerson(LOOKS[(i + 1) % LOOKS.length], 'sommar', (av, dt, t) => { const a = t * .16 * (i % 2 ? 1 : -1) + i * 2, sw = i !== 2, r = sw ? 5 : .2; av.g.position.set(c[0] + Math.cos(a) * r, sw ? -.12 : -1.34 + Math.sin(t * 1.7 + i) * .05, -(c[1] + Math.sin(a) * r)); const d = i % 2 ? 1 : -1; av.g.rotation.y = Math.PI - Math.atan2(-Math.sin(a) * d, Math.cos(a) * d); K.poseAvatar(av.parts, { dt, speed: 0, swim: { k: sw ? 1 : 0, v: sw ? 1 : 0 } }); }, c[0], c[1]); }
+    if (name === 'Fredhällsklipporna' || name === 'Kristinebergs strandbad') for (let i = 0; i < 7; i++) { const u = (i - 3) * 5 + (i % 2) * 2, w = 6 + (i % 3) * 4, x = B.x - B.nx * w + tx * u, y = B.y - B.ny * w + ty * u; if (!K.pip(K.shore, x, y) || K.inBuildingQ(x, y) || treeNear(x, y, 1)) continue; const h = hAt(x, y), a = Math.atan2(B.nx, B.ny) + (i - 3) * .15; p.push([new THREE.BoxGeometry(.9, .025, 1.9).rotateY(Math.PI - a).translate(x, h + .06, -y), C(['#e63946', '#f1c40f', '#3d5a80', '#2a9d8f', '#f4a261', '#efe9dc', '#6d597a'][i])], [new THREE.BoxGeometry(.4, .3, .25).translate(x + .8, h + .17, -y), C('#3d5a80')]); if (i % 2 === 0) addPerson(LOOKS[(i + 3) % LOOKS.length], 'sommar', (av, dt) => { av.g.position.set(x, hAt(x, y) - .38, -y); av.g.rotation.y = Math.PI - a; K.poseAvatar(av.parts, { dt, speed: 0, sit: true }); }, x, y); }
+    if (p.length) seasonal.push({ season: 'sommar', objs: [groupMesh(p)] }); });
   if (BEACH) addLazy('sommar', BEACH.x, BEACH.y, () => {
     const p = [], tx = -BEACH.ny, ty = BEACH.nx;
     for (let i = -2; i <= 2; i++) { const x = BEACH.x - BEACH.nx * 4 + tx * i * 3.2, y = BEACH.y - BEACH.ny * 4 + ty * i * 3.2; if (!K.pip(K.shore, x, y)) continue; p.push([new THREE.BoxGeometry(1.8, .02, .9).rotateY(Math.atan2(tx, ty)).translate(x, hAt(x, y) + .03, -y), C(['#e63946', '#f1c40f', '#3d5a80', '#2a9d8f', '#f4a261'][i + 2])]); if (i % 2 === 0) { p.push([new THREE.CylinderGeometry(.03, .03, 2.2, 5).translate(x + .9, hAt(x, y) + 1.1, -y), C('#f4f1ea')], [new THREE.ConeGeometry(1.2, .5, 10).translate(x + .9, hAt(x, y) + 2.2, -y), C(i ? '#f1c40f' : '#e63946')]); } }
@@ -931,7 +958,7 @@ export async function init(K) {
       o.push({ label: '🎆 Nyårsfyrverkeri vid Stadshuset', pick: fireworks });
     } else if (s === 'var') o.push({ label: '🔥 Valborgsbålet på Rålis', pick: () => goTo(BONFIRE[0] + 12, BONFIRE[1], '🔥 Våren är här!', () => { K.clock.t = 21; K.applyTime(); }) });
     else if (s === 'sommar') {
-      if (BEACH) o.push({ label: '🏊 Smedsuddsbadet', pick: () => goTo(BEACH.x - BEACH.nx * 6, BEACH.y - BEACH.ny * 6, '🏊 Tryck Space vid vattnet för att bada') });
+      for (const [n, B] of BATHS) o.push({ label: '🏊 ' + n, pick: () => goTo(B.x - B.nx * 6, B.y - B.ny * 6, '🏊 Tryck Space vid vattnet för att bada') });
       o.push({ label: '🧺 Picknick på Rålis', pick: () => goTo(PIC[0], PIC[1] - 14, '🧺 Leta upp en ledig filt') });
       if (KIOSKS.length) o.push({ label: '🍦 Jobba i glasskiosken', pick: () => { const k = KIOSKS.reduce((b, q) => Math.hypot(q[0] - pos.x, q[1] - pos.y) < Math.hypot(b[0] - pos.x, b[1] - pos.y) ? q : b); goTo(k[0], k[1]); } });
     } else { const p = PILES.slice().sort((a, b) => Math.hypot(a.x - pos.x, a.y - pos.y) - Math.hypot(b.x - pos.x, b.y - pos.y))[0]; if (p) o.push({ label: '🍂 Närmaste lövhög', sub: 'spring rakt igenom!', pick: () => goTo(p.x + 6, p.y, '🍂 Spring rakt in i högen!') }); }
@@ -954,10 +981,11 @@ export async function init(K) {
     }
     return moved;
   };
-  window.__owGround = (x, y) => OW.mode && OW.mode.ground ? OW.mode.ground(x, y) : hAt(x, y);
+  window.__owGround = (x, y) => OW.mode && OW.mode.ground ? OW.mode.ground(x, y) : K.settle();
   addEventListener('keydown', e => {
     if (e.code !== 'Space' || e.defaultPrevented || e.repeat || inRun() || UI.isModal() || !K.isPlaying()) return;
     if (OW.mode && OW.mode.space) { e.preventDefault(); OW.mode.space(); return; }
+    if (!busy()) { act = null; for (const f of actions) { const q = f(); if (q) { act = q; break; } } } // what you stand by right now, not a moment ago
     if (act && !car.on) { e.preventDefault(); const a = act; act = null; uiT = 0; a.go(); }
   });
   window.__owMenu = () => (OW.menu || []).map(f => f()).filter(Boolean);

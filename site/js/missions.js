@@ -1,4 +1,4 @@
-import * as TREES from './trees.js?v=62';
+import * as TREES from './trees.js?v=63';
 // Kungsholmen-rundan: a party speedrun through Lasse's years on Kungsholmen.
 // Loaded by index.html with a context object holding the pieces of the world it needs.
 export async function init(K) {
@@ -162,53 +162,19 @@ export async function init(K) {
     const e = [x - 1.5, y, x + 1.5, y]; e.tree = 1; // small obstacle
   }
 
-  // S:t Eriksbron: a deck out over the water towards Vasastan
-  const BR = M.bridge, bdx = BR.dir[0], bdy = BR.dir[1];
-  // S:t Eriksbron carries straight on from the end of S:t Eriksgatan, high over Kungsholms strand and Barnhusviken;
-  // the deck heights are measured from Lantmäteriet's laser scan (missions.json bridge.prof, every 2 m)
-  const PROF = BR.prof, PS = BR.profStep || 2;
-  const bh = PROF ? PROF[0] + .05 : hAt(BR.foot[0], BR.foot[1]) + .05;
-  const deckH = l => { if (!PROF) { const f = Math.min(1, Math.max(0, l) / 30); return bh + 5 * f * f * (3 - 2 * f); } const t = Math.max(0, Math.min(PROF.length - 1.001, l / PS)), i = Math.floor(t), f = t - i; return PROF[i] * (1 - f) + PROF[i + 1] * f + .05; };
-  const bridge = { x: BR.foot[0], y: BR.foot[1], dx: bdx, dy: bdy, len: BR.len, w: 18, h: bh, deck: deckH };
-  BR.w = 18;
+  // S:t Eriksbron, straight on from S:t Eriksgatan: the bridge itself is drawn by decks.js, here is the finish gate on it
+  const DKE = K.DK.D.find(d => d.n === 'Sankt Eriksbron'), E0 = DKE.p[0], E1 = DKE.p[DKE.p.length - 1], BL = Math.hypot(E1[0] - E0[0], E1[1] - E0[1]), bdx = (E1[0] - E0[0]) / BL, bdy = (E1[1] - E0[1]) / BL;
+  const bridge = { x: E0[0], y: E0[1], dx: bdx, dy: bdy, len: BL, w: DKE.w, finishL: 96, d: DKE };
   {
-    const rx = bdy, ry = -bdx, parts = [], L = BR.len, W = BR.w;
-    const g = new THREE.Group(); g.position.set(BR.foot[0], 0, -BR.foot[1]); g.rotation.y = -Math.atan2(bdx, bdy);
-    // local frame: -z runs along the bridge
-    for (let l = -2; l < L; l += 2) {
-      const h0 = deckH(l), h1 = deckH(l + 2), hm = (h0 + h1) / 2, pitch = Math.atan2(h1 - h0, 2);
-      const seg = (w, h, x, y, c) => { const b = new THREE.BoxGeometry(w, h, 2.06).rotateX(pitch).translate(x, hm + y, -(l + 1)); parts.push([b, () => col(c)]); };
-      seg(W, .7, 0, -.35, '#cfc9bc'); seg(W - 6, .04, 0, .02, '#55595e'); seg(2.6, .05, -(W / 2 - 1.6), .03, '#bdb6a8'); seg(2.6, .05, W / 2 - 1.6, .03, '#bdb6a8');
-      for (const sx of [-1, 1]) { seg(.12, 1.0, sx * (W / 2 - .15), .5, '#3e4a47'); seg(.16, .1, sx * (W / 2 - .15), 1.05, '#2e3634'); }
-      if (l % 6 === 0 && l > 2) for (const sx of [-1, 1]) parts.push([new THREE.BoxGeometry(.06, .9, .06).translate(sx * (W / 2 - .15), hm + .5, -(l + 1)), () => col('#2e3634')]);
-    }
-    for (const sx of [-1, 1]) for (let l = 8; l < L; l += 20) { const h = deckH(l); parts.push([new THREE.CylinderGeometry(.08, .1, 5, 8).translate(sx * (W / 2 - .4), h + 2.5, -l), () => col('#2e3634')]); parts.push([new THREE.SphereGeometry(.24, 8, 6).translate(sx * (W / 2 - .4), h + 5.1, -l), () => col('#fff3cf')]); }
-    // three steel arch spans with stone piers
-    for (let i = 0; i < 3; i++) {
-      const c0 = 10 + i * 40 + 20, h = deckH(c0) - .4;
-      for (const sx of [-1, -.35, .35, 1]) parts.push([new THREE.TorusGeometry(19.5, .45, 6, 28, Math.PI).scale(1, .42, 1).rotateY(Math.PI / 2).translate(sx * (W / 2 - 1.2), h - 19.5 * .42, -c0), () => col('#4f5d59')]);
-      parts.push([new THREE.BoxGeometry(W + 1, h + 2, 3).translate(0, (h - 2) / 2, -(c0 + 20)), () => col('#b9b2a5')]);
-    }
-    parts.push([new THREE.BoxGeometry(W + 1, deckH(3) + 2, 4).translate(0, (deckH(3) - 2) / 2, -3), () => col('#b9b2a5')]); // abutment at the street end
-    // finish gate at 55 m
-    const FL = 55, hF = deckH(FL); for (const sx of [-1, 1]) parts.push([new THREE.BoxGeometry(.4, 4.2, .4).translate(sx * (W / 2 - 2.2), hF + 2.1, -FL), () => col('#2f5a45')]);
+    const FL = bridge.finishL, W = 17, g = new THREE.Group(), c0 = K.DK.at(E0[0] + bdx * FL, E0[1] + bdy * FL), hF = (c0 ? c0[0].z : 17) + .02; g.position.set(E0[0], 0, -E0[1]); g.rotation.y = -Math.atan2(bdx, bdy); // local -z runs along the bridge
+    const parts = []; for (const sx of [-1, 1]) parts.push([new THREE.BoxGeometry(.4, 4.6, .4).translate(sx * W / 2, hF + 2.3, -FL), () => col('#2f5a45')]); parts.push([new THREE.BoxGeometry(W + .8, .25, .3).translate(0, hF + 4.65, -FL), () => col('#2f5a45')]);
     const m = new THREE.Mesh(merged(parts), new THREE.MeshLambertMaterial({ vertexColors: true })); m.castShadow = m.receiveShadow = true; g.add(m);
     const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const x = c.getContext('2d'); x.fillStyle = '#2f5a45'; x.fillRect(0, 0, 1024, 160); x.fillStyle = '#f7efd9'; x.font = '600 84px Fredoka, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Vasastan →', 512, 84);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const banner = new THREE.Mesh(new THREE.PlaneGeometry(W - 4, 1.4), new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide })); banner.position.set(0, hF + 3.8, -FL); g.add(banner);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const banner = new THREE.Mesh(new THREE.PlaneGeometry(W, 1.4), new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide })); banner.position.set(0, hF + 3.9, -FL); g.add(banner);
     const lineC = document.createElement('canvas'); lineC.width = 256; lineC.height = 32; const lx = lineC.getContext('2d'); for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { lx.fillStyle = (i + j) % 2 ? '#1f2a33' : '#fbf6ea'; lx.fillRect(i * 16, j * 16, 16, 16); }
-    const lt = new THREE.CanvasTexture(lineC); const line = new THREE.Mesh(new THREE.PlaneGeometry(W - 1, 1).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: lt })); line.position.set(0, hF + .07, -FL); g.add(line);
-    scene.add(g);
-    BRIDGES.push(bridge);
-    // open the shore where the deck meets it, rail the sides, close the far end
-    const inCorr = (x, y, pad) => { const qx = x - BR.foot[0], qy = y - BR.foot[1], l = qx * bdx + qy * bdy, s = Math.abs(qx * rx + qy * ry); return l > -3 && l < L + 2 && s < W / 2 - pad; };
-    bridge.opened = K.openCorridor(BR.foot[0] - bdx * 3, BR.foot[1] - bdy * 3, BR.foot[0] + bdx * (L + 1), BR.foot[1] + bdy * (L + 1), W / 2 - .6, e => e.shore || !e.tree);
-    const wall = (a, b) => { const e = [a[0], a[1], b[0], b[1]]; e.tree = 1; edges.push(e); gridAdd(grid, e[0], e[1], e[2], e[3], e); };
-    for (const sx of [-1, 1]) for (let l = 3; l < L; l += 10) wall([BR.foot[0] + bdx * l + rx * sx * (W / 2 - .5), BR.foot[1] + bdy * l + ry * sx * (W / 2 - .5)], [BR.foot[0] + bdx * (l + 10) + rx * sx * (W / 2 - .5), BR.foot[1] + bdy * (l + 10) + ry * sx * (W / 2 - .5)]);
-    wall([BR.foot[0] + bdx * L - rx * W / 2, BR.foot[1] + bdy * L - ry * W / 2], [BR.foot[0] + bdx * L + rx * W / 2, BR.foot[1] + bdy * L + ry * W / 2]);
-    bridge.finishL = FL;
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(W - 1, 1).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(lineC) })); line.position.set(0, hF + .07, -FL); g.add(line); scene.add(g);
   }
-  const onBridge = (x, y) => { const qx = x - bridge.x, qy = y - bridge.y; return qx * bdx + qy * bdy; };
+  const onBridge = (x, y) => { if (K.getLvl && Math.hypot(x - pos.x, y - pos.y) < 1 && K.getLvl() !== DKE) return -99; const qx = x - bridge.x, qy = y - bridge.y; return qx * bdx + qy * bdy; };
 
   // Voi parking zones next to junctions, and the scooters standing in them
   const zones = [];
@@ -711,7 +677,7 @@ export async function init(K) {
   let introOn = false;
   async function openIntro() {
     if (introOn) return; introOn = true; $('title').style.display = 'none'; runBtn.blur();
-    try { const { playIntro } = await import('./intro.js?v=62'); playIntro(K, () => { introOn = false; openSetup(); }); }
+    try { const { playIntro } = await import('./intro.js?v=63'); playIntro(K, () => { introOn = false; openSetup(); }); }
     catch (e) { introOn = false; openSetup(); }
   }
   addEventListener('keydown', e => { if ($('title').style.display === 'none') return; if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { (document.activeElement === runBtn ? $('go') : runBtn).focus(); e.preventDefault(); } });
@@ -868,7 +834,7 @@ export async function init(K) {
     const side = i % 2 ? 1 : -1, l = bridge.finishL + 4 + Math.floor(i / 2) * 2.2, s = side * (bridge.w / 2 - 1.6 - (i % 3) * .5);
     const x = bridge.x + bdx * l + bdy * s, y = bridge.y + bdy * l - bdx * s;
     const a = K.buildAvatar({ fem: i % 3 === 0, beard: i % 4 === 1, hair: [0, 2, 1, 3, 4][i % 5], hairColour: ['#2b2420', '#e9c77b', '#8a5a34', '#b8582f', '#5a3b26'][i % 5], top: ['#2f4a63', '#c8553d', '#3f6e4f', '#e3a63b', '#efe9dc', '#6b4f7a'][i % 6], trousers: ['#c9ab80', '#3d5a80', '#2b2f36'][i % 3], skin: ['#f3c7a2', '#e9b58e', '#a8714c', '#f6d6bd'][i % 4], hat: i === 4 ? 1 : 0 });
-    a.g.position.set(x, hAt(x, y), -y); a.g.rotation.y = Math.PI - Math.atan2(-bdy * side, bdx * side) ; scene.add(a.g); crowd.people.push(a);
+    a.g.position.set(x, K.hTop(x, y) + .13, -y); a.g.rotation.y = Math.PI - Math.atan2(-bdy * side, bdx * side) ; scene.add(a.g); crowd.people.push(a);
   }
   let peopleT = 0;
   const peopleTick = dt => {
@@ -927,7 +893,7 @@ export async function init(K) {
       const on = avail(d) && d.id !== 'run' || (d.id === 'run' && !S.done.run && S.cp === 0);
       const show = on && !(d.id === 'preem' && false);
       d.beacon.visible = show; d.ring.visible = show && d.r > 0;
-      if (show) { const [x, y] = d.p(); const g = hAt(x, y); d.beacon.position.set(x, g + 7 + Math.sin(t2 + x) * .3, -y); d.ring.position.set(x, g + .06, -y); d.ring.scale.setScalar(1 + Math.sin(t2) * .06); }
+      if (show) { const [x, y] = d.p(); const g = K.hTop(x, y); d.beacon.position.set(x, g + 7 + Math.sin(t2 + x) * .3, -y); d.ring.position.set(x, g + .06, -y); d.ring.scale.setScalar(1 + Math.sin(t2) * .06); }
     }
     byId.preem.beacon.material.map = iconOf(S.have.cup ? '🪑' : '☕');
     // store beacons: the few nearest stores when food or cream is needed
