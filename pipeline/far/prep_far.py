@@ -1,5 +1,6 @@
 """The city around Kungsholmen, from laser scan + orthophoto: ground, buildings, trees, bridges -> site/far.json (cm-free ints, base64)."""
 import sys,json,base64,math,numpy as np,time
+from shapely.ops import unary_union
 sys.path.insert(0,'/home/claude/kgame/lm'); from geo import *
 from scipy import ndimage as ni
 from scipy.spatial import Delaunay
@@ -127,7 +128,10 @@ _dt=[]
 for d_ in json.load(open('/home/claude/kreal/site/decks.json')):
     if d_['t']=='tunnel': continue
     _e,_n=game_to_sweref(np.array([q[0] for q in d_['p']]),np.array([q[1] for q in d_['p']])); _dt.append((LineString(np.c_[_e-X0,Y1-_n]).buffer(d_['w']/2+4),1))
-DKM=features.rasterize(_dt,(N,N)).astype(bool) # no crown through a bridge deck
+_kl=json.load(open('/home/claude/kreal/site/klara.json')); _px=lambda P_:(lambda e:np.c_[e[0]-X0,Y1-e[1]])(game_to_sweref(np.array([q[0] for q in P_],float),np.array([q[1] for q in P_],float)))
+KLR=features.rasterize([(LineString(_px(_kl['c'])).buffer(8,cap_style=2),1)],(N,N)).astype(bool); KLT=features.rasterize([(LineString(_px(t)).buffer(3.2,cap_style=2),1) for t in _kl['tr']],(N,N)).astype(bool)
+_yard=unary_union([LineString(_px(t)).buffer(16) for t in _kl['tr']]+[LineString(_px(_kl['c'])).buffer(8)]).buffer(-13); KLY=features.rasterize([(q,1) for q in getattr(_yard,'geoms',[_yard])],(N,N)).astype(bool)&~IM
+DKM=(features.rasterize(_dt,(N,N))>0)|KLR|KLT|KLY # no crown through a bridge deck
 for rad,zone in ((7,near),(11,(~near)&(dist<1300)),(17,dist>=1300)):
     mx=(ni.maximum_filter(hs,size=rad)==hs)&can&zone&visf&(hs>3); rr,cc=np.where(mx&~DKM); gx,gy=G(cc+.5,rr+.5); 
     for a,b,r,c in zip(gx,gy,rr,cc):
@@ -137,10 +141,17 @@ print('trees',len(trees))
 # ---- ground: two rings of grid
 grounds=[]
 gm=ni.gaussian_filter(dtm,1.5); gm=np.where(water,-2.2,np.maximum(gm,1.6))
+# Klarastrandsleden and the railway yard: the ground stays under the road and the tracks drawn by js/places/klarastrand.js
+from scipy.spatial import cKDTree
+_dn=np.vstack([_px(t) for t in _kl['tr']]+[_px(_kl['c'])]); _dz=np.concatenate([[q[2] for q in t] for t in _kl['tr']]+[[q[2] for q in _kl['c']]]); rr_,cc_=np.where(KLY&~features.rasterize([(p,1) for p in cover],(N,N)).astype(bool)); _,k_=cKDTree(_dn).query(np.c_[cc_+.5,rr_+.5]); gm[rr_,cc_]=np.clip(gm[rr_,cc_],_dz[k_]+.8-.5,_dz[k_]+.8-.3); water[rr_,cc_]=False # no canal showing between the tracks
+for P_,b_,lo_ in [(_kl['c'],9,.55)]+[(t,3.4,.35) for t in _kl['tr']]:
+    q_=_px(P_); m_=features.rasterize([(LineString(q_).buffer(b_,cap_style=2),1)],(N,N)).astype(bool); rr_,cc_=np.where(m_)
+    from scipy.spatial import cKDTree
+    den=np.vstack([np.linspace(a,b,5)[:-1] for a,b in zip(q_[:-1],q_[1:])]); zd=np.concatenate([np.linspace(a[2],b[2],5)[:-1] for a,b in zip(P_[:-1],P_[1:])]); _,k_=cKDTree(den).query(np.c_[cc_+.5,rr_+.5]); gm[rr_,cc_]=zd[k_]+.8-lo_
 WZ=.8
 lawn=(exg>16)
 for st_,lo,hi in ((5,0,170),(9,160,300),(22,280,4000)):
-    q=np.arange(0,N,st_); zz=gm[np.ix_(q,q)]; D=dist[np.ix_(q,q)]; vv=visf[np.ix_(q,q)]; w=ni.minimum_filter(water[np.ix_(q,q)],3)
+    visf=visf|KLY; q=np.arange(0,N,st_); zz=gm[np.ix_(q,q)]; D=dist[np.ix_(q,q)]; vv=visf[np.ix_(q,q)]; w=ni.minimum_filter(water[np.ix_(q,q)],3)
     use=(D>=max(2,lo-12))&(D<hi)&~w; used=ni.maximum_filter(use,2,origin=-1)
     cell=(use[:-1,:-1]&use[1:,:-1]&use[:-1,1:]&use[1:,1:])&(ni.binary_dilation(vv,iterations=2)[:-1,:-1]); ids=-np.ones(zz.shape,int); need=np.zeros_like(use); need[:-1,:-1]|=cell;need[1:,:-1]|=cell;need[:-1,1:]|=cell;need[1:,1:]|=cell
     r,c=np.where(need); ids[r,c]=np.arange(len(r)); gx,gy=G(q[c],q[r]); z_=zz[r,c]-(0 if st_==5 else .25 if st_==9 else .8)
@@ -204,6 +215,7 @@ for f in _J:
     p_=f['properties']; g_=f['geometry']
     if g_['type']!='LineString' or p_.get('tunnel') not in(None,'no') or p_.get('bridge') not in(None,'no'): continue
     hw=p_.get('highway'); rw=p_.get('railway')
+    if p_.get('name')=='Klarastrandsleden' and hw=='trunk': continue
     if hw not in CW and rw not in('rail','light_rail','subway'): continue
     q=np.array(toPx(g_['coordinates'])); s_=np.r_[0,np.cumsum(np.hypot(*np.diff(q,axis=0).T))]
     if s_[-1]<6: continue

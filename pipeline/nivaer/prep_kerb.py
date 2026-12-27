@@ -74,5 +74,24 @@ for c in D['xcross']:
     else: xc.append(c)
 # yachts moored stern-to below Kungsholmstorg and Polhemsgatan
 D['boats'] = [b for b in D['boats'] if not (1345 < b[0] < 1465 and b[1] < -640)] + [[round(x, 1), round(y, 1), a, k] for x, y, a, k in ((1355.5, -661, 0, 1), (1368.5, -661, 0, 0), (1381, -659, 0, 4), (1391, -659, 0, 3), (1403, -661, 0, 0), (1417, -659, 0, 4), (1430, -661, 0, 0), (1444, -661, 0, 1))]
+# kiosks, toilets and vents of a few square metres had been given the height of a house
+for b in D['buildings']:
+    if Polygon(P(b['p'])).buffer(0).area < 14 and b['h'] > 5: b.update(h=2.9, l=1, st=3, rs='flat', rr=0.3); b.pop('up', None)
+# no retaining wall across a street or the end of a bridge
+_st = unary_union([LineString(P(r['p'])) for r in D['roads'] if r['k'] == 0]); _w0 = len(D['walls'])
+D['walls'] = [w for w in D['walls'] if not LineString([(w['p'][i], w['p'][i + 1]) for i in range(0, len(w['p']), 2)]).intersects(_st)]; print('walls', _w0, '->', len(D['walls']))
+# S:t Erikspalatset and Sportpalatset, the pair at the Kungsholmen end of S:t Eriksbron, rebuilt from the laser scan: street wings, terrace towards the water and stepped towers
+def bld(pts, abs_top, gb, l, c, **k):
+    if Polygon(pts).exterior.is_ccw != True: pts = pts[::-1]
+    return {'p': [int(round(v * 10)) for q in pts for v in q], 'o': [], 'h': round(abs_top - gb, 1), 'l': l, 'k': 0, 'c': c, 'rc': '#4d5257', 'rs': 'flat', 'rr': 0.4, 'pe': [], 'w': 14, 'st': 0, 'gb': gb, 'svc': 2, 'up': 'funkis', 'pl': 0, 'fr': 'white', 'bal': 0, 'mod': 0, 's': k.pop('s', 611), **k}
+D['buildings'] = [b for b in D['buildings'] if b.get('n') not in ('Sportpalatset', 'Sankt Erikspalatset')]; CA, CB = '#d8c7a2', '#cdbd9d'
+D['buildings'] += [
+ bld([(618.8, 495.6), (662.5, 482.2), (650.6, 457.1), (638.6, 461.9), (643.8, 474.4), (626.6, 480), (622, 468.3), (611, 472.2)], 38.6, 15.6, 7, CA, n='Sankt Erikspalatset', gf='shops', pl=1, pc='#8f867a', rs='gabled', rr=2.6, s=612),
+ bld([(651.5, 485.6), (662.5, 482.2), (650.6, 457.1), (639.5, 461.5)], 43.2, 15.6, 9, CA, s=612, pl=1, pc='#8f867a', gf='shops'), bld([(633, 491.3), (652.4, 485.3), (648.4, 474.2), (629, 480)], 47.2, 15.6, 10, CA, s=612, pl=1), bld([(640, 488.2), (650, 485.1), (646.8, 475.6), (636.8, 478.8)], 57.4, 15.6, 13, CA, s=612, pl=1),
+ bld([(621.9, 501.9), (664, 487.9), (662.5, 482.2), (618.8, 495.6)], 15.7, 3.0, 3, '#b9ad97', s=613),
+ bld([(684, 475), (733.8, 460.6), (730.6, 445), (689.8, 456.9), (683, 435.4), (670, 440.4)], 39.4, 16, 7, CB, n='Sportpalatset', gf='shops', pl=1, pc='#8a8072', rs='gabled', rr=2.4, s=614),
+ bld([(689, 473.7), (711.5, 467.1), (708, 454), (685.6, 460.8)], 46, 16, 10, CB, s=614, pl=1), bld([(692, 472.8), (703.6, 469.4), (700.2, 456.6), (688.6, 460)], 56, 16, 13, CB, s=614, pl=1),
+ bld([(733.8, 465.8), (747.5, 461.3), (735.4, 418.1), (721.6, 422.5), (728, 444.6), (730.6, 445)], 25, 3, 7, '#c9bb9f', s=615), bld([(687.3, 481), (733.8, 466), (733.8, 460.6), (684, 475)], 16, 2.6, 4, '#b7ab95', s=616),
+ bld([(689.8, 456.9), (728, 444.6), (720.1, 417.1), (680.8, 429.6), (683, 435.4)], 21.5, 12, 3, '#b7ab95', s=617)]
 D['xcross'] = xc; json.dump(D, open('../site/kungsholmen.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 print('curbs', len(D['curbs']), 'asph', len(D['asph']), round(A.area))

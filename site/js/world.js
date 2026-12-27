@@ -1,17 +1,17 @@
 // Kungsholmen: the world (city, people, traffic, buses, time of day, seasons, input, camera).
 // Loaded by index.html; the party run lives in missions.js, characters in characters.js, music in music.js.
 import * as THREE from 'three';
-import * as LOOK from './look.js?v=63';
-import * as POST from './post.js?v=63';
-import { initCrowd } from './crowd.js?v=63';
-import * as FAR from './far.js?v=63';
-import * as DECKS from './decks.js?v=63';
-import * as BIKES from './bike.js?v=63';
-import * as CARS from './cars.js?v=63';
-import * as TREES from './trees.js?v=63';
-import * as PERF from './perf.js?v=63';
+import * as LOOK from './look.js?v=64';
+import * as POST from './post.js?v=64';
+import { initCrowd } from './crowd.js?v=64';
+import * as FAR from './far.js?v=64';
+import * as DECKS from './decks.js?v=64';
+import * as BIKES from './bike.js?v=64';
+import * as CARS from './cars.js?v=64';
+import * as TREES from './trees.js?v=64';
+import * as PERF from './perf.js?v=64';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initPeople } from './people.js?v=63';
+import { initPeople } from './people.js?v=64';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -24,7 +24,7 @@ async function loadJSON(url) {
   for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; go.textContent = `Laddar kartan… ${(got / 1e6).toFixed(1)} MB`; }
   return JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
 }
-let D; const groundP = fetch('ground.json?v=63').then(r => r.json()).catch(() => null), decksP = fetch('decks.json?v=63').then(r => r.json()).catch(() => null), railsP = fetch('rails.json?v=63').then(r => r.json()).catch(() => null);
+let D; const TICKS = [], klaraP = fetch('klara.json?v=64').then(r => r.json()).catch(() => null), groundP = fetch('ground.json?v=64').then(r => r.json()).catch(() => null), decksP = fetch('decks.json?v=64').then(r => r.json()).catch(() => null), railsP = fetch('rails.json?v=64').then(r => r.json()).catch(() => null);
 try { D = await loadJSON('kungsholmen.json'); } catch (e) { go.textContent = 'Kunde inte ladda kartan'; throw e; }
 go.textContent = 'Bygger staden…';
 // people: KayKit's CC0 skeleton and animations with our own clothes, faces and hair (loads while the city is built)
@@ -57,7 +57,7 @@ if (HG.b64) { // Lantmäteriet terrain: int16 decimetres, packed as base64
 const FG = await groundP, FT = FG ? FG.t : 64, FNX = Math.floor((HG.nx - 1) * HG.c / FT), FNY = Math.floor((HG.ny - 1) * HG.c / FT), FMAP = new Int16Array(FNX * FNY).fill(-1); let FV = null;
 if (FG) { const bin = atob(FG.b), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); FV = new Int16Array(u8.buffer); FG.b = null; FG.tiles.forEach(([i, j], k) => { FMAP[j * FNX + i] = k; }); }
 const BRIDGES = []; // {x, y, dx, dy, len, w, h}: flat decks over water
-function gAt(x, y) { // the ground itself, never a bridge
+function gBase(x, y) { // the ground itself, never a bridge, with the pavements' level carried on across the street
   const ux = x - HG.x0, uy = y - HG.y0;
   if (FV && ux >= 0 && uy >= 0) { const ti = Math.floor(ux / FT), tj = Math.floor(uy / FT); if (ti < FNX && tj < FNY) { const k = FMAP[tj * FNX + ti]; if (k >= 0) { const lx = ux - ti * FT, ly = uy - tj * FT, i = Math.floor(lx), j = Math.floor(ly), fx = lx - i, fy = ly - j, n = FT + 1, o = k * n * n + j * n + i; return ((FV[o] * (1 - fx) + FV[o + 1] * fx) * (1 - fy) + (FV[o + n] * (1 - fx) + FV[o + n + 1] * fx) * fy) / 100; } } }
   let gx = ux / HG.c, gy = uy / HG.c;
@@ -65,6 +65,21 @@ function gAt(x, y) { // the ground itself, never a bridge
   const i = Math.floor(gx), j = Math.floor(gy), fx = gx - i, fy = gy - j, v = HG.v, n = HG.nx;
   return (v[j * n + i] * (1 - fx) + v[j * n + i + 1] * fx) * (1 - fy) + (v[(j + 1) * n + i] * (1 - fx) + v[(j + 1) * n + i + 1] * fx) * fy;
 }
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+// graphics quality (settings menu): low = sharpness 1 and no shadows, medium = 1.5, high = full retina
+const QUALITY = (() => { try { return (JSON.parse(localStorage.getItem('khr_settings') || '{}').quality) || 'mellan'; } catch (e) { return 'mellan'; } })();
+const maxTex = renderer.capabilities.maxTextureSize;
+// the streets lie a kerb lower than the pavements. AS: where there is asphalt, 0..255 cover per cell, for the heights and for the ground's shader
+const KERB = .15, AS = (() => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const I = D.island.p; for (let i = 0; i < I.length; i += 2) { x0 = Math.min(x0, I[i] / 10); x1 = Math.max(x1, I[i] / 10); y0 = Math.min(y0, I[i + 1] / 10); y1 = Math.max(y1, I[i + 1] / 10); }
+  x0 -= 20; y0 -= 20; const S = Math.min(2, (QUALITY === 'låg' || maxTex < 8192 ? 4096 : 8192) / (x1 + 20 - x0)), w = Math.ceil((x1 + 20 - x0) * S / 4) * 4, h = Math.ceil((y1 + 20 - y0) * S), a = new Uint8Array(w * h), T = 1024, c = document.createElement('canvas'); c.width = c.height = T; const x = c.getContext('2d', { willReadFrequently: true });
+  const R = []; for (const q of D.asph || []) for (const r of [q.p, ...q.o]) R.push(P(r).map(p => [(p[0] - x0) * S, (p[1] - y0) * S]));
+  for (let ty = 0; ty < h; ty += T) for (let tx = 0; tx < w; tx += T) { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#000'; x.fillRect(0, 0, T, T); x.translate(-tx, -ty); x.fillStyle = '#fff'; x.beginPath(); for (const r of R) { r.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.closePath(); } x.fill('evenodd');
+    const d = x.getImageData(0, 0, T, T).data, W = Math.min(T, w - tx), H = Math.min(T, h - ty); for (let j = 0; j < H; j++) for (let i = 0, o = (ty + j) * w + tx, k = j * T * 4; i < W; i++, k += 4) a[o + i] = d[k]; }
+  return { S, w, h, x0, y0, a }; })();
+const asphAt = (x, y) => { const i = Math.floor((x - AS.x0) * AS.S), j = Math.floor((y - AS.y0) * AS.S); return i >= 0 && j >= 0 && i < AS.w && j < AS.h && AS.a[j * AS.w + i] > 127; };
+const MOUTHS = [[-114, -69], [122.5, -50.5]], drop = (x, y) => { for (const m of MOUTHS) if (Math.abs(x - m[0]) < 30 && Math.abs(y - m[1]) < 30) return KERB * Math.max(0, Math.min(1, (Math.hypot(x - m[0], y - m[1]) - 11) / 12)); return KERB; }; // level with the floor where a tunnel begins
+function gAt(x, y) { return asphAt(x, y) ? gBase(x, y) - drop(x, y) : gBase(x, y); }
 const hAt = gAt;
 // bridges and tunnels: LV.surf(x, y, height now) is the surface you stand on, hGo the one somebody travelling in direction a is on
 const islR = []; for (let i = 0; i < D.island.p.length; i += 2) islR.push([D.island.p[i] / 10, D.island.p[i + 1] / 10]);
@@ -95,15 +110,11 @@ function flatPoly(G, outer, holes, y, c) {
 }
 
 // ---------- renderer / scene
-const canvas = $('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-// graphics quality (settings menu): low = sharpness 1 and no shadows, medium = 1.5, high = full retina
-const QUALITY = (() => { try { return (JSON.parse(localStorage.getItem('khr_settings') || '{}').quality) || 'mellan'; } catch (e) { return 'mellan'; } })();
 renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY === 'låg' ? 1 : QUALITY === 'hög' ? 2 : 1.5));
 renderer.shadowMap.enabled = QUALITY !== 'låg'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 LOOK.tone(THREE); { const k = 'lights_lambert_pars_fragment', a = THREE.ShaderChunk[k]; THREE.ShaderChunk[k] = a.replace('vec3 irradiance = dotNL * directLight.color;', 'vec3 irradiance = dotNL * smoothstep( .0, .22, dotNL ) * directLight.color;'); if (a === THREE.ShaderChunk[k]) console.warn('lambert chunk'); } // light that only grazes a wall fades out, so its shadow edges don't crawl
  renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1.04;
-const maxTex = renderer.capabilities.maxTextureSize, aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 const scene = new THREE.Scene();
 const SKY_H = col(GOLD ? '#ffd6b3' : TS ? '#dff1f4' : '#cfe4ef'), SKY_Z = col(GOLD ? '#86a9d3' : TS ? '#8fcbe8' : '#7fb3d6');
 scene.fog = new THREE.Fog(SKY_H, 160, 4200); const farData = FAR.loadFar();
@@ -177,7 +188,7 @@ const GROUND_PAL = {
 const groundCanvas = document.createElement('canvas'); groundCanvas.width = Math.ceil((W1 - W0) * GS); groundCanvas.height = Math.ceil((N1 - N0) * GS);
 const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = aniso;
 const GMASK = {}; // aerial-photo ground cover masks, loaded after the first paint
-if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=63'; } }
+if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=64'; } }
 function drawGround() {
   const c = groundCanvas, x = c.getContext('2d'), pal = GROUND_PAL[season.s];
   x.clearRect(0, 0, c.width, c.height);
@@ -221,28 +232,34 @@ function drawGround() {
   x.putImageData(id, 0, 0);
   groundTex.needsUpdate = true;
 }
-const groundMat = LOOK.ground(new THREE.MeshLambertMaterial({ map: groundTex, alphaTest: .5 }));
+const asTex = new THREE.DataTexture(AS.a, AS.w, AS.h, THREE.RedFormat); asTex.magFilter = asTex.minFilter = THREE.LinearFilter; asTex.unpackAlignment = 4; asTex.needsUpdate = true;
+const asU = { tex: asTex, r: new THREE.Vector4(AS.x0, AS.y0, AS.w / AS.S, AS.h / AS.S) };
+const groundMat = LOOK.ground(new THREE.MeshLambertMaterial({ map: groundTex, alphaTest: .5 }), '#include <map_fragment>', { ...asU, cut: true }); // pavements, yards and parks
+const streetMat = LOOK.ground(new THREE.MeshLambertMaterial({ map: groundTex, alphaTest: .5 }), '#include <map_fragment>', { ...asU, cut: false }); // the carriageway, a kerb lower
+const asIn = (x0, y0, x1, y1) => { const i0 = Math.max(0, Math.floor((x0 - AS.x0) * AS.S)), i1 = Math.min(AS.w - 1, Math.ceil((x1 - AS.x0) * AS.S)), j0 = Math.max(0, Math.floor((y0 - AS.y0) * AS.S)), j1 = Math.min(AS.h - 1, Math.ceil((y1 - AS.y0) * AS.S)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (AS.a[j * AS.w + i] > 60) return true; return false; };
 const TILES = []; // fine ground tiles, each with three levels of detail
 {
   const nx = HG.nx, ny = HG.ny, c = HG.c, q = FT / c, uvOf = (x, y) => [(x - W0) / (W1 - W0), 1 - (N1 - y) / (N1 - N0)];
-  const pos = new Float32Array(nx * ny * 3), uv = new Float32Array(nx * ny * 2), idx = [];
+  const pos = new Float32Array(nx * ny * 3), uv = new Float32Array(nx * ny * 2), idx = [], idxS = [];
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const x = HG.x0 + i * c, y = HG.y0 + j * c, k = j * nx + i, t = uvOf(x, y); pos[k * 3] = x; pos[k * 3 + 1] = HG.v[k]; pos[k * 3 + 2] = -y; uv[k * 2] = t[0]; uv[k * 2 + 1] = t[1];
-    if (i < nx - 1 && j < ny - 1) { const ti = Math.floor(i / q), tj = Math.floor(j / q); if (ti < FNX && tj < FNY && FMAP[tj * FNX + ti] >= 0) continue; if (x < W0 - 4 || x > W1 || y < N0 - 4 || y > N1) continue; idx.push(k, k + 1, k + nx, k + 1, k + nx + 1, k + nx); }
+    if (i < nx - 1 && j < ny - 1) { const ti = Math.floor(i / q), tj = Math.floor(j / q); if (ti < FNX && tj < FNY && FMAP[tj * FNX + ti] >= 0) continue; if (x < W0 - 4 || x > W1 || y < N0 - 4 || y > N1) continue; idx.push(k, k + 1, k + nx, k + 1, k + nx + 1, k + nx); if (asIn(x, y, x + c, y + c)) idxS.push(k, k + 1, k + nx, k + 1, k + nx + 1, k + nx); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   const m = new THREE.Mesh(g, groundMat); m.receiveShadow = true; scene.add(m);
+  { const pS = pos.slice(); for (let k = 0; k < nx * ny; k++) pS[k * 3 + 1] -= drop(pS[k * 3], -pS[k * 3 + 2]); const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.BufferAttribute(pS, 3)); g2.setAttribute('uv', g.attributes.uv); g2.setAttribute('normal', g.attributes.normal); g2.setIndex(idxS); const m2 = new THREE.Mesh(g2, streetMat); m2.receiveShadow = true; scene.add(m2); }
   if (FV) { const n = FT + 1, IDX = [1, 2, 4].map(st => { const o = []; for (let j = 0; j < FT; j += st) for (let i = 0; i < FT; i += st) { const a = j * n + i; o.push(a, a + st, a + st * n, a + st, a + st * n + st, a + st * n); }
       const N = n * n; for (let s = 0; s < 4; s++) for (let k = 0; k < FT; k += st) { const e = (s * n + k), at = v => s === 0 ? v : s === 1 ? FT * n + v : s === 2 ? v * n : v * n + FT, a = at(k), b = at(k + st), a2 = N + s * n + k, b2 = a2 + st; if (s === 0 || s === 3) o.push(a, a2, b, b, a2, b2); else o.push(a, b, a2, b, b2, a2); } return new THREE.BufferAttribute(new Uint16Array(o), 1); }); // skirts hide the seams between levels
     const HOLES = [[-107, -75.6, -102.9, -62.4], [114.2, -57.2, 123.5, -44]]; // where the tunnel comes out
     const holed = (ix, li, bx, by) => { const h = HOLES.filter(q => q[0] < bx + FT && q[2] > bx && q[1] < by + FT && q[3] > by); if (!h.length) return ix; const o = [], a = ix.array; for (let i = 0; i < a.length; i += 3) { let cx = 0, cy = 0, sk = false; for (let j = 0; j < 3; j++) { const v = a[i + j]; if (v >= n * n) sk = true; cx += (v % n) / 3; cy += Math.floor(v / n) / 3; } cx += bx; cy += by; if (!sk && h.some(q => cx > q[0] && cx < q[2] && cy > q[1] && cy < q[3])) continue; o.push(a[i], a[i + 1], a[i + 2]); } return new THREE.BufferAttribute(new Uint16Array(o), 1); };
     FG.tiles.forEach(([ti, tj], k) => { const N = n * n, p = new Float32Array((N + 4 * n) * 3), t = new Float32Array((N + 4 * n) * 2), nr = new Float32Array((N + 4 * n) * 3), bx = HG.x0 + ti * FT, by = HG.y0 + tj * FT; let lo = 1e9, hi = -1e9;
-      const put = (o, i, j, d) => { const x = bx + i, y = by + j, h = FV[k * N + j * n + i] / 100, u = uvOf(x, y); p[o * 3] = x; p[o * 3 + 1] = h - d; p[o * 3 + 2] = -y; t[o * 2] = u[0]; t[o * 2 + 1] = u[1]; const dx = gAt(x + 1, y) - gAt(x - 1, y), dy = gAt(x, y + 1) - gAt(x, y - 1), l = Math.hypot(dx, dy, 2); nr[o * 3] = -dx / l; nr[o * 3 + 1] = 2 / l; nr[o * 3 + 2] = dy / l; lo = Math.min(lo, h); hi = Math.max(hi, h); };
+      const put = (o, i, j, d) => { const x = bx + i, y = by + j, h = FV[k * N + j * n + i] / 100, u = uvOf(x, y); p[o * 3] = x; p[o * 3 + 1] = h - d; p[o * 3 + 2] = -y; t[o * 2] = u[0]; t[o * 2 + 1] = u[1]; const dx = gBase(x + 1, y) - gBase(x - 1, y), dy = gBase(x, y + 1) - gBase(x, y - 1), l = Math.hypot(dx, dy, 2); nr[o * 3] = -dx / l; nr[o * 3 + 1] = 2 / l; nr[o * 3 + 2] = dy / l; lo = Math.min(lo, h); hi = Math.max(hi, h); };
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) put(j * n + i, i, j, 0); for (let s = 0; s < 4; s++) for (let v = 0; v < n; v++) put(N + s * n + v, s === 2 ? 0 : s === 3 ? FT : v, s === 0 ? 0 : s === 1 ? FT : v, .8);
       const P0 = new THREE.BufferAttribute(p, 3), T0 = new THREE.BufferAttribute(t, 2), N0_ = new THREE.BufferAttribute(nr, 3), sph = new THREE.Sphere(new THREE.Vector3(bx + FT / 2, (lo + hi) / 2, -(by + FT / 2)), Math.hypot(FT * .72, (hi - lo) / 2 + 1));
-      const ge = IDX.map((ix, li) => { ix = holed(ix, li, bx, by); const q2 = new THREE.BufferGeometry(); q2.setAttribute('position', P0); q2.setAttribute('uv', T0); q2.setAttribute('normal', N0_); q2.setIndex(ix); q2.boundingSphere = sph; return q2; }); const me = new THREE.Mesh(ge[2], groundMat); me.receiveShadow = true; scene.add(me); TILES.push({ me, ge, x: bx + FT / 2, y: by + FT / 2, l: 2 }); }); }
+      const ge = IDX.map((ix, li) => { ix = holed(ix, li, bx, by); const q2 = new THREE.BufferGeometry(); q2.setAttribute('position', P0); q2.setAttribute('uv', T0); q2.setAttribute('normal', N0_); q2.setIndex(ix); q2.boundingSphere = sph; return q2; }); const me = new THREE.Mesh(ge[2], groundMat); me.receiveShadow = true; scene.add(me); let me2 = null, ge2 = null; if (asIn(bx, by, bx + FT, by + FT)) { const pS = p.slice(); for (let q = 0; q < pS.length; q += 3) pS[q + 1] -= drop(pS[q], -pS[q + 2]); const P2 = new THREE.BufferAttribute(pS, 3); ge2 = ge.map(e => { const q2 = new THREE.BufferGeometry(); q2.setAttribute('position', P2); q2.setAttribute('uv', T0); q2.setAttribute('normal', N0_); q2.setIndex(e.index); q2.boundingSphere = sph; return q2; }); me2 = new THREE.Mesh(ge2[2], streetMat); me2.receiveShadow = true; scene.add(me2); }
+      TILES.push({ me2, ge2, me, ge, x: bx + FT / 2, y: by + FT / 2, l: 2 }); }); }
 }
-const tileLOD = (x, y) => { const k = QUALITY === 'låg' ? .5 : 1; for (const t of TILES) { const d = Math.max(Math.abs(t.x - x), Math.abs(t.y - y)), l = d < 130 * k ? 0 : d < 330 * k ? 1 : 2; if (l !== t.l) { t.l = l; t.me.geometry = t.ge[l]; } } };
+const tileLOD = (x, y) => { const k = QUALITY === 'låg' ? .5 : 1; for (const t of TILES) { const d = Math.max(Math.abs(t.x - x), Math.abs(t.y - y)), l = d < 130 * k ? 0 : d < 330 * k ? 1 : 2; if (l !== t.l) { t.l = l; t.me.geometry = t.ge[l]; if (t.me2) t.me2.geometry = t.ge2[l]; } } };
 
 // ---------- roads and paths (draped ribbons)
 const roadG = new Geo(false);
@@ -375,20 +392,18 @@ const PILLARS = [];
   }
 }
 const DKD = DECKS.draw(scene, DK, gAt, pip, shore); DECKS.tunnel(scene, DK);
-// kerbs along the asphalt edge
+// granite kerbs all along the edge of the asphalt: a stone's width of top, level with the pavement, and the drop to the street
 {
-  const g = new Geo(false), top = col('#d9d6cf'), side = col('#b9b5ad');
-  for (const cb of D.curbs || []) {
-    const q = P(cb);
-    for (let i = 0; i < q.length - 1; i++) {
-      const a = q[i], b = q[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < .05) continue;
-      const nx = -(b[1] - a[1]) / len * .14, ny = (b[0] - a[0]) / len * .14, ha = hAt(a[0], a[1]), hb = hAt(b[0], b[1]);
-      const A1 = [a[0] + nx, ha + .13, -(a[1] + ny)], A2 = [a[0] - nx, ha + .13, -(a[1] - ny)], B1 = [b[0] + nx, hb + .13, -(b[1] + ny)], B2 = [b[0] - nx, hb + .13, -(b[1] - ny)];
-      const A1b = [A1[0], ha - .05, A1[2]], A2b = [A2[0], ha - .05, A2[2]], B1b = [B1[0], hb - .05, B1[2]], B2b = [B2[0], hb - .05, B2[2]];
-      g.tri(A1, A2, B2, top); g.tri(A1, B2, B1, top);
-      g.tri(A1b, A1, B1, side); g.tri(A1b, B1, B1b, side); g.tri(A2, A2b, B2b, side); g.tri(A2, B2b, B2, side);
-    }
-  }
+  const g = new Geo(false), top = col('#cfcbc2'), side = col('#a8a49b'), dark = col('#8d8980');
+  const open = (x, y) => { const c = DK.at(x, y, 1.2); return !!c && c.some(q => Math.abs(q.z - gBase(x, y)) < 1.6); }; // the street runs on over a bridge
+  for (const a of D.asph || []) for (const ring of [a.p, ...a.o]) { let r = P(ring); if (r.length < 3) continue; const d = []; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < .03) continue; const n = Math.max(1, Math.ceil(L / 3)); for (let k = 0; k < n; k++) d.push([p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n]); }
+    const n = d.length; if (n < 3) continue; const sg = (ring === a.p ? 1 : -1) * (area2(d) > 0 ? 1 : -1); // which side is pavement
+    const N = d.map((p, i) => { const o = d[(i + n - 1) % n], q = d[(i + 1) % n], l0 = Math.hypot(p[0] - o[0], p[1] - o[1]) || 1, l1 = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, n0 = [(p[1] - o[1]) / l0, -(p[0] - o[0]) / l0], n1 = [(q[1] - p[1]) / l1, -(q[0] - p[0]) / l1]; let mx = n0[0] + n1[0], my = n0[1] + n1[1]; const l = Math.hypot(mx, my) || 1; mx /= l; my /= l; const m = Math.min(1.6, 1 / Math.max(.4, mx * n1[0] + my * n1[1])); return [mx * m * sg, my * m * sg]; });
+    for (let i = 0; i < n; i++) { const p = d[i], q = d[(i + 1) % n], nx = N[i][0], ny = N[i][1], mx = N[(i + 1) % n][0], my = N[(i + 1) % n][1], cx = (p[0] + q[0]) / 2, cy = (p[1] + q[1]) / 2; if (open(cx + (nx + mx) * .5, cy + (ny + my) * .5)) continue;
+      const hp = gBase(p[0], p[1]), hq = gBase(q[0], q[1]), V = (x, y, h) => [x, h, -y], w = .3, e = -.03;
+      const A = V(p[0] + nx * e, p[1] + ny * e, hp - drop(p[0], p[1]) - .06), B = V(q[0] + mx * e, q[1] + my * e, hq - drop(q[0], q[1]) - .06), A1 = V(p[0] + nx * .0, p[1] + ny * .0, hp - .005), B1 = V(q[0] + mx * .0, q[1] + my * .0, hq - .005), A2 = V(p[0] + nx * .03, p[1] + ny * .03, hp + .018), B2 = V(q[0] + mx * .03, q[1] + my * .03, hq + .018), A3 = V(p[0] + nx * w, p[1] + ny * w, gBase(p[0] + nx * w, p[1] + ny * w) + .014), B3 = V(q[0] + mx * w, q[1] + my * w, gBase(q[0] + mx * w, q[1] + my * w) + .014);
+      const t = i % 3 ? top : top.clone().multiplyScalar(.93), Q = (a1, b1, c1, d1, c) => { if (sg > 0) { g.tri(a1, b1, c1, c); g.tri(a1, c1, d1, c); } else { g.tri(a1, c1, b1, c); g.tri(a1, d1, c1, c); } };
+      Q(A, B, B1, A1, i % 3 ? side : dark); Q(A1, B1, B2, A2, t); Q(A2, B2, B3, A3, t); } }
   const m = new THREE.Mesh(g.build(), LOOK.street(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))); m.receiveShadow = true; scene.add(m); window.__kerbMesh = m;
 }
 
@@ -569,6 +584,10 @@ function flatRoof(b, rings, dsR, top, rc, wcAt, A, lv, _, seed) {
   if (hash(s * 19) < (b.mod ? .3 : .12) && A > 260) for (let v = y0 + 1.8; v < y1 - 1.5; v += 1.9) for (let u = x0 + 2.2; u < x1 - 2; u += 2.15) { const [x, y] = W(u, v); if (hash(Math.floor(u / 9) * 7 + s) < .25 || !inside(x, y, 1.5) || used.some(q => Math.hypot(q[0] - x, q[1] - y) < q[2] * .7 + 1.3)) continue; solar.push([x, top + .3, y, rot]); }
 }
 const kkJobs = [], radhusJobs = [], ctwJobs = [];
+{ // a wall shared with a neighbour has no windows; one that turned out to stand free gets its windows back
+  const BG = new Map(), all = D.buildings.map(b => ({ b, r: P(b.p), o: (b.o || []).map(P) })); for (const q of all) { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const p of q.r) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } for (let i = Math.floor(x0 / 40); i <= Math.floor(x1 / 40); i++) for (let j = Math.floor(y0 / 40); j <= Math.floor(y1 / 40); j++) { const k = i + ',' + j; (BG.get(k) || BG.set(k, []).get(k)).push(q); } }
+  let freed = 0; for (const q of all) { if (!(q.b.pe || []).length || q.b.lm) continue; const rings = [q.r, ...q.o], keep = []; let ei = 0; rings.forEach((r, j) => { for (let i = 0; i < r.length; i++, ei++) { if (!q.b.pe.includes(ei)) continue; const a = r[i], c = r[(i + 1) % r.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, nx = (c[1] - a[1]) / L, ny = -(c[0] - a[0]) / L; let hit = 0; for (const t of [.12, .5, .88]) { let ok = false; for (const e of [1.2, -1.2]) { const x = a[0] + (c[0] - a[0]) * t + nx * e, y = a[1] + (c[1] - a[1]) * t + ny * e; if ((BG.get(Math.floor(x / 40) + ',' + Math.floor(y / 40)) || []).some(z => z !== q && pip(z.r, x, y) && z.b.h > 3)) ok = true; } if (ok) hit++; } if (hit || L < 5) keep.push(ei); else freed++; } }); q.b.pe = keep; }
+  window.__freed = freed; }
 for (const b of D.buildings) {
   const outer = P(b.p), holes = b.o.map(P), rings = [outer, ...holes];
   const party = new Set(b.pe || []), s = b.s, A = Math.abs(area2(outer)), L = b.lm;
@@ -685,9 +704,10 @@ for (const b of D.buildings) {
     done = true; break;
   }
   if (b.tw && !L) { // towers and spires found in the laser scan: a shaft and a pointed cap
-    const tr = ccw(P(b.tw.p)), tTop = base + b.tw.h, shaft = Math.max(top + 1, tTop - Math.min(6, (b.tw.h - h) * .35)), tc = wc.clone().multiplyScalar(.95);
+    const tr = ccw(P(b.tw.p)), tTop = base + b.tw.h, tA = Math.abs(area2(tr)), glazed = tA > 55 && !/kyrka/i.test(b.n || ''), shaft = Math.max(top + 1, tTop - Math.min(glazed && tA > 110 ? 1.6 : 6, (b.tw.h - h) * .35)), tc = wc.clone().multiplyScalar(.95);
     let tx = 0, ty = 0; tr.forEach(p => { tx += p[0]; ty += p[1]; }); tx /= tr.length; ty /= tr.length;
     for (let i = 0; i < tr.length; i++) { const a = tr[i], c = tr[(i + 1) % tr.length];
+      const tl = Math.hypot(c[0] - a[0], c[1] - a[1]), tn = Math.round((shaft - top) / fh); if (glazed && tl > 2.6 && tn > 0) { wall(wallGeo.plain, a, c, top - 3, top - 3, top, 0, 0, 0, 0, 0, tc, tc); wall(wallGeo[wallGeo[upper] ? upper : 'funkis'], a, c, top, top, shaft, 0, Math.max(1, Math.round(tl / bay)), 0, 0, tn, tc, tc, fh, 0, sd01, 1); } else
       wall(wallGeo.plain, a, c, top - .5, top - .5, shaft, 0, 0, 0, 0, 0, tc.clone().multiplyScalar(.88), tc);
       roofG.tri([a[0], shaft, -a[1]], [c[0], shaft, -c[1]], [tx, tTop, -ty], rc, rc, rc.clone().lerp(WHITE, .2)); }
   }
@@ -982,6 +1002,11 @@ const nearRoad = (x, y) => near(roadGrid, x, y).some(s => { const ex = s[2] - s[
 const parks = D.areas.filter(a => a.n).map(a => { const r = P(a.p); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; r.forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }); return [x0, y0, x1, y1, r, a.n]; });
 
 for (const r of DECKS.rails(DK)) { const e = [r[0], r[1], r[2], r[3]]; e.tree = 1; e.lv = r[4]; edges.push(e); gridAdd(grid, e[0], e[1], e[2], e[3], e); } // bridge rails only stop you when you are on that bridge
+// Sankt Eriksbron ends the walk a little past the gate: crowd barriers across, Vasastan is only a view
+{ const d = DK.D.find(q => q.n === 'Sankt Eriksbron'); if (d) { const L = 121, i = Math.max(1, d.s.findIndex(v => v >= L)), a = d.p[i - 1], b = d.p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, w = d.w / 2 - .3, z = b[2], e = [b[0] - uy * w, b[1] + ux * w, b[0] + uy * w, b[1] - ux * w]; e.tree = 1; e.lv = d; edges.push(e); gridAdd(grid, ...e, e);
+    const parts = [], st = () => col('#b9bfc2'), n = Math.floor(w * 2 / 2.35), add = (g, x, y, h) => parts.push([g.translate(0, 0, 0).rotateY(Math.atan2(ux, uy) * -1 + Math.PI).translate(x, h, -y), st]);
+    for (let k = 0; k < n; k++) { const o = -w + 1.2 + k * 2.35, cx = b[0] - uy * o, cy = b[1] + ux * o, h0 = z + (Math.abs(o) > (d.road || 1e9) ? .13 : 0); for (const h of [.2, 1.08]) add(new THREE.BoxGeometry(2.2, .04, .04), cx, cy, h0 + h); for (let q = 0; q <= 14; q++) { const oo = o - 1.1 + q * 2.2 / 14; add(new THREE.BoxGeometry(q % 14 ? .016 : .04, .9, q % 14 ? .016 : .04), b[0] - uy * oo, b[1] + ux * oo, h0 + .64); } for (const f of [-.8, .8]) add(new THREE.BoxGeometry(.05, .04, .7), b[0] - uy * (o + f), b[1] + ux * (o + f), h0 + .03); }
+    const m = new THREE.Mesh(merged(parts), new THREE.MeshLambertMaterial({ vertexColors: true })); m.castShadow = m.receiveShadow = true; scene.add(m); } }
 const RLS = await railsP;
 { const RL = RLS; if (RL) { DECKS.barriers(scene, RL, gAt); for (const k of ['r', 'm']) for (const q of RL[k]) for (let i = 0; i < q.length - 2; i += 2) { const e = [q[i] / 10, q[i + 1] / 10, q[i + 2] / 10, q[i + 3] / 10]; e.tree = 1; edges.push(e); gridAdd(grid, e[0], e[1], e[2], e[3], e); } } }
 const addBox = (x, y, a, hl, hw) => { // collision rectangle, data coords, a = heading of local +z
@@ -998,7 +1023,7 @@ const inBuildingQ = (x, y) => near(bgrid, x, y).some(q => x >= q[0] && x <= q[2]
 // landmarks modelled by hand, one file each
 const treeG = new Map(); for (let i = 0; i < D.trees.length; i += 2) gridAdd(treeG, D.trees[i] / 10, D.trees[i + 1] / 10, D.trees[i] / 10, D.trees[i + 1] / 10, [D.trees[i] / 10, D.trees[i + 1] / 10]);
 const treeAt = (x, y, r) => near(treeG, x, y).some(t => Math.hypot(t[0] - x, t[1] - y) < r);
-for (const nm of ['stadshuset', 'landsting', 'boulebar', 'utsikt', 'malarstrand']) try { const M = await import('./places/' + nm + '.js?v=63'); M.build({ THREE, scene, hAt, merged, col, LOOK, TREES, shore, pip, inB: (x, y) => inBuildingQ(x, y), trees: treeAt, bays: (D.parking || []).filter(q => q.nm), solid: (x0, y0, x1, y1) => { const e = [x0, y0, x1, y1]; edges.push(e); gridAdd(grid, x0, y0, x1, y1, e); } }); } catch (e) { console.error('place', nm, e); }
+for (const nm of ['stadshuset', 'landsting', 'boulebar', 'utsikt', 'malarstrand', 'tunnelbana', 'klarastrand', 'gatan']) try { const M = await import('./places/' + nm + '.js?v=64'); M.build({ D, asphAt, camera, CARS, TICKS, klara: await klaraP, THREE, scene, hAt, merged, col, LOOK, TREES, shore, pip, inB: (x, y) => inBuildingQ(x, y), trees: treeAt, bays: (D.parking || []).filter(q => q.nm), solid: (x0, y0, x1, y1) => { const e = [x0, y0, x1, y1]; edges.push(e); gridAdd(grid, x0, y0, x1, y1, e); } }); } catch (e) { console.error('place', nm, e); }
 // ---------- stairs (trappor) drawn as stone treads with handrails, so the shortcuts are easy to spot
 {
   const treads = [], rails = [];
@@ -1374,6 +1399,9 @@ const FARC = await farData.then(J => J && FAR.build(J, scene, window.__stands));
   tiled(new THREE.SphereGeometry(.16, 8, 6).translate(0, 4.62, 0), bulbM, poles, placeA, null, { cast: false });
   tiled(merged([[new THREE.CylinderGeometry(.07, .11, 7.5, 6).translate(0, 3.75, 0), () => col('#5b636a')], [new THREE.TorusGeometry(.9, .05, 5, 10, Math.PI / 2).rotateY(Math.PI / 2).translate(0, 7.5, .9), () => col('#5b636a')], [new THREE.BoxGeometry(.32, .14, .7).translate(0, 8.3, 1.4), () => col('#5b636a')]]), new THREE.MeshLambertMaterial({ vertexColors: true }), masts, placeA);
   tiled(new THREE.BoxGeometry(.26, .05, .55).translate(0, 8.22, 1.4), bulbM, masts, placeA, null, { cast: false });
+  { // lamp posts along the bridges
+    const L = DKD.lamps.filter(l => Math.hypot(l[0] - 300, l[1]) < 2400), put = (geo, mat, cast) => { const m = new THREE.InstancedMesh(geo, mat, L.length); L.forEach((l, k) => m.setMatrixAt(k, M4.compose(V3.set(l[0], l[2] + .1, -l[1]), Q4.setFromAxisAngle(Y_UP, l[3]), S3.set(1, 1, 1)))); m.castShadow = cast; m.frustumCulled = false; scene.add(m); };
+    if (L.length) { put(merged([[new THREE.CylinderGeometry(.07, .11, 7.5, 6).translate(0, 3.75, 0), () => col('#39433f')], [new THREE.TorusGeometry(.9, .05, 5, 10, Math.PI / 2).rotateY(Math.PI / 2).translate(0, 7.5, .9), () => col('#39433f')], [new THREE.BoxGeometry(.32, .14, .7).translate(0, 8.3, 1.4), () => col('#39433f')]]), new THREE.MeshLambertMaterial({ vertexColors: true }), true); put(new THREE.BoxGeometry(.26, .05, .55).translate(0, 8.22, 1.4), bulbM, false); } }
   tiled(merged([[new THREE.ConeGeometry(.45, .32, 8).translate(0, 7.25, 0), () => col('#2f363c')], [new THREE.CylinderGeometry(.03, .03, .4, 4).translate(0, 7.55, 0), () => col('#2f363c')]]), new THREE.MeshLambertMaterial({ vertexColors: true }), hung, placeA);
   tiled(new THREE.SphereGeometry(.2, 8, 6).translate(0, 7.05, 0), bulbM, hung, placeA, null, { cast: false });
   const wg = []; for (const [x1, y1, x2, y2] of wires) { const h1 = hAt(x1, y1) + 7.9, h2 = hAt(x2, y2) + 7.9, mx = (x1 + x2) / 2, my = (y1 + y2) / 2, hm = hAt(mx, my) + 7.7; wg.push(x1, h1, -y1, mx, hm, -my, mx, hm, -my, x2, h2, -y2); }
@@ -1847,7 +1875,7 @@ function findFree(x, y, opts = {}) {
 // one small step: follow the surface, stay out of walls you cannot climb and off ledges
 function settle() { const s = LV.surf(pos.x, pos.y, hNow === null ? gAt(pos.x, pos.y) : hNow); hNow = s.z; lvl = s.d; return s.z; }
 function tryStep(x0, y0, veh) { // after a move from (x0, y0): slide along steep walls instead of walking up them
-  if (hNow === null) settle(); const s = LV.surf(pos.x, pos.y, hNow), L = Math.hypot(pos.x - x0, pos.y - y0), up = s.z - hNow, seam = s.d !== lvl, lim = Math.max(seam ? .45 : .16, L * 1.7); // a joint between a bridge and the street may be a little uneven
+  if (hNow === null) settle(); const s = LV.surf(pos.x, pos.y, hNow), L = Math.hypot(pos.x - x0, pos.y - y0), up = s.z - hNow, seam = s.d !== lvl, lim = Math.max(seam ? .45 : .2, L * 1.7); // a joint between a bridge and the street may be a little uneven
   if (up > lim || (veh && up < -Math.max(seam ? .55 : .3, L * 2.4))) { const ex = pos.x, ey = pos.y; for (const [ax, ay] of [[ex, y0], [x0, ey]]) { const q = LV.surf(ax, ay, hNow), d = q.z - hNow; if (d <= lim && !(veh && d < -Math.max(.3, L * 2.4))) { pos.x = ax; pos.y = ay; hNow = q.z; lvl = q.d; return false; } } pos.x = x0; pos.y = y0; return false; }
   hNow = s.z; lvl = s.d; return true; }
 function teleport(x, y) { lvl = null; hNow = null; const [fx, fy] = findFree(x, y); pos.set(fx, fy); snapCam = true; updateSign(); drawMini(); }
@@ -2146,6 +2174,7 @@ const lampPools = [];
       if (k === 1) { const nr = nearestRoad(x, y, [0]); if (nr) { const d = Math.hypot(nr.cx - x, nr.cy - y) || 1; x += (nr.cx - x) / d * 2.2; y += (nr.cy - y) / d * 2.2; } } // the head of a bent mast hangs over the street
       const r = (k === 2 ? 17 : 14) * q; g.drawImage(dot, (x - W0) * q - r, (N1 - y) * q - r, r * 2, r * 2);
     });
+    for (const l of DKD.lamps) { const x = l[0] + Math.sin(l[3]) * 2.4, y = l[1] - Math.cos(l[3]) * 2.4, r = 17 * q; g.drawImage(dot, (x - W0) * q - r, (N1 - y) * q - r, r * 2, r * 2); }
     const t = new THREE.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; LOOK.U.lamp.value = t; LOOK.U.lampR.value.set(W0, N0, W1 - W0, N1 - N0);
   }
 }
@@ -2810,7 +2839,7 @@ const parkedCars = [];
   // a parked car must stand clear of walls, fences and steps in the ground, and leave a lane you can drive through
   const cg = new Map(), segD = (x, y, e) => { const ex = e[2] - e[0], ey = e[3] - e[1], l2 = ex * ex + ey * ey || 1, t = Math.max(0, Math.min(1, ((x - e[0]) * ex + (y - e[1]) * ey) / l2)); return Math.hypot(x - e[0] - ex * t, y - e[1] - ey * t); };
   const streetMid = new Map(); for (const r of D.roads) if (r.k === 0 && !r.b) { const p = P(r.p), o = 1.05 * ((r.pr || 0) - (r.pl || 0)); for (let i = 1; i < p.length; i++) { const [a, b] = [p[i - 1], p[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l * o, ny = (b[0] - a[0]) / l * o; gridAdd(streetMid, a[0] + nx, a[1] + ny, b[0] + nx, b[1] + ny, [a[0] + nx, a[1] + ny, b[0] + nx, b[1] + ny, 0]); } }
-  const fits = (x, y, h, L, W, row) => { const fx = Math.sin(h), fy = -Math.cos(h), rx = -fy, ry = fx; let lo = 1e9, hi = -1e9; const E = near(grid, x, y).filter(e => !e.gap && !e.car && !e.lv);
+  const fits = (x, y, h, L, W, row) => { const fx = Math.sin(h), fy = -Math.cos(h), rx = -fy, ry = fx; if (!asphAt(x, y) || inBuildingQ(x, y) || [[.5, .5], [.5, -.5], [-.5, .5], [-.5, -.5]].some(([l, w]) => inBuildingQ(x + fx * l * L + rx * w * W, y + fy * l * L + ry * w * W)) || [[.4, 0], [-.4, 0], [0, .42], [0, -.42]].filter(([l, w]) => !asphAt(x + fx * l * L + rx * w * W, y + fy * l * L + ry * w * W)).length > 1) return false; let lo = 1e9, hi = -1e9; const E = near(grid, x, y).filter(e => !e.gap && !e.car && !e.lv);
     for (const l of [-.5, -.25, 0, .25, .5]) for (const w of [-.5, 0, .5]) { const qx = x + fx * l * L + rx * w * W, qy = y + fy * l * L + ry * w * W, g = hAt(qx, qy); lo = Math.min(lo, g - l * 0); hi = Math.max(hi, g); if (w && E.some(e => segD(qx, qy, e) < .3)) return false; }
     if (E.some(e => { for (const l of [-.5, 0, .5]) { const qx = x + fx * l * L, qy = y + fy * l * L; if (segD(qx, qy, e) < W * .5 + .1) return true; } return false; })) return false;
     if (Math.abs(hAt(x + rx * W * .55, y + ry * W * .55) - hAt(x - rx * W * .55, y - ry * W * .55)) > .45 || hi - lo > L * .22 + .35) return false;
@@ -3300,6 +3329,7 @@ function frame(now) {
   let mx = 0, my = 0;
   pollPad(dt);
   if (window.__run && window.__run.pre) window.__run.pre(dt, now / 1000);
+  for (const f of TICKS) f(dt, now / 1000);
   if (playing && !big.classList.contains('on') && !ride.bus && !ride.taxi && !window.__modalOpen && !(window.__run && window.__run.frozen)) {
     if (keys.KeyW || keys.ArrowUp) my += 1; if (keys.KeyS || keys.ArrowDown) my -= 1;
     if (keys.KeyD || keys.ArrowRight) mx += 1; if (keys.KeyA || keys.ArrowLeft) mx -= 1;
@@ -3390,12 +3420,12 @@ function enterWorld(help = true) {
 }
 go.addEventListener('click', () => enterWorld());
 // the party run lives in its own module; it gets the pieces of the world it needs
-window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, ride, keys, hAt, gAt, LV, DK, hGo, hTop: (x, y) => LV.surf(x, y, 60).z, settle, tryStep, getLvl: () => lvl, scare: () => window.__scare(), resetLvl: () => { lvl = null; hNow = null; }, setLvl: (d, z) => { lvl = d; hNow = z; }, findFree, teleport, col, merged, instanced, hash, nearestRoad, lanePath, cumOf, pathAt, audio, startAudio, step, clock, near, grid, gridAdd, edges, inBuildingQ, BRIDGES, CAR_TYPES, carBodyMat, carDetMat,
+window.__ctx = { parkedCars, gBase, asphAt, THREE, scene, camera, renderer, D, BUS, pos, player, parts, ride, keys, hAt, gAt, LV, DK, hGo, hTop: (x, y) => LV.surf(x, y, 60).z, settle, tryStep, getLvl: () => lvl, scare: () => window.__scare(), resetLvl: () => { lvl = null; hNow = null; }, setLvl: (d, z) => { lvl = d; hNow = z; }, findFree, teleport, col, merged, instanced, hash, nearestRoad, lanePath, cumOf, pathAt, audio, startAudio, step, clock, near, grid, gridAdd, edges, inBuildingQ, BRIDGES, CAR_TYPES, carBodyMat, carDetMat,
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, getPitch: () => pitch, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, pushOutOfVehicles, traffic, segHit, streetAt, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=63'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
-try { const ow = await import('./openworld.js?v=63'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+try { const mod = await import('./missions.js?v=64'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const ow = await import('./openworld.js?v=64'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
 { // blades of grass near the camera, where the painted ground is lawn
   let gd = null, gs = ''; const c = groundCanvas, L = [0, 0, 0], roadHit = (x, y) => (CARG.get(Math.floor(x / CARC) + ',' + Math.floor(y / CARC)) || []).some(s => { const ex = s[2] - s[0], ey = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * ex + (y - s[1]) * ey) / (ex * ex + ey * ey || 1))); return Math.hypot(x - s[0] - ex * t, y - s[1] - ey * t) < s[4] + .2; });
   const lawnAt = (x, y) => { const px = Math.floor((x - W0) * GS), py = Math.floor((N1 - y) * GS); if (px < 2 || py < 2 || px >= c.width - 2 || py >= c.height - 2) return null; const o = (py * c.width + px) * 4, r = gd[o], g = gd[o + 1], b = gd[o + 2]; if (g - Math.max(r, b) < (season.s === 'host' ? 4 : 16) || g - b < 30) return null; if (roadHit(x, y) || pathNear(x, y)) return null; const f = v => Math.pow(v / 255, 2.2); L[0] = f(r) * .60; L[1] = f(g) * .54; L[2] = f(b) * .42; if (season.s === 'host') { L[0] *= 1.35; L[1] *= 1.3; } return L; };

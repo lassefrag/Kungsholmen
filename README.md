@@ -50,3 +50,6 @@ Markhöjdmodell Nedladdning, grid 1+ och Laserdata Nedladdning, skog (skanning 2
 - `pipeline/far/prep_far.py` bygger staden på andra sidan vattnet från OSM-konturer och laserhöjder (`far.json`).
 - `site/js/decks.js` broarna, `site/js/bike.js` cykeln och simningen, `site/js/places/` handbyggda platser. `pipeline/viewer/view.py` visar en plats för sig.
 - `test/playthrough.py [site]` spelar hela rundan och slutar med `finished True`.
+- Vägbanan ligger en kantsten (15 cm) under trottoaren: `gAt` i `world.js` läser asfaltskartan `AS`, och marken ritas i två lager.
+- `pipeline/far/prep_klara.py` ger Klarastrandsleden och spåren (`klara.json`), körs före `prep_far.py`. `pipeline/nivaer/prep_gmask.py` rätar ut gräskanterna.
+- `site/js/places/`: `tunnelbana.js` (uppgångar och garage), `klarastrand.js` (led, spår, tåg), `gatan.js` (skåp, korgar, skyltar).

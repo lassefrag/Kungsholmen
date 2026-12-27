@@ -1,7 +1,7 @@
 // What you see across the water: Södermalm, Långholmen, Essingen, Vasastan, city and Gamla stan, from the laser scan (far.json),
 // and flat stand-ins for trees that are far away, drawn once from the real tree models.
 import * as THREE from 'three';
-import * as LOOK from './look.js?v=63';
+import * as LOOK from './look.js?v=64';
 const raw = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
 const lin = c => { const v = c / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
 export const loadFar = async () => { try { return await (await fetch('far.json')).json(); } catch (e) { console.warn('far', e); return null; } };

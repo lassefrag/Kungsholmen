@@ -227,11 +227,12 @@ export function roof(m) {
 const LAMPG = 'outgoingLight += diffuseColor.rgb * LAMPC * lampAt(vLW) * uNight * 1.45;\n#include <opaque_fragment>';
 export function street(m) { return chain(m, 'street', sh => { share(sh); WPV(sh); sh.fragmentShader = 'varying vec3 vLW;\n' + SHARE + sh.fragmentShader.replace('#include <opaque_fragment>', LAMPG); }); }
 // ---------- ground: asphalt grain, paving slabs along the street grid, blades in the grass
-export function ground(m, hook = '#include <map_fragment>') {
-  return chain(m, 'ground', sh => { share(sh); WPV(sh);
-    sh.fragmentShader = 'varying vec3 vLW;\nfloat gWet = 0.;\n' + SHARE + NOISE + `
+export function ground(m, hook = '#include <map_fragment>', as = null) { // as: the map of asphalt; cut = everything but the streets
+  return chain(m, 'ground' + (as ? as.cut ? 'C' : 'S' : ''), sh => { share(sh); WPV(sh); if (as) { sh.uniforms.uAs = { value: as.tex }; sh.uniforms.uAsR = { value: as.r }; }
+    sh.fragmentShader = 'varying vec3 vLW;\nfloat gWet = 0.;\n' + (as ? 'uniform sampler2D uAs; uniform vec4 uAsR;\n' : '') + SHARE + NOISE + `
     float ridge(vec2 p){ p += (vec2(vn(p * 1.9), vn(p * 1.9 + 31.)) - .5) * 1.1; return abs(vn(p) - .5); }
-    ` + sh.fragmentShader.replace(hook, hook + `
+    ` + sh.fragmentShader.replace(hook, hook + (as ? `
+    { float as_ = texture2D(uAs, vec2((vLW.x - uAsR.x) / uAsR.z, (-vLW.z - uAsR.y) / uAsR.w)).r; ${as.cut ? 'if (as_ > .5) discard;' : 'if (uWinter < .5) { vec3 c0 = diffuseColor.rgb; float s1 = max(c0.r, max(c0.g, c0.b)) - min(c0.r, min(c0.g, c0.b)); if (as_ < .97 || (s1 < .10 && dot(c0, vec3(.33)) > .24)) diffuseColor.rgb = vec3(.181, .202, .231); }'} }` : '') + `
     { vec3 g = diffuseColor.rgb; { float L0 = dot(g, vec3(.33)), s0 = max(g.r, max(g.g, g.b)) - min(g.r, min(g.g, g.b)), nz = smoothstep(.16, .08, s0) * (1. - uWinter); if (L0 > .20 && L0 < .62 && g.g - max(g.r, g.b) < .0) g = mix(g, L0 < .40 ? g * (.19 / L0) : g * (.62 / L0), nz); } // the painted ground is soft at the seams: snap it to one side
       vec2 p = vLW.xz; float dC = distance(vLW, cameraPosition), c1 = smoothstep(45., 6., dC), c2 = smoothstep(14., 2.5, dC), L = dot(g, vec3(.33)), green = smoothstep(.03, .12, g.g - max(g.r, g.b) + .02);
       float sat = max(g.r, max(g.g, g.b)) - min(g.r, min(g.g, g.b)), pave = smoothstep(.40, .5, L) * smoothstep(.16, .08, sat) * (1. - uWinter);

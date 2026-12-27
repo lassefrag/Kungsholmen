@@ -1,7 +1,7 @@
 // Kungsholmen as a small open world, outside the timed run: drive the parked cars, walk into cafés and shops,
 // take photos, hunt for postcards, earn money with small jobs and do what the season offers.
 // Everything here stays out of the way while the party run is on.
-import * as LOOK from './look.js?v=63';
+import * as LOOK from './look.js?v=64';
 export async function init(K) {
   const T0 = performance.now();
   const { THREE, scene, camera, pos, player, ride, keys, hAt, col, CAR_TYPES, carDetMat, collide, findFree, audio, M4, Q4, V3, S3, Y_UP } = K;
