@@ -1,15 +1,15 @@
 // Kungsholmen: the world (city, people, traffic, buses, time of day, seasons, input, camera).
 // Loaded by index.html; the party run lives in missions.js, characters in characters.js, music in music.js.
 import * as THREE from 'three';
-import * as LOOK from './look.js?v=61';
-import * as POST from './post.js?v=61';
-import { initCrowd } from './crowd.js?v=61';
-import * as FAR from './far.js?v=61';
-import * as CARS from './cars.js?v=61';
-import * as TREES from './trees.js?v=61';
-import * as PERF from './perf.js?v=61';
+import * as LOOK from './look.js?v=62';
+import * as POST from './post.js?v=62';
+import { initCrowd } from './crowd.js?v=62';
+import * as FAR from './far.js?v=62';
+import * as CARS from './cars.js?v=62';
+import * as TREES from './trees.js?v=62';
+import * as PERF from './perf.js?v=62';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initPeople } from './people.js?v=61';
+import { initPeople } from './people.js?v=62';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -164,7 +164,7 @@ const GROUND_PAL = {
 const groundCanvas = document.createElement('canvas'); groundCanvas.width = Math.ceil((W1 - W0) * GS); groundCanvas.height = Math.ceil((N1 - N0) * GS);
 const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = aniso;
 const GMASK = {}; // aerial-photo ground cover masks, loaded after the first paint
-if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=61'; } }
+if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=62'; } }
 function drawGround() {
   const c = groundCanvas, x = c.getContext('2d'), pal = GROUND_PAL[season.s];
   x.clearRect(0, 0, c.width, c.height);
@@ -761,6 +761,7 @@ const MAT = o => TOON ? new THREE.MeshToonMaterial({ ...o, gradientMap: toonGrad
 const outline = m => { if (!TOON) return; const l = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 35), new THREE.LineBasicMaterial({ color: 0x243240 })); scene.add(l); };
 const wallMats = {}; for (const k in wallGeo) wallMats[k] = MAT({ ...(GOLD ? { emissive: 0x3a2210 } : {}), vertexColors: true, map: TEX[k] || null, side: k === 'plain' ? THREE.DoubleSide : THREE.FrontSide });
 for (const k in wallMats) LOOK.facade(wallMats[k], k);
+if (await farData) FAR.near(await farData, shore, { wall, wallGeo, col, pip });
 for (const k in wallGeo) { if (!wallGeo[k].p.length) continue; const m = new THREE.Mesh(wallGeo[k].build(), wallMats[k]); m.castShadow = m.receiveShadow = true; scene.add(m); outline(m); }
 { const m = new THREE.Mesh(roofG.build(), addSnow(LOOK.roof(MAT({ vertexColors: true, side: THREE.DoubleSide })))); m.castShadow = m.receiveShadow = true; scene.add(m); outline(m); }
 
@@ -1966,6 +1967,7 @@ function applyTime() {
   SUN_DIR.set(Math.cos(az), el > 0 ? Math.max(.14, el) : .55, Math.sin(az)).normalize();
   { const U = LOOK.U; U.night.value = nightF; U.winter.value = season.s === 'vinter' ? 1 : 0; U.hz.value.copy(hz); U.zn.value.copy(zn); U.sunC.value.copy(sun.color); U.sunD.value.copy(SUN_DIR); U.day.value = el > 0 ? Math.min(1, el * 4) * (1 - nightF * .8) : 0; }
   POST.P.ao = !isTouch && QUALITY !== 'låg'; POST.P.night.value = nightF; CARS.night.value = nightF; POST.env(renderer, scene, LOOK.U, season.s + Math.round(t * 2)); scene.environmentIntensity = .75;
+  if (window.__indoor) { hemi.intensity = 1.55 - .25 * nightF; hemi.color.set(nightF > .5 ? '#ffe2bd' : '#fff1de'); sun.intensity = .55; sun.color.set('#ffe9cf'); scene.environmentIntensity = .5; } // lamps and white walls, whatever the hour outside
   water.material.color.set(C1.set(TS ? '#35697c' : '#5e9cc2').lerp(C2.set('#1c2f4f'), nightF * .85));
 }
 // ---------- shop signs with real names, entrance doors with house numbers
@@ -3316,8 +3318,8 @@ window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, rid
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, getPitch: () => pitch, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, pushOutOfVehicles, traffic, segHit, streetAt, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=61'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
-try { const ow = await import('./openworld.js?v=61'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+try { const mod = await import('./missions.js?v=62'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const ow = await import('./openworld.js?v=62'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
 { // blades of grass near the camera, where the painted ground is lawn
   let gd = null, gs = ''; const c = groundCanvas, L = [0, 0, 0], roadHit = (x, y) => (CARG.get(Math.floor(x / CARC) + ',' + Math.floor(y / CARC)) || []).some(s => { const ex = s[2] - s[0], ey = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * ex + (y - s[1]) * ey) / (ex * ex + ey * ey || 1))); return Math.hypot(x - s[0] - ex * t, y - s[1] - ey * t) < s[4] + .2; });
   const lawnAt = (x, y) => { const px = Math.floor((x - W0) * GS), py = Math.floor((N1 - y) * GS); if (px < 2 || py < 2 || px >= c.width - 2 || py >= c.height - 2) return null; const o = (py * c.width + px) * 4, r = gd[o], g = gd[o + 1], b = gd[o + 2]; if (g - Math.max(r, b) < (season.s === 'host' ? 4 : 16) || g - b < 30) return null; if (roadHit(x, y) || pathNear(x, y)) return null; const f = v => Math.pow(v / 255, 2.2); L[0] = f(r) * .60; L[1] = f(g) * .54; L[2] = f(b) * .42; if (season.s === 'host') { L[0] *= 1.35; L[1] *= 1.3; } return L; };

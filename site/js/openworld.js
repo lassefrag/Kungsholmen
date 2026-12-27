@@ -1,6 +1,7 @@
 // Kungsholmen as a small open world, outside the timed run: drive the parked cars, walk into cafés and shops,
 // take photos, hunt for postcards, earn money with small jobs and do what the season offers.
 // Everything here stays out of the way while the party run is on.
+import * as LOOK from './look.js?v=62';
 export async function init(K) {
   const T0 = performance.now();
   const { THREE, scene, camera, pos, player, ride, keys, hAt, col, CAR_TYPES, carDetMat, collide, findFree, audio, M4, Q4, V3, S3, Y_UP } = K;
@@ -167,13 +168,34 @@ export async function init(K) {
   // the shops you can walk into: rooms built in 3D beforehand with their light baked in, fetched when you come near a door
   const WALK = {}, oldLooks = {}; let building = null;
   const raw = q => { const b = atob(q), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
+  // what you see through the shop window: a picture taken from the doorstep as you walk in, so the street, the season and the hour are the real ones
+  const OUTV = { uSt: { value: null }, uStOn: { value: 0 }, uStK: { value: new THREE.Color(1, 1, 1) }, uNi: { value: 0 } }, HZ0 = new THREE.Color(); let stRT = null;
+  const SVT = Math.tan(38 * Math.PI / 180), SVA = 2.2;
+  function streetView(m, d) {
+    m.onBeforeCompile = s => { Object.assign(s.uniforms, OUTV); s.vertexShader = 'varying vec3 vPL, vCL;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvPL = position; vCL = cameraPosition - modelMatrix[3].xyz;');
+      s.fragmentShader = `uniform sampler2D uSt; uniform float uStOn, uNi; uniform vec3 uStK; varying vec3 vPL, vCL;\n` + s.fragmentShader.replace('#include <opaque_fragment>', `
+      outgoingLight *= mix(vec3(1.), vec3(.86, .74, .60), uNi);
+      if (uStOn > .5 && vPL.z > ${(d / 2 + .12).toFixed(2)} && (vPL.y < .0 || vPL.z > ${(d / 2 + 3).toFixed(2)})) { vec3 dr = vPL - vCL; float t = (${(d / 2 + 14).toFixed(2)} - vCL.z) / max(dr.z, 1e-3); if (dr.y < 0.) t = min(t, vCL.y / -dr.y);
+        vec3 q = vCL + dr * t - vec3(0., 1.6, ${(d / 2 - .4).toFixed(2)}); vec2 u = vec2(-q.x / ${(SVT * SVA).toFixed(4)}, q.y / ${SVT.toFixed(4)}) / max(q.z, .2); outgoingLight = texture2D(uSt, clamp(u * .5 + .5, .002, .998), .6).rgb * uStK; }
+      #include <opaque_fragment>`); };
+    m.customProgramCacheKey = () => 'walk' + d; return m;
+  }
+  function shootStreet(door) {
+    const R = K.renderer, vis = K.player.visible; try {
+      let ax = 0, ay = 0; const free = (x, y) => !K.inBuildingQ(x, y); for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, c = Math.cos(a), n = Math.sin(a); for (const r of [2, 4, 7, 11]) if (free(door.x + c * r, door.y + n * r)) { ax += c; ay += n; } else break; }
+      if (Math.hypot(ax, ay) < 1) { ax = pos.x - door.x; ay = pos.y - door.y; } const L = Math.hypot(ax, ay) || 1; ax /= L; ay /= L; let x = door.x, y = door.y; for (let i = 0; i < 24 && !free(x, y); i++) { x += ax * .25; y += ay * .25; } x += ax * .7; y += ay * .7;
+      if (!stRT) { stRT = new THREE.WebGLRenderTarget(1408, 640, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }); OUTV.uSt.value = stRT.texture; }
+      const c = new THREE.PerspectiveCamera(76, SVA, .15, 4000), h = K.hAt(x, y) + 1.6; c.position.set(x, h, -y); c.lookAt(x + ax, h, -(y + ay)); c.updateMatrixWorld(); K.player.visible = false; const old = R.getRenderTarget(); R.setRenderTarget(stRT); R.clear(); R.render(scene, c); R.setRenderTarget(old); OUTV.uStOn.value = 1; HZ0.copy(LOOK.U.hz.value); OUTV.uStK.value.setRGB(1, 1, 1);
+    } catch (e) { console.warn('walk view', e); OUTV.uStOn.value = 0; } K.player.visible = vis;
+  }
+  const streetLight = () => { const a = LOOK.U.hz.value, k = (n, o) => Math.max(.12, Math.min(5, (n + .01) / (o + .01))); OUTV.uStK.value.setRGB(k(a.r, HZ0.r), k(a.g, HZ0.g), k(a.b, HZ0.b)); OUTV.uNi.value = LOOK.U.night.value; const W = OW.room && WALK[OW.room.kind]; if (W && W.glass) W.glass.material.opacity = .07 - .045 * LOOK.U.night.value; };
   function loadWalk(kind) {
     if (WALK[kind]) return WALK[kind].p; const W = WALK[kind] = { ready: false };
     W.p = (async () => {
       const [J, tex] = await Promise.all([fetch(`assets/walk/${kind}.json`).then(r => r.json()), new THREE.TextureLoader().loadAsync(`assets/walk/${kind}.jpg`)]);
-      tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }), g = new THREE.Group(), [ox, oy] = ROOM_AT[kind]; g.position.set(ox, FH + .1, -oy);
+      tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; const mat = streetView(new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }), J.d), g = new THREE.Group(), [ox, oy] = ROOM_AT[kind]; g.position.set(ox, FH + .1, -oy);
       for (const [nm, m] of Object.entries(J.meshes)) { if (!m || !m.p) continue; const P = new Int16Array(raw(m.p)), ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(P, v => v * .002), 3)); ge.setIndex(new THREE.BufferAttribute(new Uint32Array(raw(m.i)), 1));
-        let mt = mat; if (nm === 'glass') { mt = new THREE.MeshBasicMaterial({ color: 0xdfeceb, transparent: true, opacity: .14, depthWrite: false, side: THREE.DoubleSide }); } else ge.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(raw(m.uv)), 2, true));
+        let mt = mat; if (nm === 'glass') { mt = new THREE.MeshBasicMaterial({ color: 0xdfeceb, transparent: true, opacity: .07, depthWrite: false, side: THREE.DoubleSide }); } else ge.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(raw(m.uv)), 2, true));
         const o = new THREE.Mesh(ge, mt); o.name = nm; if (nm === 'glass') o.renderOrder = 2; g.add(o); W[nm] = o; }
       g.visible = false; scene.add(g); W.g = g; W.ready = true; return W;
     })().catch(e => { console.warn('walk', kind, e); W.failed = true; return null; });
@@ -397,9 +419,9 @@ export async function init(K) {
     goIn(door);
   }
   function goIn(door) {
-    const R = roomOf(door.kind); OW.room = R; let real = showWalk(R, true); const W = WALK[door.kind];
+    const R = roomOf(door.kind); if (door.x !== undefined) shootStreet(door); else OUTV.uStOn.value = 0; OW.room = R; let real = showWalk(R, true); const W = WALK[door.kind];
     const back = { x: pos.x, y: pos.y, yaw: K.getYaw(), dist: K.getDist() };
-    pos.x = R.ox; pos.y = R.oy - R.d / 2 + 1; K.setHeading(0); K.setYaw(0); K.setPitch(real ? .16 : .78); K.setDist(real ? 3.4 : Math.max(9, R.w * .85)); K.snap();
+    pos.x = R.ox; pos.y = R.oy - R.d / 2 + 1; window.__indoor = true; window.__k.setTime(K.clock.t); K.setHeading(0); K.setYaw(0); K.setPitch(real ? .16 : .78); K.setDist(real ? 3.4 : Math.max(9, R.w * .85)); K.snap();
     hideMap(true); UI.toast(`${door.icon} ${door.kind === 'wilmer' ? 'Välkommen till Wilmer!' : door.name}`);
     const R0 = R; let camWant = 3.4, camSet = K.getDist();
     OW.mode = {
@@ -407,7 +429,7 @@ export async function init(K) {
       ground: () => FH + .1,
       step: (dt, mx, my) => {
         if (!real && W && W.ready) { real = showWalk(R, true); K.setPitch(.16); K.setDist(3.4); }
-        if (real) { const cp = K.camera.position, inside = -cp.z > R.oy - R.d / 2 + .15; if (W.front) W.front.visible = inside; if (W.glass) W.glass.visible = inside; if (W.ceiling) W.ceiling.visible = cp.y < FH + 3.1; { // the camera stays in the room: closer to you when there is a wall or a shelf behind
+        if (real) { streetLight(); const cp = K.camera.position, inside = -cp.z > R.oy - R.d / 2 + .15; if (W.front) W.front.visible = inside; if (W.glass) W.glass.visible = inside; if (W.ceiling) W.ceiling.visible = cp.y < FH + 3.1; { // the camera stays in the room: closer to you when there is a wall or a shelf behind
             if (Math.abs(K.getDist() - camSet) > .01) camWant = Math.max(1.6, Math.min(4.6, K.getDist())); const yw = K.getYaw(), cs = Math.cos(K.getPitch ? K.getPitch() : .2), vx = Math.sin(yw) * cs, vy = -Math.cos(yw) * cs, lx = pos.x - R.ox, ly = pos.y - R.oy; let m = camWant;
             if (vx > .01) m = Math.min(m, (R.w / 2 - .4 - lx) / vx); if (vx < -.01) m = Math.min(m, (-R.w / 2 + .4 - lx) / vx); if (vy > .01) m = Math.min(m, (R.d / 2 - .8 - ly) / vy); if (vy < -.01) m = Math.min(m, Math.max((-R.d / 2 + .3 - ly) / vy, ly < -R.d / 2 + 2.2 ? 3.4 : 0)); camSet = Math.max(1.15, m); K.setDist(camSet); } if (K.getPitch) K.setPitch(Math.min(.42, K.getPitch())); myBlob.position.set(pos.x, FH + .113, -pos.y); }
         if (sit) { if (Math.hypot(mx, my) > .4) standUp(); else { pos.x = R.ox + sit.sx; pos.y = R.oy + sit.sy; K.setHeading(sit.a); return true; } }
@@ -415,7 +437,7 @@ export async function init(K) {
         return false;
       },
       leave: () => {
-        if (sit) standUp(); if (real) showWalk(R, false); OW.mode = null; OW.room = null; hideMap(false);
+        if (sit) standUp(); if (real) showWalk(R, false); window.__indoor = false; window.__k.setTime(K.clock.t); OW.mode = null; OW.room = null; hideMap(false);
         if (basket.length) { basket.length = 0; UI.toast('Du ställde tillbaka korgen'); }
         pos.x = back.x; pos.y = back.y; K.setYaw(back.yaw); K.setPitch(.32); K.setDist(back.dist); K.snap();
       },

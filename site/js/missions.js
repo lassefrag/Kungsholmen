@@ -1,4 +1,4 @@
-import * as TREES from './trees.js?v=61';
+import * as TREES from './trees.js?v=62';
 // Kungsholmen-rundan: a party speedrun through Lasse's years on Kungsholmen.
 // Loaded by index.html with a context object holding the pieces of the world it needs.
 export async function init(K) {
@@ -711,7 +711,7 @@ export async function init(K) {
   let introOn = false;
   async function openIntro() {
     if (introOn) return; introOn = true; $('title').style.display = 'none'; runBtn.blur();
-    try { const { playIntro } = await import('./intro.js?v=61'); playIntro(K, () => { introOn = false; openSetup(); }); }
+    try { const { playIntro } = await import('./intro.js?v=62'); playIntro(K, () => { introOn = false; openSetup(); }); }
     catch (e) { introOn = false; openSetup(); }
   }
   addEventListener('keydown', e => { if ($('title').style.display === 'none') return; if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { (document.activeElement === runBtn ? $('go') : runBtn).focus(); e.preventDefault(); } });

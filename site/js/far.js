@@ -1,7 +1,7 @@
 // What you see across the water: Södermalm, Långholmen, Essingen, Vasastan, city and Gamla stan, from the laser scan (far.json),
 // and flat stand-ins for trees that are far away, drawn once from the real tree models.
 import * as THREE from 'three';
-import * as LOOK from './look.js?v=61';
+import * as LOOK from './look.js?v=62';
 const raw = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
 const lin = c => { const v = c / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
 export const loadFar = async () => { try { return await (await fetch('far.json')).json(); } catch (e) { console.warn('far', e); return null; } };
@@ -24,20 +24,53 @@ export function stands(renderer, GROW, leafMat, barkMats) { // returns { geo(var
   return { n, V, geo, mat };
 }
 
+// ---------- houses close to the water get the same walls as the ones on the island: real windows, rooms behind them, plinths and cornices
+export function near(J, island, { wall, wallGeo, col, pip, limit = 330 }) {
+  const q = 1 / J.s, Q = new Int16Array(raw(J.wall.q)), C = new Uint8Array(raw(J.wall.c)), K = new Uint8Array(raw(J.wall.k)), n = Q.length / 7, skip = J.skip = new Uint8Array(n);
+  const cell = 60, G = new Map(), shore = island.filter((p, i) => i % 1 === 0); for (let i = 0; i < shore.length; i++) { const a = shore[i], b = shore[(i + 1) % shore.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.ceil(L / 25)); for (let k = 0; k < m; k++) { const x = a[0] + (b[0] - a[0]) * k / m, y = a[1] + (b[1] - a[1]) * k / m, g = Math.floor(x / cell) + ',' + Math.floor(y / cell); (G.get(g) || G.set(g, []).get(g)).push([x, y]); } }
+  const R = Math.ceil(limit / cell), dist = (x, y) => { let d = 1e9; const gx = Math.floor(x / cell), gy = Math.floor(y / cell); for (let i = -R; i <= R; i++) for (let j = -R; j <= R; j++) for (const p of G.get((gx + i) + ',' + (gy + j)) || []) d = Math.min(d, Math.hypot(p[0] - x, p[1] - y)); return d; };
+  const rnd = v => { const s = Math.sin(v * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); }, white = new THREE.Color(1, 1, 1), stone = col('#8e8a83');
+  const TOWN = ['#e2c48d', '#d9b27c', '#e8d3a4', '#d59a72', '#cdbfa6', '#e6dcc4', '#c98563', '#e0b98f', '#d8cbb0', '#bfa98c', '#dcc7a8'], MOD = ['#e9e4d8', '#d8c9ae', '#c8a17c', '#dcd8cf', '#b9856a', '#cfc7b6'];
+  let i = 0, houses = 0; while (i < n) { // one ring at a time
+    let e = i + 1; while (e < n && Q[e * 7] === Q[(e - 1) * 7 + 2] && Q[e * 7 + 1] === Q[(e - 1) * 7 + 3] && !(Q[(e - 1) * 7 + 2] === Q[i * 7] && Q[(e - 1) * 7 + 3] === Q[i * 7 + 1])) e++;
+    const S = []; for (let k = i; k < e; k++) S.push(Array.from(Q.subarray(k * 7, k * 7 + 7), v => v * q)); const s0 = i, m = e - i; i = e;
+    const mid = S.reduce((a, s) => [a[0] + s[0] / m, a[1] + s[1] / m], [0, 0]); if (dist(mid[0], mid[1]) > limit) continue;
+    for (let k = s0; k < e; k++) skip[k] = 1; houses++;
+    const id = Math.round(mid[0] * 3 + mid[1] * 7), H = S.map(s => Math.max(s[5], s[6]) - s[4] - 1).sort((a, b) => a - b)[m >> 1], kind = K[s0], glass = kind === 3, r0 = rnd(id);
+    const F = []; let cur = null; for (const s of S) { const L = Math.hypot(s[2] - s[0], s[3] - s[1]); if (L < .05) continue; const d = [(s[2] - s[0]) / L, (s[3] - s[1]) / L]; if (cur && cur.d[0] * d[0] + cur.d[1] * d[1] > .985 && cur.L < 400) { cur.s.push(s); cur.c = [s[2], s[3]]; cur.L = Math.hypot(cur.c[0] - cur.a[0], cur.c[1] - cur.a[1]); } else F.push(cur = { a: [s[0], s[1]], c: [s[2], s[3]], d, L, s: [s] }); }
+    const town = !glass && H > 11 && r0 < .62, style = glass ? 'office' : H < 5.5 ? 'hut' : r0 > .9 ? 'tbrick' : 'funkis';
+    F.forEach((f, fi) => { const parts = town && f.L > 30 ? Math.round(f.L / 19) : 1, L = f.L, ux = (f.c[0] - f.a[0]) / L, uy = (f.c[1] - f.a[1]) / L;
+      for (let k = 0; k < parts; k++) { const t0 = L * k / parts, t1 = L * (k + 1) / parts, a = [f.a[0] + ux * t0, f.a[1] + uy * t0], c = [f.a[0] + ux * t1, f.a[1] + uy * t1]; let top = -99, za = null, zc = null, z0 = 1e9;
+        for (const s of f.s) { const p0 = (s[0] - f.a[0]) * ux + (s[1] - f.a[1]) * uy, p1 = (s[2] - f.a[0]) * ux + (s[3] - f.a[1]) * uy; if (p1 < t0 - .1 || p0 > t1 + .1) continue; const w = p => s[5] + (s[6] - s[5]) * Math.max(0, Math.min(1, (p - p0) / Math.max(.1, p1 - p0))); top = Math.max(top, w(Math.max(p0, t0)), w(Math.min(p1, t1))); if (za === null) za = s[4]; zc = s[4]; z0 = Math.min(z0, s[4]); }
+        if (top < -90) continue; top += .12; const g = z0 + 1, h = top - g; if (h < 1.5) { wall(wallGeo.plain, a, c, za, zc, top, 0, 0, 0, 0, 0, stone, stone); continue; }
+        const hs = town ? id + fi * 13 + k * 7 : id, r1 = rnd(hs + 3), r2 = rnd(hs + 9), w = col(glass ? ['#c3c9cc', '#8f9aa0', '#d8d9d6'][Math.floor(r1 * 2.99)] : town ? TOWN[Math.floor(r1 * TOWN.length)] : style === 'tbrick' ? ['#a8664a', '#b9795a', '#c79a6c'][Math.floor(r1 * 2.99)] : MOD[Math.floor(r1 * MOD.length)]).lerp(white, r2 * .12), dk = w.clone().multiplyScalar(.93), seed = (rnd(hs + 21) * .9 + .05) * (glass ? -1 : 1), len = t1 - t0;
+        const bay = glass ? 4.5 : style === 'hut' ? 3.4 : town ? 3.1 : 3.3, nb = Math.max(1, Math.round(len / bay)), fh = town ? 3.55 : glass ? 3.6 : 3.0; if (len < 1.7) { wall(wallGeo.plain, a, c, za, zc, top, 0, 0, 0, 0, 0, dk, w, -.4, 0, seed); continue; }
+        const lv = Math.max(1, Math.round(h / fh)), f1 = h / lv, tx = town ? ['townA', 'townB', 'classic', 'french', 'tbrickA'][Math.floor(r2 * 4.99)] : style;
+        if (lv >= 3 && !glass) { const g1 = g + f1, pl = w.clone().lerp(stone, .42).multiplyScalar(.86); wall(wallGeo[town ? (r1 < .5 ? 'plinth' : 'granite') : 'classicBase'], a, c, za, zc, g1, 0, nb, (za - g) / f1, (zc - g) / f1, 1, pl.clone().multiplyScalar(.95), pl, -.4, top - g1, seed); wall(wallGeo[tx], a, c, g1, g1, top, 0, nb, 0, 0, lv - 1, dk, w, f1, 0, seed, 1); }
+        else wall(wallGeo[tx], a, c, za, zc, top, 0, nb, (za - g) / f1, (zc - g) / f1, lv, dk, w, -.4, 0, seed);
+        { const P = wallGeo.plain, o = town ? .38 : .18, d = town ? .6 : .28, nx = uy * o, ny = -ux * o, qa = [a[0] + nx, a[1] + ny], qc = [c[0] + nx, c[1] + ny], cc = w.clone().lerp(white, .22), ds = w.clone().multiplyScalar(.8); // the cornice
+          P.tri([a[0], top - d, -a[1]], [c[0], top - d, -c[1]], [qc[0], top, -qc[1]], ds, ds, cc); P.tri([a[0], top - d, -a[1]], [qc[0], top, -qc[1]], [qa[0], top, -qa[1]], ds, cc, cc); P.tri([qa[0], top, -qa[1]], [qc[0], top, -qc[1]], [c[0], top + .05, -c[1]], cc); P.tri([qa[0], top, -qa[1]], [c[0], top + .05, -c[1]], [a[0], top + .05, -a[1]], cc); } } }); }
+  return houses;
+}
+
 // ---------- the city on the other shores
 export function build(J, scene, ST, SEASON) {
   const q = 1 / J.s, out = { trees: [] };
   const mesh = (o, mat, bright = 1.0) => { const P = new Int16Array(raw(o.p)), T = new Uint32Array(raw(o.t)), n = P.length / 3, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = P[i * 3] * q; p[i * 3 + 1] = P[i * 3 + 2] * q; p[i * 3 + 2] = -P[i * 3 + 1] * q; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); if (o.c) { const c = new Uint8Array(raw(o.c)), f = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) f[i] = Math.min(1, lin(c[i]) * bright); g.setAttribute('color', new THREE.BufferAttribute(f, 3)); } g.setIndex(new THREE.BufferAttribute(T, 1)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = false; scene.add(m); return m; };
   const snowy = m => { m.onBeforeCompile = s => { s.uniforms.uW = LOOK.U.winter; s.vertexShader = 'varying float vNy;\n' + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvNy = objectNormal.y;'); s.fragmentShader = 'uniform float uW; varying float vNy;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .95), uW * .9 * smoothstep(.35, .7, abs(vNy)));'); }; m.customProgramCacheKey = () => 'farsnow'; return m; };
-  const gm = snowy(new THREE.MeshLambertMaterial({ vertexColors: true })); J.ground.forEach(g => mesh(g, gm, 1.15));
+  const gm = snowy(new THREE.MeshLambertMaterial({ vertexColors: true })); { const f = gm.onBeforeCompile; gm.onBeforeCompile = s => { f(s); s.vertexShader = 'varying vec3 vWp;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp = position;'); // grass, paving and a stone quay along the water
+    s.fragmentShader = 'varying vec3 vWp;\n' + LOOK.NOISE + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 g0 = diffuseColor.rgb; float gr = smoothstep(.0, .035, g0.g - max(g0.r, g0.b) * .98), nr = smoothstep(420., 60., distance(vWp, cameraPosition)); float a = vn(vWp.xz * .35), b = vn(vWp.xz * 2.1), c = vn(vWp.xz * 9.);
+        vec3 grass = vec3(.10, .165, .035) * (.65 + .4 * a + .3 * b + .3 * c * nr), pave = mix(g0, vec3(dot(g0, vec3(.33))), .3) * (.82 + .2 * a + .16 * b + .1 * c * nr); diffuseColor.rgb = mix(pave, grass, gr);
+        float wl = smoothstep(.75, .45, vWp.y); vec2 q = vec2((vWp.x + vWp.z) * .5, vWp.y * 2.2); float jn = smoothstep(.06, .0, abs(fract(q.y) - .5)) + smoothstep(.03, .0, abs(fract(q.x + step(.5, fract(q.y * .5)) * .5) - .5)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.23, .215, .195) * (.7 + .5 * b) * (1. - .35 * min(1., jn) * nr) * mix(.45, 1., smoothstep(-.1, .35, vWp.y)), wl); }`); }; gm.customProgramCacheKey = () => 'farground'; } J.ground.forEach(g => mesh(g, gm, 1.15));
   mesh(J.roof, snowy(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), 1.35);
   mesh(J.bridge, new THREE.MeshLambertMaterial({ color: 0x8d8b86, side: THREE.DoubleSide }));
   { // walls with windows drawn in the shader
-    const Q = new Int16Array(raw(J.wall.q)), C = new Uint8Array(raw(J.wall.c)), K = new Uint8Array(raw(J.wall.k)), n = Q.length / 7, p = new Float32Array(n * 12), nn = new Float32Array(n * 12), c = new Float32Array(n * 12), w = new Float32Array(n * 16), ix = new Uint32Array(n * 6);
+    const Q = new Int16Array(raw(J.wall.q)), C = new Uint8Array(raw(J.wall.c)), K = new Uint8Array(raw(J.wall.k)), n = Q.length / 7, SK = J.skip || new Uint8Array(n), p = new Float32Array(n * 12), nn = new Float32Array(n * 12), c = new Float32Array(n * 12), w = new Float32Array(n * 16), ix = new Uint32Array(n * 6);
     let run = 0; for (let i = 0; i < n; i++) { const a = Array.from(Q.subarray(i * 7, i * 7 + 7), v => v * q), L = Math.hypot(a[2] - a[0], a[3] - a[1]) || 1, nx = (a[3] - a[1]) / L, ny = -(a[2] - a[0]) / L; if (i && (Q[i * 7] !== Q[i * 7 - 5] || Q[i * 7 + 1] !== Q[i * 7 - 4])) run = 0;
       const top = Math.max(a[5], a[6]); [[a[0], a[4], a[1], run], [a[2], a[4], a[3], run + L], [a[2], a[6], a[3], run + L], [a[0], a[5], a[1], run]].forEach((v, k) => { const o = i * 12 + k * 3; p[o] = v[0]; p[o + 1] = v[1]; p[o + 2] = -v[2]; nn[o] = nx; nn[o + 1] = 0; nn[o + 2] = -ny; { const r = lin(C[i * 3]), g = lin(C[i * 3 + 1]), b = lin(C[i * 3 + 2]), l = (r + g + b) / 3; c[o] = (r * .62 + l * .38) * .88; c[o + 1] = (g * .62 + l * .38) * .88; c[o + 2] = (b * .62 + l * .38) * .88; } const d = i * 16 + k * 4; w[d] = v[3]; w[d + 1] = top - v[1]; w[d + 2] = K[i]; w[d + 3] = v[1] - a[4]; });
-      run += L; ix.set([0, 1, 2, 0, 2, 3].map(v => v + i * 4), i * 6); }
+      run += L; if (!SK[i]) ix.set([0, 1, 2, 0, 2, 3].map(v => v + i * 4), i * 6); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('aW', new THREE.BufferAttribute(w, 4)); g.setIndex(new THREE.BufferAttribute(ix, 1));
     const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     m.onBeforeCompile = s => { s.uniforms.uNight = LOOK.U.night; s.uniforms.uHz = LOOK.U.hz; s.uniforms.uZn = LOOK.U.zn; s.uniforms.uDay = LOOK.U.day;

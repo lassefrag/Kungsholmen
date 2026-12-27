@@ -6,6 +6,7 @@ from scipy.spatial import Delaunay
 from rasterio import features
 from shapely.geometry import shape,Polygon,Point,MultiPolygon
 from shapely import contains_xy, prepare
+from shapely.geometry.polygon import orient
 T=time.time()
 dtm=np.nan_to_num(R['dtm'],nan=.89); top=np.where(R['top']<-900,dtm,R['top']); br=R['br']; N=5000
 top=ni.grey_closing(top,size=(2,2)); h=top-dtm
@@ -51,6 +52,9 @@ for i,sl in enumerate(obj):
         if not pg.is_valid: pg=pg.buffer(0)
         for p in (pg.geoms if isinstance(pg,MultiPolygon) else [pg]):
             if p.area<40: continue
+            if dist[min(N-1,int(p.centroid.y)+oy),min(N-1,int(p.centroid.x)+ox)]<360: # houses you see up close: straighter walls
+                p2=p.buffer(2,join_style=2).buffer(-4,join_style=2).buffer(2,join_style=2).simplify(2.3); p=max(p2.geoms,key=lambda g:g.area) if isinstance(p2,MultiPolygon) and len(p2.geoms) else p2 if isinstance(p2,Polygon) and p2.area>40 and p2.is_valid else p
+            p=orient(p,-1.0)
             far=dist[min(N-1,int(p.centroid.y)+oy),min(N-1,int(p.centroid.x)+ox)]; stepx=6 if far<350 else 9 if far<900 else 14
             pts=[];rings=[]
             inner=p.buffer(-1.2)
@@ -105,11 +109,11 @@ grounds=[]
 gm=ni.gaussian_filter(dtm,1.5); gm=np.where(water,-2.2,np.maximum(gm,1.6))
 WZ=.8
 lawn=(exg>16)
-for st_,lo,hi in ((9,0,300),(22,280,4000)):
-    q=np.arange(0,N,st_); zz=gm[np.ix_(q,q)] if st_==9 else m5_ if False else gm[np.ix_(q,q)]; D=dist[np.ix_(q,q)]; vv=visf[np.ix_(q,q)]; w=ni.minimum_filter(water[np.ix_(q,q)],3)
-    use=(D>=max(2,lo-8))&(D<hi)&~w; used=ni.maximum_filter(use,2,origin=-1)
+for st_,lo,hi in ((5,0,170),(9,160,300),(22,280,4000)):
+    q=np.arange(0,N,st_); zz=gm[np.ix_(q,q)]; D=dist[np.ix_(q,q)]; vv=visf[np.ix_(q,q)]; w=ni.minimum_filter(water[np.ix_(q,q)],3)
+    use=(D>=max(2,lo-12))&(D<hi)&~w; used=ni.maximum_filter(use,2,origin=-1)
     cell=(use[:-1,:-1]&use[1:,:-1]&use[:-1,1:]&use[1:,1:])&(ni.binary_dilation(vv,iterations=2)[:-1,:-1]); ids=-np.ones(zz.shape,int); need=np.zeros_like(use); need[:-1,:-1]|=cell;need[1:,:-1]|=cell;need[:-1,1:]|=cell;need[1:,1:]|=cell
-    r,c=np.where(need); ids[r,c]=np.arange(len(r)); gx,gy=G(q[c],q[r]); z_=zz[r,c]-(0 if st_==9 else .8)
+    r,c=np.where(need); ids[r,c]=np.arange(len(r)); gx,gy=G(q[c],q[r]); z_=zz[r,c]-(0 if st_==5 else .25 if st_==9 else .8)
     colr=ni.uniform_filter(rgb,(st_,st_,0))[np.ix_(q,q)][r,c]; a,b=np.where(cell); t=np.r_[np.c_[ids[a,b],ids[a+1,b],ids[a,b+1]],np.c_[ids[a,b+1],ids[a+1,b],ids[a+1,b+1]]]
     grounds.append((np.c_[gx,gy,z_],colr,t)); print('ground',st_,len(r),len(t))
 # ---- bridges
@@ -125,7 +129,7 @@ _num=ni.gaussian_filter(np.where(wv,np.nan_to_num(ni.median_filter(np.where(br<-
 for i,sl in decks:
     sub=bl[sl]==i; oy,ox=sl[0].start,sl[1].start
     for geom,val in features.shapes(sub.astype('u1'),mask=sub):
-        p=shape(geom).simplify(1.0).buffer(0)
+        p=shape(geom).buffer(3).buffer(-6).buffer(3).simplify(2.2).buffer(0)
         for p in (p.geoms if isinstance(p,MultiPolygon) else [p]):
             if p.area<120: continue
             ring=np.array(p.exterior.coords)[:-1]; dens=[]
