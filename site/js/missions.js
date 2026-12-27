@@ -1,3 +1,4 @@
+import * as TREES from './trees.js?v=60';
 // Kungsholmen-rundan: a party speedrun through Lasse's years on Kungsholmen.
 // Loaded by index.html with a context object holding the pieces of the world it needs.
 export async function init(K) {
@@ -149,13 +150,14 @@ export async function init(K) {
     parts.push([new THREE.BoxGeometry(2.8, .1, 1.7).translate(0, .85, 0), () => col('#b98a5b')]);
     parts.push([new THREE.BoxGeometry(2.8, .75, .06).translate(0, .45, .82), () => col('#8f6a46')]);
     for (let i = 0; i < 6; i++) { const ax = -1.2 + i * .48; parts.push([new THREE.BoxGeometry(.48, .06, 2.1).translate(ax, 2.35 - (i % 2) * .02, 0).rotateX(0), () => col(i % 2 ? '#f4efe3' : '#c8553d')]); }
-    const FL = ['#e85d75', '#f2c230', '#f4f1ea', '#c8553d', '#b07ad9', '#f39bb0'];
-    for (let i = 0; i < 12; i++) { const bx = -1.1 + (i % 6) * .44, bz = i < 6 ? -.35 : .35; parts.push([new THREE.CylinderGeometry(.16, .13, .28, 10).translate(bx, 1.04, bz), () => col('#5d7c8a')]); for (let k = 0; k < 4; k++) parts.push([new THREE.SphereGeometry(.09, 6, 5).translate(bx + Math.cos(k * 1.7) * .07, 1.3 + (k % 2) * .06, bz + Math.sin(k * 1.7) * .07), () => col(FL[(i + k) % FL.length])]); }
+    const bunch = [], FL = ['#e85d75', '#f2c230', '#f4f1ea', '#c8553d', '#b07ad9', '#f39bb0'];
+    for (let i = 0; i < 12; i++) { const bx = -1.1 + (i % 6) * .44, bz = i < 6 ? -.35 : .35; parts.push([new THREE.CylinderGeometry(.16, .13, .28, 10).translate(bx, 1.04, bz), () => col('#5d7c8a')]); bunch.push([bx, bz, FL[i % FL.length]]); }
+    for (let i = 0; i < 6; i++) for (const sz of [-1.05, 1.05]) parts.push([new THREE.BoxGeometry(.48, .22, .02).translate(-1.2 + i * .48, 2.24, sz), () => col(i % 2 ? '#e9e2d2' : '#a8402f')]);
     const c = document.createElement('canvas'); c.width = 512; c.height = 96; const cx = c.getContext('2d'); cx.fillStyle = '#2f5a45'; cx.fillRect(0, 0, 512, 96); cx.fillStyle = '#f7efd9'; cx.font = '600 52px Fredoka, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('Torghandel · Blommor', 256, 52);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     const m = new THREE.Mesh(merged(parts), new THREE.MeshLambertMaterial({ vertexColors: true })); m.castShadow = true;
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.4, .45), new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide })); sg.position.set(0, 2.62, .88);
-    const grp = new THREE.Group(); grp.add(m, sg); grp.position.set(x, g, -y);
+    const grp = new THREE.Group(); grp.add(m, sg); { const fg = TREES.flower(), lg = TREES.tuft(26, .30, .10, 9), fm = new THREE.InstancedMesh(fg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), bunch.length * 2), lm = new THREE.InstancedMesh(lg, new THREE.MeshLambertMaterial({ color: 0x55743a, vertexColors: true, side: THREE.DoubleSide }), bunch.length), X = new THREE.Matrix4(); bunch.forEach(([bx, bz, c], i) => { for (const k of [0, 1]) { X.makeRotationY(i + k * 1.3).scale(new THREE.Vector3(1.05, .8, 1.05)).setPosition(bx, 1.06 + k * .05, bz); fm.setMatrixAt(i * 2 + k, X); fm.setColorAt(i * 2 + k, col(c)); } X.makeRotationY(i).setPosition(bx, 1.12, bz); lm.setMatrixAt(i, X); }); grp.add(fm, lm); } grp.position.set(x, g, -y);
     const nr = nearestRoad(x, y, [0, 1]); if (nr) grp.rotation.y = Math.atan2(nr.cx - x, -(nr.cy - y)) * -1 + Math.PI; scene.add(grp);
     const e = [x - 1.5, y, x + 1.5, y]; e.tree = 1; // small obstacle
   }
@@ -606,7 +608,7 @@ export async function init(K) {
     }
     if (S.events.granne && S.t > S.events.granne && !MOD && !S.frozen && onFootFree() && !(S.cp > 0 && !S.done.run)) {
       S.events.granne = 0;
-      const look = { kon: rnd() < .5 ? 1 : 0, har: Math.floor(rnd() * 5), harf: Math.floor(rnd() * 5), mossa: Math.floor(rnd() * 4), jacka: Math.floor(rnd() * 6) };
+      const look = { fig: Math.floor(rnd() * 15) };
       const av = buildAvatar(look); const h = K.getHeading(); const gx = pos.x + Math.sin(h) * 2.4, gy = pos.y + Math.cos(h) * 2.4; av.g.position.set(gx, hAt(gx, gy), -gy); av.g.rotation.y = Math.PI - (h + Math.PI); scene.add(av.g);
       granne = av; S.frozen = RUN.frozen = true; let n = 0;
       openModal({ title: '👋 En granne!', text: '”Men hej! Är det sant att du ska flytta? Till Vasastan?! Berätta!”', html: '<div class="bar"><i style="left:0;width:0%"></i></div>', hint: `Tryck ${keyName('Space')} snabbt för att vinka hejdå`, opts: [{ label: '👋 Vinka hejdå', pick: () => MOD && MOD.key('Space') }],
@@ -643,26 +645,19 @@ export async function init(K) {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // ---------------------------------------------------------------- setup screen: name + look (live preview in the world)
-  const OPTS = [
-    { k: 'kon', label: 'Kön', vals: ['Man', 'Kvinna', 'Man med skägg'] },
-    { k: 'har', label: 'Frisyr', vals: ['Uppsvept', 'Kort', 'Långt', 'Hästsvans', 'Page'] },
-    { k: 'harf', label: 'Hårfärg', sw: ['#e9c77b', '#7a5030', '#2b2420', '#b8582f', '#b9b4ab'] },
-    { k: 'mossa', label: 'Huvudbonad', vals: ['Ingen', 'Toppluva', 'Keps', 'Bucket hat'] },
-    { k: 'plagg', label: 'Överdel', vals: ['Hoodie', 'Jacka'] },
-    { k: 'jacka', label: 'Färg', sw: ['#25282d', '#2f4a63', '#c8553d', '#3f6e4f', '#e3a63b', '#efe9dc'] },
-  ];
-  let look = { plagg: 0, ...store.get('khr_look2', { kon: 2, har: 0, harf: 1, mossa: 0, jacka: 0 }) }, focusRow = 0, nameDraft = store.get('khr_last', '');
+  const OPTS = [{ k: 'fig', label: 'Vem är du?', faces: 15 }];
+  let look = { fig: 0, ...store.get('khr_look3', {}) }, focusRow = 0, nameDraft = store.get('khr_last', '');
   const homeSpot = () => { const d = M.home.door, nr = nearestRoad(d[0], d[1], [0]); const ux = nr ? (nr.cx - d[0]) / (nr.d || 1) : 0, uy = nr ? (nr.cy - d[1]) / (nr.d || 1) : -1; return { p: findFree(d[0] + ux * 2.2, d[1] + uy * 2.2), face: Math.atan2(ux, uy) }; };
   function renderSetup() {
     const pc = store.get('khr_count', 0) + 1;
     setup.innerHTML = `<h2>Kungsholmen-rundan 🎉</h2><p>Ta dig igenom Lasses år på Kungsholmen så snabbt du kan. Fem stopp, en plånbok och sist en flyttlåda över S:t Eriksbron.</p>
       <label>Ditt namn</label><input id="rname" maxlength="18" placeholder="Spelare ${pc}" value="${esc(nameDraft)}">
-      ${OPTS.map((o, i) => `<label>${o.label}</label><div class="seg${i + 1 === focusRow ? ' f' : ''}" data-k="${o.k}">${(o.vals || o.sw).map((v, j) => o.sw ? `<button class="sw${look[o.k] === j ? ' on' : ''}" data-v="${j}" style="background:${v}" aria-label="${o.label} ${j + 1}"></button>` : `<button class="${look[o.k] === j ? 'on' : ''}" data-v="${j}">${v}</button>`).join('')}</div>`).join('')}
+      ${OPTS.map((o, i) => `<label>${o.label}</label><div class="seg${i + 1 === focusRow ? ' f' : ''}" data-k="${o.k}"${o.faces ? ' style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px"' : ''}>${o.faces ? Array.from({ length: o.faces }, (_, j) => `<button data-v="${j}" aria-label="Figur ${j + 1}" style="aspect-ratio:4/5;min-height:0;width:100%;padding:0;border-radius:12px;border:3px solid ${look[o.k] === j ? '#e0a030' : 'transparent'};background:url(assets/people/portraits.jpg) ${j / (o.faces - 1) * 100}% 0 / ${o.faces * 100}% 100%"></button>`).join('') : (o.vals || o.sw).map((v, j) => o.sw ? `<button class="sw${look[o.k] === j ? ' on' : ''}" data-v="${j}" style="background:${v}" aria-label="${o.label} ${j + 1}"></button>` : `<button class="${look[o.k] === j ? 'on' : ''}" data-v="${j}">${v}</button>`).join('')}</div>`).join('')}
       <label>Spöke (bästa rundan springer bredvid)</label><div class="seg${focusRow === OPTS.length + 1 ? ' f' : ''}" data-k="ghost"><button class="${ghostOn() ? 'on' : ''}" data-v="1">På</button><button class="${ghostOn() ? '' : 'on'}" data-v="0">Av</button></div>
       <div class="row2"><button class="btn" id="rback">Tillbaka</button><button class="btn" id="rstart" style="background:#c8553d">Starta rundan</button></div>
       <div class="top"><b>Topplista</b>${topTable(null, 5)}<button class="btn" id="rclear" style="background:#8d98a1;min-height:34px;font-size:13px;padding:4px 10px">Rensa topplistan</button></div>
       <p class="hint" style="margin-top:10px;font-size:12px">Handkontroll (PS4 eller Xbox): vänster spak går, ✕/A gör saker, ○/B cykel och Voi, □/X taxi, △/Y karta, R2 springer. Styrkors och ✕ fungerar här också.</p>`;
-    setup.querySelectorAll('.seg').forEach(sg => sg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { const k = sg.dataset.k, v = +b.dataset.v; if (k === 'ghost') store.set('khr_ghost_on', !!v); else { look[k] = v; setLook(look); store.set('khr_look2', look); } renderSetup(); })));
+    setup.querySelectorAll('.seg').forEach(sg => sg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { const k = sg.dataset.k, v = +b.dataset.v; if (k === 'ghost') store.set('khr_ghost_on', !!v); else { look[k] = v; setLook(look); store.set('khr_look3', look); } renderSetup(); })));
     setup.querySelector('#rstart').addEventListener('click', startRun);
     setup.querySelector('#rback').addEventListener('click', () => { setup.classList.remove('on'); RUN.setupOpen = false; $('title').style.display = ''; });
     const cl = setup.querySelector('#rclear'); cl.addEventListener('click', () => { if (cl.dataset.c) { store.set('khr_top', []); store.set('khr_ghost', null); renderSetup(); } else { cl.dataset.c = 1; cl.textContent = 'Säker? Klicka igen'; } });
@@ -673,7 +668,7 @@ export async function init(K) {
     if (!RUN.setupOpen || MOD) return;
     const rows = OPTS.length + 2; // 0 name, 1..5 looks, 6 ghost
     if (e.code === 'ArrowDown') focusRow = Math.min(rows, focusRow + 1); else if (e.code === 'ArrowUp') focusRow = Math.max(0, focusRow - 1);
-    else if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && focusRow >= 1 && focusRow <= OPTS.length) { const o = OPTS[focusRow - 1], n = (o.vals || o.sw).length; look[o.k] = (look[o.k] + (e.code === 'ArrowRight' ? 1 : n - 1)) % n; setLook(look); store.set('khr_look2', look); }
+    else if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && focusRow >= 1 && focusRow <= OPTS.length) { const o = OPTS[focusRow - 1], n = o.faces || (o.vals || o.sw).length; look[o.k] = (look[o.k] + (e.code === 'ArrowRight' ? 1 : n - 1)) % n; setLook(look); store.set('khr_look3', look); }
     else if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && focusRow === OPTS.length + 1) store.set('khr_ghost_on', !ghostOn());
     else if ((e.code === 'Space' || e.code === 'Enter') && focusRow > 0) { e.preventDefault(); startRun(); return; }
     else return;
@@ -716,7 +711,7 @@ export async function init(K) {
   let introOn = false;
   async function openIntro() {
     if (introOn) return; introOn = true; $('title').style.display = 'none'; runBtn.blur();
-    try { const { playIntro } = await import('./intro.js?v=38'); playIntro(K, () => { introOn = false; openSetup(); }); }
+    try { const { playIntro } = await import('./intro.js?v=60'); playIntro(K, () => { introOn = false; openSetup(); }); }
     catch (e) { introOn = false; openSetup(); }
   }
   addEventListener('keydown', e => { if ($('title').style.display === 'none') return; if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { (document.activeElement === runBtn ? $('go') : runBtn).focus(); e.preventDefault(); } });

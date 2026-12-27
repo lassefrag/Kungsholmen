@@ -1,6 +1,6 @@
 # Kungsholmen
 
-Ett gulligt litet promenadspel på Kungsholmen i Stockholm, byggt i webbläsaren med three.js. Hela ön är byggd från öppna data (OpenStreetMap, Copernicus höjddata, SL:s tidtabeller) och går att gå, cykla, åka Voi, buss och taxi i.
+Ett realistiskt promenadspel på Kungsholmen i Stockholm, byggt i webbläsaren med three.js. Hela ön är byggd från öppna data (OpenStreetMap, Copernicus höjddata, SL:s tidtabeller) och går att gå, cykla, åka Voi, buss och taxi i.
 
 **Kungsholmen-rundan** är ett festspel: ta dig igenom Lasses år på Kungsholmen så snabbt som möjligt, från porten på Kungsklippan 14 till S:t Eriksbron och Vasastan.
 
@@ -15,7 +15,7 @@ python3 -m http.server 8000
 
 ## Mappar
 
-- `site/` spelet: `index.html`, `css/app.css`, `js/` (moduler: `world.js` staden, `missions.js` rundan och menyerna, `characters.js` gubbarna, `music.js` musiken), `assets/`, och färdiga datafiler (`kungsholmen.json`, `buses.json`, `missions.json`).
+- `site/` spelet: `index.html`, `css/app.css`, `js/` (moduler: `world.js` staden, `missions.js` rundan och menyerna, `look.js` ytor och fönster, `people.js` och `crowd.js` människorna, `cars.js` fordon och båtar, `trees.js` grönska, `far.js` staden på andra sidan vattnet, `post.js` ljus och bildbehandling, `perf.js` prestanda, `music.js` musiken), `assets/`, och färdiga datafiler (`kungsholmen.json`, `buses.json`, `missions.json`).
 - `pipeline/` Python-skript som bygger datafilerna:
   - `prep.py` OSM-export + punkter + höjddata till `site/kungsholmen.json`
   - `prep_gtfs.py` SL GTFS till `site/buses.json`

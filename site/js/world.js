@@ -1,12 +1,15 @@
 // Kungsholmen: the world (city, people, traffic, buses, time of day, seasons, input, camera).
 // Loaded by index.html; the party run lives in missions.js, characters in characters.js, music in music.js.
 import * as THREE from 'three';
-import * as LOOK from './look.js?v=38';
-import * as PERF from './perf.js?v=38';
-import { GLTFLoader } from '../lib/GLTFLoader.js';
-import * as SkeletonUtils from '../utils/SkeletonUtils.js';
+import * as LOOK from './look.js?v=60';
+import * as POST from './post.js?v=60';
+import { initCrowd } from './crowd.js?v=60';
+import * as FAR from './far.js?v=60';
+import * as CARS from './cars.js?v=60';
+import * as TREES from './trees.js?v=60';
+import * as PERF from './perf.js?v=60';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initCharacters } from './characters.js?v=38';
+import { initPeople } from './people.js?v=60';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -23,7 +26,7 @@ let D;
 try { D = await loadJSON('kungsholmen.json'); } catch (e) { go.textContent = 'Kunde inte ladda kartan'; throw e; }
 go.textContent = 'Bygger staden…';
 // people: KayKit's CC0 skeleton and animations with our own clothes, faces and hair (loads while the city is built)
-const CHP = initCharacters(THREE, GLTFLoader, SkeletonUtils, 'assets/characters/', mergeGeometries).catch(e => {
+const CHP = initPeople(THREE, 'assets/people/').catch(e => {
   console.error('characters', e);
   // say so on screen: without this the game quietly falls back to the old figures
   const d = document.createElement('div'); d.style.cssText = 'position:fixed;z-index:20;left:50%;top:12px;transform:translateX(-50%);background:#fbf6ea;color:#8a2c22;font:500 13px sans-serif;padding:8px 14px;border-radius:10px;max-width:90vw;box-shadow:0 2px 8px rgba(0,0,0,.2)';
@@ -82,7 +85,7 @@ function flatPoly(G, outer, holes, y, c) {
 
 // ---------- renderer / scene
 const canvas = $('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 // graphics quality (settings menu): low = sharpness 1 and no shadows, medium = 1.5, high = full retina
 const QUALITY = (() => { try { return (JSON.parse(localStorage.getItem('khr_settings') || '{}').quality) || 'mellan'; } catch (e) { return 'mellan'; } })();
 renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY === 'låg' ? 1 : QUALITY === 'hög' ? 2 : 1.5));
@@ -91,8 +94,8 @@ LOOK.tone(THREE); renderer.toneMapping = THREE.CustomToneMapping; renderer.toneM
 const maxTex = renderer.capabilities.maxTextureSize, aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 const scene = new THREE.Scene();
 const SKY_H = col(GOLD ? '#ffd6b3' : TS ? '#dff1f4' : '#cfe4ef'), SKY_Z = col(GOLD ? '#86a9d3' : TS ? '#8fcbe8' : '#7fb3d6');
-scene.fog = new THREE.Fog(SKY_H, 200, 850);
-const camera = new THREE.PerspectiveCamera(55, 1, 0.5, 2000);
+scene.fog = new THREE.Fog(SKY_H, 160, 4200); const farData = FAR.loadFar();
+const camera = new THREE.PerspectiveCamera(55, 1, 0.5, 6000);
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 24, 12), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false, uniforms: { h: { value: SKY_H }, z: { value: SKY_Z }, uNight: LOOK.U.night, uWinter: LOOK.U.winter, uDay: LOOK.U.day, uTime: LOOK.U.time, uHz: LOOK.U.hz, uZn: LOOK.U.zn, uSunC: LOOK.U.sunC, uSunD: LOOK.U.sunD },
   ...LOOK.skyShader
@@ -100,10 +103,10 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 24, 12), new THREE.Sha
 sky.renderOrder = -1; scene.add(sky);
 scene.add(new THREE.HemisphereLight(GOLD ? 0xffe5cc : TS ? 0xf0f6ff : 0xeaf4ff, GOLD ? 0xc9a98a : TS ? 0xe2cfb2 : 0xb59c7a, GOLD ? 1.35 : TS ? 1.6 : 1.25));
 const sun = new THREE.DirectionalLight(GOLD ? 0xffc48a : TS ? 0xfff6e6 : 0xfff1dc, GOLD ? 2.1 : TS ? 1.65 : 2.1);
-if (TS) sun.shadow.intensity = GOLD ? .85 : TOON ? .7 : .5;
+sun.shadow.intensity = 1;
 sun.castShadow = true; sun.shadow.mapSize.set(isTouch ? 1024 : 2048, isTouch ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 450 });
-sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.6;
+sun.shadow.bias = -0.0009; sun.shadow.normalBias = 0.16; sun.shadow.radius = 1.6;
 const SUN_DIR = (GOLD ? new THREE.Vector3(-0.85, 0.33, 0.25) : new THREE.Vector3(-0.55, 0.62, 0.55)).normalize();
 scene.add(sun, sun.target);
 
@@ -121,6 +124,8 @@ const shore = ccw(P(D.island.p));
   else D.trees = keepPairs(D.trees, 10, 2.2);
   D.shops = keepPairs(D.shops, 10, 0);
   D.xtrees = (D.xtrees || []).filter(t => land(t[0], t[1], 2.2));
+  { const g = new Map(), T = D.trees; for (let i = 0; i < T.length; i += 2) { const k = Math.floor(T[i] / 40) + ',' + Math.floor(T[i + 1] / 40); (g.get(k) || g.set(k, []).get(k)).push([T[i], T[i + 1]]); } // a bench standing in a tree moves aside
+    for (const b of D.benches) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const t of g.get((Math.floor(b[0] / 40) + i) + ',' + (Math.floor(b[1] / 40) + j)) || []) { const d = Math.hypot(b[0] - t[0], b[1] - t[1]); if (d < 13) { const ux = d > .5 ? (b[0] - t[0]) / d : 1, uy = d > .5 ? (b[1] - t[1]) / d : 0; b[0] = t[0] + ux * 16; b[1] = t[1] + uy * 16; } } }
   D.benches = D.benches.filter(b => land(b[0] / 10, b[1] / 10, .8));
   for (const k of ['lamps', 'bikes', 'seating']) D[k] = (D[k] || []).filter(q => land(q[0], q[1], .5));
   window.__landFilter = [before, D.trees.length / 2];
@@ -158,7 +163,7 @@ const GROUND_PAL = {
 const groundCanvas = document.createElement('canvas'); groundCanvas.width = Math.ceil((W1 - W0) * GS); groundCanvas.height = Math.ceil((N1 - N0) * GS);
 const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = aniso;
 const GMASK = {}; // aerial-photo ground cover masks, loaded after the first paint
-if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=38'; } }
+if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=60'; } }
 function drawGround() {
   const c = groundCanvas, x = c.getContext('2d'), pal = GROUND_PAL[season.s];
   x.clearRect(0, 0, c.width, c.height);
@@ -191,6 +196,7 @@ function drawGround() {
     x.restore(); }
   // asphalt, then (autumn) fallen leaves and (winter) snow piled along the kerbs
   x.fillStyle = pal.asph; x.beginPath(); for (const a of D.asph || []) polyPath(a); x.fill('evenodd');
+  try { for (const pc of parkedCars) { x.save(); x.translate(tx([pc[0], 0]), ty([0, pc[1]])); x.rotate(-pc[2]); x.fillRect(-1.15 * GS, -2.7 * GS, 2.3 * GS, 5.4 * GS); x.restore(); } } catch (e) { } // parking bays (not laid out yet at the very first paint)
   if (season.s === 'vinter') { x.strokeStyle = 'rgba(244,247,249,.95)'; x.lineWidth = 1.1 * GS; x.lineJoin = 'round'; for (const cb of D.curbs || []) { const q = P(cb); x.beginPath(); q.forEach((p, i) => i ? x.lineTo(tx(p), ty(p)) : x.moveTo(tx(p), ty(p))); x.stroke(); } }
   if (season.s === 'host') {
     const T = P(D.trees); const cols = ['rgba(222,140,40,.75)', 'rgba(240,190,60,.7)', 'rgba(190,80,40,.65)', 'rgba(200,160,70,.6)'];
@@ -292,7 +298,7 @@ for (const [cx, cy, a, w, kind] of D.xcross || []) {
   if (kind === 2) for (let t = -half; t < half; t += 1) quad([cx + nx * t, cy + ny * t], [cx + nx * (t + .5), cy + ny * (t + .5)], 1.4, DASH);
   else if (kind === 3) for (const sgn of [-1, 1]) for (let t = -half; t < half; t += .9) quad([cx + nx * t + dx * 1.6 * sgn, cy + ny * t + dy * 1.6 * sgn], [cx + nx * (t + .45) + dx * 1.6 * sgn, cy + ny * (t + .45) + dy * 1.6 * sgn], .1, DASH);
 }
-{ const m = new THREE.Mesh(markG.build(), LOOK.street(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))); m.receiveShadow = true; scene.add(m); }
+{ const m = new THREE.Mesh(markG.build(), LOOK.marking(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))); m.receiveShadow = true; scene.add(m); }
 // Essingeleden: a concrete viaduct on pillars above the streets, with ramps down; no traffic, not walkable
 const PILLARS = [];
 {
@@ -398,11 +404,11 @@ if (TS) {
   TEX.tbrickA = tex(x => { bricks(x); x.fillStyle = '#f2ece0'; x.fillRect(18, 22, 28, 32); x.beginPath(); x.arc(32, 23, 14, Math.PI, 0); x.fill(); x.fillStyle = GLASS; x.fillRect(22, 24, 20, 28); x.beginPath(); x.arc(32, 25, 10, Math.PI, 0); x.fill(); x.fillStyle = '#f2ece0'; x.fillRect(31, 16, 2, 36); });
   TEX.granite = tex(x => { x.fillStyle = 'rgba(0,0,0,.05)'; for (let y = 6; y < 64; y += 8) x.fillRect(0, y, 64, 1.2); x.fillStyle = '#ffffff'; x.fillRect(18, 14, 28, 36); x.fillStyle = '#35576a'; x.fillRect(22, 18, 20, 30); x.fillStyle = '#ffffff'; x.fillRect(31, 18, 2, 30); x.fillStyle = 'rgba(60,60,62,.38)'; x.fillRect(0, 52, 64, 12); });
 }
-Object.assign(TEX, LOOK.windowTextures(aniso));
+Object.assign(TEX, LOOK.windowTextures(aniso)); LOOK.setLow(QUALITY === 'låg'); const roomsReady = LOOK.loadRooms(aniso);
 const wallGeo = {}; for (const k of [...Object.keys(TEX), 'plain']) wallGeo[k] = new Geo(true);
 // a street within r metres of a point (before the road grid exists): used for which facades face the street
 const nearCar = (x, y, r) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const s of CARG.get((Math.floor(x / CARC) + i) + ',' + (Math.floor(y / CARC) + j)) || []) { const ex = s[2] - s[0], ey = s[3] - s[1], l2 = ex * ex + ey * ey || 1, t = Math.max(0, Math.min(1, ((x - s[0]) * ex + (y - s[1]) * ey) / l2)); if (Math.hypot(x - s[0] - ex * t, y - s[1] - ey * t) < s[4] + r) return true; } return false; };
-function brickFill(x, w, h, base = '#a8523a') {
+function brickFill(x, w, h, base = '#87432f') {
   x.fillStyle = base; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(60,20,12,.22)';
   for (let y = 0; y < h; y += 3) { x.fillRect(0, y, w, .8); for (let xx = (y / 3) % 2 ? 0 : 3; xx < w; xx += 6) x.fillRect(xx, y, .8, 3); }
 }
@@ -425,10 +431,7 @@ function stadshusFacade(x, arcade) { // 64 x 256, bottom = ground, one 4 m bay, 
   x.fillStyle = 'rgba(255,240,220,.25)'; x.fillRect(0, Y(.9), W, 2); x.fillRect(0, Y(.64), W, 2);
 }
 Object.assign(TEX, {
-  stadshus: tex(x => stadshusFacade(x, false), 64, 256),
-  stadshusS: tex(x => stadshusFacade(x, true), 64, 256),
 });
-for (const k of ['stadshus', 'stadshusS']) wallGeo[k] = new Geo(true);
 
 
 // ---------- palettes
@@ -501,6 +504,14 @@ function shopNear(a, c) {
     if (Math.hypot(s[0] - a[0] - ex * t, s[1] - a[1] - ey * t) < 9) return Math.max(0, Math.min(1, t));
   }
   return -1;
+}
+const KIND = (() => { const g = new Map(), T = [[/cafe|bakery|ice_cream/, 0], [/restaurant|fast_food|pub|bar$|nightclub|food/, 1], [/clothes|second_hand|shoes|bag|jewel|fashion|charity|baby|tailor/, 2], [/outdoor|sports|fishing|hifi|electronics|computer|telecom|watch|shoe_repair|locksmith|doityour/, 3], [/books|stationery|toys|games|music|gift|library/, 4], [/supermarket|convenience|kiosk|deli|butcher|seafood|greengrocer|alcohol|pet|variety|cigarette/, 5], [/hairdresser|beauty|massage|tattoo/, 6], [/pharmacy|optician|dentist|clinic|doctors/, 7], [/florist/, 8], [/furniture|interior|antiques|art$|pawn/, 9], [/office|bank|estate|post|dry_cleaning|craft|driving|insurance|social|funeral/, 10], [/bicycle|gym|car_/, 11]];
+  for (const q of D.signsAll || []) { const h = T.find(t => t[0].test(q[3] || '')); if (h) { const k = Math.floor(q[0] / 12) + ',' + Math.floor(q[1] / 12); (g.get(k) || g.set(k, []).get(k)).push([q[0], q[1], h[1]]); } }
+  return (x, y) => { let b = -1, d = 12; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const s of g.get((Math.floor(x / 12) + i) + ',' + (Math.floor(y / 12) + j)) || []) { const e = Math.hypot(s[0] - x, s[1] - y); if (e < d) { d = e; b = s[2]; } } return b; }; })();
+function shopWall(G, a, c, ya, yc, y1, u0, u1, v0a, v0c, v1, cb, ct, g0, t1, seed) { // one room per three bays, furnished as the shop whose sign hangs there
+  const cut = [u0]; for (let u = Math.floor(u0 / 3) * 3 + 3; u < u1; u += 3) cut.push(u); cut.push(u1);
+  for (let i = 0; i < cut.length - 1; i++) { const f = (cut[i] - u0) / (u1 - u0), g = (cut[i + 1] - u0) / (u1 - u0), L = (p, q, t) => p + (q - p) * t, A = [L(a[0], c[0], f), L(a[1], c[1], f)], C = [L(a[0], c[0], g), L(a[1], c[1], g)], k = KIND((A[0] + C[0]) / 2, (A[1] + C[1]) / 2);
+    wall(G, A, C, L(ya, yc, f), L(ya, yc, g), y1, cut[i], cut[i + 1], L(v0a, v0c, f), L(v0a, v0c, g), v1, cb, ct, g0, t1, seed, k < 0 ? -1 : -2 - k); }
 }
 function wall(G, a, c, ya, yc, y1, u0, u1, v0a, v0c, v1, cb, ct, g0 = 9, t1 = 9, seed = 0, band = 0) { // a,c data xy; ya/yc bottoms; y1 top
   const A0 = [a[0], ya, -a[1]], B0 = [c[0], yc, -c[1]], B1 = [c[0], y1, -c[1]], A1 = [a[0], y1, -a[1]];
@@ -590,7 +601,7 @@ for (const b of D.buildings) {
       const split = ((st === 0 && lv >= 2) && splitOK && b.pl !== 0) || st_ >= 0 || (b.pl >= 1 && lv >= 2 && !L);
       if (split) {
         const gm = (ya + yc) / 2, kx = (base - gm) / fh, kd = Math.max(0, Math.ceil(kx - .7)), g1 = base - kd * fh + fh, bE = kx > -.3 ? gm : base, fE = Math.max(fh * .6, g1 - bE); // on a slope the ground floor steps down with the street
-        wall(st_ >= 0 ? (b.arc ? wallGeo.shopV : wallGeo.shop) : wallGeo[plinthTex], a, c, ya, yc, g1, u0, u1, (ya - bE) / fE, (yc - bE) / fE, 1, st_ >= 0 && !b.arc ? WHITE : plinthC.clone().multiplyScalar(.95), st_ >= 0 && !b.arc ? WHITE : plinthC, -.4, top - g1, sd01);
+        (st_ >= 0 ? shopWall : wall)(st_ >= 0 ? (b.arc ? wallGeo.shopV : wallGeo.shop) : wallGeo[plinthTex], a, c, ya, yc, g1, u0, u1, (ya - bE) / fE, (yc - bE) / fE, 1, st_ >= 0 && !b.arc ? WHITE : plinthC.clone().multiplyScalar(.95), st_ >= 0 && !b.arc ? WHITE : plinthC, -.4, top - g1, sd01);
         wall(wallGeo[tx], a, c, g1, g1, top, u0, u1, 0, 0, lv - 1 + kd, dark, ew, fh, 0, sd01, 1);
         if (st_ >= 0) {
           const ex = (c[0] - a[0]) / len, ey = (c[1] - a[1]) / len, wdt = Math.min(len - .5, 7), t = Math.max(wdt / 2 / len, Math.min(1 - wdt / 2 / len, st_));
@@ -868,16 +879,10 @@ const placeRot = it => { M4.compose(V3.set(it[0], it[1], -it[2]), Q4.setFromAxis
 {
   const hull = (len, wid, hc, deck) => [new THREE.CylinderGeometry(wid / 2, wid / 2 * .7, 1.4, 12, 1).scale(1, 1, len / wid).translate(0, .3, 0), () => col(hc)];
   const box = (sx, sy, sz, x, y, z, c) => [new THREE.BoxGeometry(sx, sy, sz).translate(x, y + sy / 2, z), () => col(c)];
-  const BOATS = [
-    merged([hull(9, 3, '#f4f4f0'), box(2.4, .9, 3.2, 0, 1, -.6, '#ffffff'), box(2.5, .35, 3.3, 0, 1.6, -.6, '#2f4a63')]),
-    merged([hull(20, 4.6, '#1f2326'), box(3.8, 2.2, 11, 0, 1, -1, '#f6f3ea'), box(3.2, 1.3, 6, 0, 3.2, -1.5, '#f6f3ea'), [new THREE.CylinderGeometry(.55, .6, 3, 10).translate(0, 5.2, .5), () => col('#1f2326')], [new THREE.CylinderGeometry(.62, .62, .6, 10).translate(0, 5.6, .5), () => col('#e3a63b')]]),
-    merged([hull(14, 5, '#2e5641'), box(4.2, 2.6, 9, 0, 1, 0, '#b8473a'), box(4.6, .3, 9.6, 0, 3.6, 0, '#f2ece0')]),
-    merged([hull(8, 2.6, '#ffffff'), [new THREE.CylinderGeometry(.06, .08, 9, 6).translate(0, 5.5, .6), () => col('#c9c4b8')], box(1.6, .6, 2, 0, 1, -.8, '#e8e2d4')]),
-    merged([hull(11, 3.4, '#8b3a2e'), box(2.8, 1.1, 4.5, 0, 1, -.5, '#f4efe3'), box(2.9, .3, 4.7, 0, 2.1, -.5, '#5c4636')]),
-  ];
+  const BOATS = [CARS.makeBoat('motor'), CARS.makeBoat('steamer'), CARS.makeBoat('house'), CARS.makeBoat('sail'), CARS.makeBoat('snipa')], boatMat = CARS.carMaterial();
   const byType = [[], [], [], [], []];
   for (const bt of D.boats || []) byType[bt[3]].push(bt);
-  byType.forEach((list, k) => instanced(BOATS[k], new THREE.MeshLambertMaterial({ vertexColors: true }), list, it => M4.compose(V3.set(it[0], .05, -it[1]), Q4.setFromAxisAngle(Y_UP, Math.atan2(Math.sin(it[2]), -Math.cos(it[2]))), S3.set(1, 1, 1))));
+  byType.forEach((list, k) => instanced(BOATS[k], boatMat, list, it => M4.compose(V3.set(it[0], .05, -it[1]), Q4.setFromAxisAngle(Y_UP, Math.atan2(Math.sin(it[2]), -Math.cos(it[2]))), S3.set(1, 1, 1))));
 }
 
 // shore and ponds are walls too
@@ -1088,13 +1093,14 @@ for (const k of ['lind', 'bjork']) {
   BARE[k] = merged(parts);
 }
 const SEASON_CROWN = {
-  sommar: ['#6fae5b', '#82bb62', '#5f9f52', '#94c46b', '#77b267'],
-  var: ['#a9d97c', '#b8e08a', '#9ccf6e', '#c3e59a', '#f6c1d0', '#fbe3ea'],
-  host: ['#e8a33a', '#d9782f', '#f0c64a', '#c4552e', '#b9b04a', '#e9b84a', '#9fb34a'],
-  vinter: ['#6fae5b'] };
+  sommar: ['#5f7d33', '#6b8a3a', '#567030', '#75913f', '#647f38'],
+  var: ['#93b354', '#a3bf62', '#87a84c', '#aec56e', '#e6c4cc', '#f0dfe0'],
+  host: ['#c98a2c', '#b5682a', '#d3a83c', '#9c4a28', '#a39a44', '#cc9a3a', '#8c9648'],
+  vinter: ['#ffffff'],
+};
 const treeSets = { crowns: [], bare: [], items: { lind: [], bjork: [] } };
-const POLL = { var: '#a7c96e', sommar: '#4f8a45', host: '#c9a33f', sets: [] };
-const LILAC = { var: ['#7b3f7c', '#c99be0', '#fffdf4'], sommar: ['#4c8743', '#58904a', '#4f8a45'], host: ['#8d9a47', '#a2a04c', '#7f9142'], sets: [] };
+const POLL = { var: '#a7c96e', sommar: '#66843a', host: '#c9a33f', sets: [] };
+const LILAC = { var: ['#7b3f7c', '#c99be0', '#fffdf4'], sommar: ['#5b7a38', '#66843f', '#5f7e3a'], host: ['#8d9a47', '#a2a04c', '#7f9142'], sets: [] };
 // ---------- Kungsholms kyrka (1688), modelled from Lars's photos: a Greek cross in pale yellow with grey pilasters and
 // tall arched windows, hipped copper roofs on the four arms, a square drum with a balustrade, a low octagonal copper dome,
 // and on top a dark bronze tower with a copper bell cap, gilded clocks and balls, an open lantern and a spire.
@@ -1253,7 +1259,7 @@ for (const job of ctwJobs) {
   add(new THREE.LatheGeometry([[2.4, 0], [2.3, .8], [1.7, 1.6], [.8, 2.2], [.3, 2.6], [.15, 3.0]].map(p => new THREE.Vector2(p[0], p[1])), 8).rotateY(Math.PI / 8), dark, top + 6.35);
   add(new THREE.SphereGeometry(.22, 8, 6), dark, top + 9.5);
 }
-const streetTrees = [];
+const streetTrees = [], SPRUCE_M = TREES.needleMaterial(), SPRUCE_W = new THREE.MeshLambertMaterial({ color: 0x4a3828 });
 {
   const T = P(D.trees).concat(D.xtrees || []), kinds = { lind: [], bjork: [], gran: [] };
   T.forEach((t, i) => {
@@ -1265,6 +1271,7 @@ const streetTrees = [];
   });
   // real size from the laser scan when we have it: height and crown radius of each tree
   const dims = g => { g.computeBoundingBox(); const b = g.boundingBox; return [b.max.y, Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z)]; };
+  const GROW = {}; for (const [k, n] of [['lind', 3], ['bjork', 2]]) { GROW[k] = Array.from({ length: n }, (_, q) => TREES.grow(k, q + 1)); CROWN[k] = GROW[k][0].leaf; }
   const DIM = { lind: dims(CROWN.lind), bjork: dims(CROWN.bjork), gran: dims(TREE_GEO.gran) };
   const scaleOf = (k, i) => {
     if (D.tsz && i * 2 < D.tsz.length) { const h = D.tsz[i * 2] / 10, r = D.tsz[i * 2 + 1] / 10, sv = Math.max(.45, Math.min(3.2, h / DIM[k][0])), sh = Math.max(sv * .55, Math.min(sv * 1.45, r / DIM[k][1])); return [sh, sv]; }
@@ -1275,16 +1282,26 @@ const streetTrees = [];
     M4.compose(V3.set(t[0], hAt(t[0], t[1]) - .1, -t[1]), Q4.setFromAxisAngle(Y_UP, rng(i, 2) * 6.28), S3.set(sh * (.92 + rng(i, 3) * .16), sv, sh * (.92 + rng(i, 5) * .16)));
   };
   const place = placeW(1);
-  tiled(TREE_GEO.gran, addSnow(treeMat), kinds.gran, t => { const i = t[2], [sh, sv] = scaleOf('gran', i); M4.compose(V3.set(t[0], hAt(t[0], t[1]) - .1, -t[1]), Q4.setFromAxisAngle(Y_UP, rng(i, 2) * 6.28), S3.set(sh, sv, sh)); }, t => TINT.setRGB(.9 + rng(t[2], 6) * .2, .9 + rng(t[2], 7) * .2, .9 + rng(t[2], 8) * .15));
+  const SPR = TREES.spruce(), sprPlace = t => { const i = t[2], [sh, sv] = scaleOf('gran', i); M4.compose(V3.set(t[0], hAt(t[0], t[1]) - .1, -t[1]), Q4.setFromAxisAngle(Y_UP, rng(i, 2) * 6.28), S3.set(sh, sv, sh)); }; tiled(SPR.leaf, SPRUCE_M, kinds.gran, sprPlace, t => TINT.setRGB(.9 + rng(t[2], 6) * .2, .9 + rng(t[2], 7) * .2, .9 + rng(t[2], 8) * .15)); tiled(SPR.wood, SPRUCE_W, kinds.gran, sprPlace);
   const trunkMat = addSnow(fade(new THREE.MeshLambertMaterial({ vertexColors: true })));
-  for (const k of ['lind', 'bjork']) {
-    tiled(TRUNK[k], trunkMat, kinds[k], placeW(.3));
-    treeSets.crowns.push({ k, ref: tiledRef(CROWN[k], crownMat, kinds[k], place, t => col(SEASON_CROWN.sommar[t[2] % 5])), list: kinds[k] });
-    treeSets.bare.push(tiledRef(BARE[k], trunkMat, kinds[k], placeW(.55)));
-    treeSets.items[k] = kinds[k];
-  }
+  const fadeC = m => { const a = m.onBeforeCompile, k = m.customProgramCacheKey(); fade(m); const b = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { a && a.call(m, sh, r); b.call(m, sh, r); }; m.customProgramCacheKey = () => k + 'F'; return m; };
+  const leafN = fadeC(TREES.leafMaterial(false)), leafF = TREES.leafMaterial(true);
+  for (const k of ['lind', 'bjork']) { const bark = fade(TREES.barkMaterial(k === 'bjork'));
+    GROW[k].forEach((g, q) => { const L = kinds[k].filter((t, i) => i % GROW[k].length === q); if (!L.length) return;
+      const wood = tiledRef(g.wood, bark, L, place, () => col('#ffffff')); wood.meshes.forEach(m => { m.userData.r = [0, 125]; m.castShadow = true; });
+      const a = tiledRef(g.leaf, leafN, L, place, t => col(SEASON_CROWN.sommar[t[2] % 5])), b = tiledRef(g.far, leafF, L, place, t => col(SEASON_CROWN.sommar[t[2] % 5]));
+      a.meshes.forEach(m => m.userData.r = [0, 55]); b.meshes.forEach(m => m.userData.r = [55, 125]);
+      treeSets.far = treeSets.far || []; treeSets.far.push({ k, q, L, place });
+      treeSets.crowns.push({ k, ref: a, list: L }, { k, ref: b, list: L }); });
+    treeSets.items[k] = kinds[k]; }
   treeSets.crowns.forEach(c => c.ref.meshes.forEach(m => m.castShadow = true));
+  { // from 125 m trees are flat pictures of themselves
+    const t0 = performance.now(); while (!(leafF.map.image && leafF.map.image.width) && performance.now() - t0 < 8000) await new Promise(r => setTimeout(r, 30));
+    const ST = window.__stands = FAR.stands(renderer, GROW, leafN, { lind: TREES.barkMaterial(false), bjork: TREES.barkMaterial(true) });
+    for (const f of treeSets.far) { const v = ST.V.findIndex(q => q.k === f.k && q.q === f.q), c = tiledRef(ST.geo(v), ST.mat, f.L, f.place, t => col(SEASON_CROWN.sommar[t[2] % 5])); c.meshes.forEach(m => m.userData.r = [125, 3000]); treeSets.stand = treeSets.stand || []; treeSets.stand.push({ k: f.k, ref: c, list: f.L }); }
+  }
 }
+const FARC = await farData.then(J => J && FAR.build(J, scene, window.__stands));
 { // street lamps: mapped poles and bent masts, plus Stockholm's wire-hung lamps over narrow streets
   const poles = [], masts = [], hung = [], wires = [];
   const realLamps = (D.lamps || []).some(l => l[2] === 2); // the city's lighting register, with the wire-hung lamps in it
@@ -1322,7 +1339,7 @@ const streetTrees = [];
   const placeA = l => M4.compose(V3.set(l[0], hAt(l[0], l[1]), -l[1]), Q4.setFromAxisAngle(Y_UP, l[2]), S3.set(1, 1, 1));
   tiled(merged([[new THREE.CylinderGeometry(.06, .1, 4.4, 6).translate(0, 2.2, 0), () => col('#2f363c')], [new THREE.CylinderGeometry(.22, .14, .5, 6).translate(0, 4.6, 0), () => col('#2f363c')], [new THREE.ConeGeometry(.3, .25, 6).translate(0, 4.98, 0), () => col('#2f363c')]]), new THREE.MeshLambertMaterial({ vertexColors: true }), poles, placeA);
   tiled(new THREE.SphereGeometry(.16, 8, 6).translate(0, 4.62, 0), bulbM, poles, placeA, null, { cast: false });
-  tiled(merged([[new THREE.CylinderGeometry(.07, .11, 7.5, 6).translate(0, 3.75, 0), () => col('#5b636a')], [new THREE.TorusGeometry(.9, .05, 5, 10, Math.PI / 2).rotateY(-Math.PI / 2).translate(0, 7.5, .9), () => col('#5b636a')], [new THREE.BoxGeometry(.32, .14, .7).translate(0, 8.3, 1.4), () => col('#5b636a')]]), new THREE.MeshLambertMaterial({ vertexColors: true }), masts, placeA);
+  tiled(merged([[new THREE.CylinderGeometry(.07, .11, 7.5, 6).translate(0, 3.75, 0), () => col('#5b636a')], [new THREE.TorusGeometry(.9, .05, 5, 10, Math.PI / 2).rotateY(Math.PI / 2).translate(0, 7.5, .9), () => col('#5b636a')], [new THREE.BoxGeometry(.32, .14, .7).translate(0, 8.3, 1.4), () => col('#5b636a')]]), new THREE.MeshLambertMaterial({ vertexColors: true }), masts, placeA);
   tiled(new THREE.BoxGeometry(.26, .05, .55).translate(0, 8.22, 1.4), bulbM, masts, placeA, null, { cast: false });
   tiled(merged([[new THREE.ConeGeometry(.45, .32, 8).translate(0, 7.25, 0), () => col('#2f363c')], [new THREE.CylinderGeometry(.03, .03, .4, 4).translate(0, 7.55, 0), () => col('#2f363c')]]), new THREE.MeshLambertMaterial({ vertexColors: true }), hung, placeA);
   tiled(new THREE.SphereGeometry(.2, 8, 6).translate(0, 7.05, 0), bulbM, hung, placeA, null, { cast: false });
@@ -1481,12 +1498,15 @@ const streetTrees = [];
   }
   for (const b of beds) { const n = 10, r = b[2] + .15; for (let i = 0; i < n; i++) { const a0 = i / n * 6.283, a1 = (i + 1) / n * 6.283; const e = [b[0] + Math.cos(a0) * r, b[1] + Math.sin(a0) * r, b[0] + Math.cos(a1) * r, b[1] + Math.sin(a1) * r]; e.tree = 1; edges.push(e); gridAdd(grid, e[0], e[1], e[2], e[3], e); } }
   for (const b of bushes) addBox(b[0], b[1], 0, .7, .7);
-  const hedgeGeo = merged([[new THREE.BoxGeometry(1, .95, .9).translate(0, .47, 0), grad('#2f6233', '#5e9a4c', 0, 1)]]);
-  tiled(hedgeGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), hedges, h => M4.compose(V3.set(h[0], hAt(h[0], h[1]) - .05, -h[1]), Q4.setFromAxisAngle(Y_UP, h[2]), S3.set(h[3], 1, 1)));
+  const hedgeP = h => M4.compose(V3.set(h[0], hAt(h[0], h[1]) - .05, -h[1]), Q4.setFromAxisAngle(Y_UP, h[2]), S3.set(h[3] / 3.5, 1, 1)), hedgeM = TREES.leafMaterial(false); hedgeM.color.set('#5f7a3c');
+  tiled(new THREE.BoxGeometry(3.5, .92, .78).translate(0, .46, 0), new THREE.MeshLambertMaterial({ color: 0x1c2613 }), hedges, hedgeP);
+  tiled(TREES.hedge(3.5), hedgeM, hedges, hedgeP);
   tiled(new THREE.CylinderGeometry(1, 1.06, .32, 20).translate(0, .14, 0), new THREE.MeshLambertMaterial({ color: 0x6a5040 }), beds, b => M4.compose(V3.set(b[0], hAt(b[0], b[1]), -b[1]), Q4.identity(), S3.set(b[2], 1, b[2])), null, { cast: false });
   tiled(new THREE.CylinderGeometry(1.12, 1.12, .2, 20).translate(0, .08, 0), new THREE.MeshLambertMaterial({ color: 0xb9b2a5 }), beds, b => M4.compose(V3.set(b[0], hAt(b[0], b[1]), -b[1]), Q4.identity(), S3.set(b[2], 1, b[2])), null, { cast: false });
-  tiled(new THREE.IcosahedronGeometry(.2, 0).translate(0, .38, 0), new THREE.MeshLambertMaterial({ flatShading: true }), flowers, f => M4.compose(V3.set(f[0], hAt(f[0], f[1]), -f[1]), Q4.identity(), S3.set(1, 1, 1)), f => f[2], { cast: false });
-  tiled(TREE_GEO.buske, treeMat, bushes, b => { const s = .7 + b[2] * .6; M4.compose(V3.set(b[0], hAt(b[0], b[1]) - .05, -b[1]), Q4.setFromAxisAngle(Y_UP, b[2] * 6.28), S3.set(s, s, s)); });
+  const flP = f => M4.compose(V3.set(f[0], hAt(f[0], f[1]) + .2, -f[1]), Q4.setFromAxisAngle(Y_UP, f[0] * 7 % 6.28), S3.set(1.25, 1.05, 1.25));
+  tiled(TREES.flower(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), flowers, flP, f => f[2], { cast: false });
+  tiled(TREES.tuft(26, .36, .2, 9).scale(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0x4f6f30, vertexColors: true, side: THREE.DoubleSide }), flowers, flP, null, { cast: false });
+  const bushM = TREES.leafMaterial(false); bushM.color.set('#6f8f4a'); tiled(TREES.shrub(), bushM, bushes, b => { const s = .7 + b[2] * .6; M4.compose(V3.set(b[0], hAt(b[0], b[1]) - .05, -b[1]), Q4.setFromAxisAngle(Y_UP, b[2] * 6.28), S3.set(s, s, s)); });
 }
 
 { // lilacs (Kungsklippan's lilac park): multi-stemmed bushes and small tree lilacs; they bloom purple, pale lilac and white in spring
@@ -1497,13 +1517,13 @@ const streetTrees = [];
     stemsT.push([new THREE.CylinderGeometry(.11, .16, 2.4, 6).translate(0, 1.2, 0), brown]);
     for (let i = 0; i < 4; i++) stemsT.push([new THREE.CylinderGeometry(.04, .07, 1.2, 5).translate(0, .6, 0).rotateZ(.6).rotateY(i * 1.57 + .4).translate(0, 2.2, 0), brown]);
     const GEO = [
-      { stem: merged(stems), crown: merged([[blob(1.25, .7, 2.1, .3, .9), gray(1, 3.4)], [blob(1.2, -.8, 2.3, -.2, .9), gray(1, 3.6)], [blob(1.05, .1, 3.1, .5, .9), gray(2, 4.1)], [blob(1.1, -.2, 1.9, -1.0, .9), gray(.8, 3.2)], [blob(1.0, .4, 2.0, 1.1, .9), gray(.8, 3.2)], [blob(.9, -.3, 3.3, -.4, .9), gray(2, 4.2)]]), r: .8 },
-      { stem: merged(stemsT), crown: merged([[blob(1.35, 0, 3.4, 0, .85), gray(2.3, 4.6)], [blob(.95, .8, 3.1, .4, .85), gray(2.3, 4)], [blob(.95, -.7, 3.2, -.5, .85), gray(2.3, 4.1)], [blob(.8, .1, 4.2, -.2, .85), gray(3.3, 4.9)]]), r: .3 }];
+      { stem: merged(stems), crown: TREES.clumps([[.7, 2.1, .3, 1.25], [-.8, 2.3, -.2, 1.2], [.1, 3.1, .5, 1.05], [-.2, 1.9, -1, 1.1], [.4, 2, 1.1, 1], [-.3, 3.3, -.4, .9]], .8), r: .8 },
+      { stem: merged(stemsT), crown: TREES.clumps([[0, 3.4, 0, 1.35], [.8, 3.1, .4, .95], [-.7, 3.2, -.5, .95], [.1, 4.2, -.2, .8]], .8), r: .3 }];
     for (let f = 0; f < 2; f++) {
       const items = L.filter(l => l[3] === f); if (!items.length) continue;
       const place = l => M4.compose(V3.set(l[0], hAt(l[0], l[1]) - .05, -l[1]), Q4.setFromAxisAngle(Y_UP, l[5]), S3.set(l[4], l[4] * (.92 + (l[5] % 1) * .16), l[4]));
       tiled(GEO[f].stem, addSnow(treeMat), items, place);
-      const ref = tiledRef(GEO[f].crown, crownMat, items, place, l => col(LILAC.sommar[l[2]]));
+      const ref = tiledRef(GEO[f].crown, LILAC.m || (LILAC.m = TREES.leafMaterial(false)), items, place, l => col(LILAC.sommar[l[2]]));
       ref.meshes.forEach(m => m.castShadow = true);
       LILAC.sets.push({ ref, items });
       for (const l of items) addBox(l[0], l[1], 0, GEO[f].r * l[4], GEO[f].r * l[4]);
@@ -1521,12 +1541,12 @@ const streetTrees = [];
       const kx = -ex * Math.cos(a), kz = ex * Math.sin(a), ky = 2.8 + ey;
       parts.push([new THREE.IcosahedronGeometry(.2, 0).scale(1, .8, 1).translate(kx, ky, kz), bark]);
       for (let k = 0; k < 4; k++) parts.push([new THREE.CylinderGeometry(.012, .02, .7, 3).rotateZ((k - 1.5) * .35).rotateY(k).translate(kx, ky + .35, kz), bark]); // whips
-      crowns.push([new THREE.IcosahedronGeometry(.75, 1).scale(1, .85, 1).translate(kx, ky + .35, kz), () => col('#ffffff')]);
+      crowns.push([kx, ky + .35, kz, .72]);
     }
-    crowns.push([new THREE.IcosahedronGeometry(.8, 1).translate(0, 3.9, 0), () => col('#ffffff')]);
+    crowns.push([0, 3.9, 0, .8]);
     const place = p => M4.compose(V3.set(p[0], hAt(p[0], p[1]) - .05, -p[1]), Q4.setFromAxisAngle(Y_UP, hash(Math.round(p[0] * 10)) * 6.28), S3.set(p[2], p[2], p[2]));
     tiled(merged(parts), addSnow(treeMat), PL, place);
-    const ref = tiledRef(merged(crowns), new THREE.MeshLambertMaterial({ color: POLL.sommar }), PL, place);
+    const ref = tiledRef(TREES.clumps(crowns, .75, 34), (() => { const m = TREES.leafMaterial(false); m.color.set(POLL.sommar); return m; })(), PL, place);
     ref.meshes.forEach(m => m.castShadow = true); POLL.sets.push(ref);
     for (const p of PL) addBox(p[0], p[1], 0, .3, .3);
   }
@@ -1654,7 +1674,7 @@ function buildAvatar(look, ghost) {
 }
 // the same style for everyone in the street, as shared instanced geometry (tinted per person)
 function npcGeos(HS) {
-  const R = .2 * HS, HY = 1.55 + .05 * HS, W = () => col('#ffffff');
+  const R = .118 * HS, HY = 1.62, W = () => col('#ffffff');
   const head = merged([
     [new THREE.SphereGeometry(R, 14, 12).scale(1.05, .97, 1).translate(0, HY, 0), W],
     ...[-1, 1].flatMap(sx => [
@@ -1673,12 +1693,11 @@ function npcGeos(HS) {
     [new THREE.CylinderGeometry(R * 1.14, R * 1.14, .07 * HS, 14).translate(0, HY + .06 * HS, 0), () => col('#dddddd')],
     [new THREE.SphereGeometry(.07 * HS, 6, 5).translate(0, HY + .3 * HS, 0), () => col('#ffffff')]]);
   const body = merged([
-    [new THREE.CapsuleGeometry(.25, .55, 4, 10).scale(1, 1, .85).translate(0, .95, 0), W],
-    [new THREE.TorusGeometry(.18, .08, 6, 12).scale(1, .7, 1.1).translate(0, 1.33, -.1), W],
-    [new THREE.BoxGeometry(.28, .15, .04).translate(0, .8, .2), () => col('#d0d0d0')]]);
+    [new THREE.CapsuleGeometry(.165, .38, 4, 10).scale(1.18, 1, .72).translate(0, 1.13, 0), W],
+    [new THREE.CylinderGeometry(.055, .065, .14, 8).translate(0, 1.5, 0), () => col('#caa084')]]);
   const legs = (sit) => sit ? merged([...[-1, 1].flatMap(sx => [
     [new THREE.CapsuleGeometry(.095, .38, 3, 6).rotateX(Math.PI / 2).translate(sx * .11, .62, .22), W], [new THREE.CapsuleGeometry(.085, .32, 3, 6).translate(sx * .11, .25, .44), W]])])
-    : merged([...[-1, 1].map(sx => [new THREE.CapsuleGeometry(.095, .48, 3, 6).translate(sx * .11, .4, 0), W])]);
+    : merged([...[-1, 1].map(sx => [new THREE.CapsuleGeometry(.075, .68, 3, 6).translate(sx * .09, .47, 0), W])]);
   const shoes = (sit) => merged([...[-1, 1].flatMap(sx => [[new THREE.CapsuleGeometry(.09, .12, 3, 6).rotateX(Math.PI / 2).scale(1.05, .8, 1).translate(sx * .11, .07, sit ? .5 : .05), () => col('#f7f7f4')], [new THREE.BoxGeometry(.19, .035, .28).translate(sx * .11, .02, sit ? .5 : .05), () => col('#c9ccd1')]])]);
   return { head, hair, beanie, body, legs: legs(false), legsSit: legs(true), shoes: shoes(false), shoesSit: shoes(true) };
 }
@@ -1693,8 +1712,8 @@ const CH = await CHP;
 // setup look (kon, har, harf, mossa, jacka) -> character look
 const HAT_C = ['#e3a63b', '#2f4a63', '#e8dcc0'];
 function charLook(l) {
-  l = { ...DEFAULT_LOOK, ...(l || {}) }; const fem = l.kon === 1;
-  return { fem, beard: l.kon === 2, jacket: l.plagg === 1, hair: l.har, hairColour: HAIR_C[l.harf] || HAIR_C[1], hat: l.mossa, hatColour: l.mossa === 1 ? (l.jacka === 4 ? '#c8553d' : '#e3a63b') : l.mossa === 2 ? '#2f4a63' : '#e8dcc0', top: COAT_C[l.jacka] || COAT_C[0], trousers: fem ? '#3d5a80' : '#c9ab80', skin: l.skin || '#f0b088' };
+  l = { ...DEFAULT_LOOK, ...(l || {}) }; if (l.fig != null) l.kon = l.fig >= 8 ? 1 : 0; const fem = l.kon === 1;
+  const AVM = ['Male_Adult_08', 'Male_Adult_13', 'Male_Adult_10', 'Male_Adult_02', 'Male_Adult_05', 'Male_Adult_12', 'Male_Adult_07', 'Male_Adult_03'], AVW = ['Female_Adult_14', 'Female_Adult_13', 'Female_Adult_05', 'Female_Adult_09', 'Female_Adult_15', 'Female_Adult_01', 'Female_Adult_04']; return { avatar: l.fig != null ? [...AVM, ...AVW][l.fig % 15] : fem ? AVW[(l.har || 0) % 7] : AVM[((l.har || 0) + (l.kon === 2 ? 0 : 4)) % 8], fem, beard: l.kon === 2, jacket: l.plagg === 1, hair: l.har, hairColour: HAIR_C[l.harf] || HAIR_C[1], hat: l.mossa, hatColour: l.mossa === 1 ? (l.jacka === 4 ? '#c8553d' : '#e3a63b') : l.mossa === 2 ? '#2f4a63' : '#e8dcc0', top: COAT_C[l.jacka] || COAT_C[0], trousers: fem ? '#3d5a80' : '#c9ab80', skin: l.skin || '#f0b088' };
 }
 function buildAvatarNew(look, ghost) {
   if (!CH) return buildAvatar(look, ghost);
@@ -1930,21 +1949,22 @@ buildKeys();
 const C1 = new THREE.Color(), C2 = new THREE.Color();
 function lerpKey(t, i) { let a = KEYS[0], b = KEYS[1]; for (let k = 0; k < KEYS.length - 1; k++) if (t >= KEYS[k][0] && t <= KEYS[k + 1][0]) { a = KEYS[k]; b = KEYS[k + 1]; } const f = (t - a[0]) / ((b[0] - a[0]) || 1); return typeof a[i] === 'string' ? C1.set(a[i]).lerp(C2.set(b[i]), f).clone() : a[i] + (b[i] - a[i]) * f; }
 const lampGlow = [];
-let nightF = 0;
+let nightF = 0, frameN = 0;
 function applyTime() {
   const t = clock.t;
   const hz = lerpKey(t, 1), zn = lerpKey(t, 2);
   if (STYLE === 'classic' || !GOLD) { sky.material.uniforms.h.value.copy(hz); sky.material.uniforms.z.value.copy(zn); scene.fog.color.copy(hz); }
-  sun.color.copy(lerpKey(t, 3)); sun.intensity = lerpKey(t, 4) * 1.35; hemi.intensity = lerpKey(t, 5) * (1.35 + 1.0 * lerpKey(t, 6)); // the city's own light lifts the nights
+  sun.color.copy(lerpKey(t, 3)); sun.intensity = lerpKey(t, 4) * (nightF > .9 ? 1.2 : 2.25); hemi.intensity = lerpKey(t, 5) * (.80 + .30 * lerpKey(t, 6)); // the city's own light lifts the nights
   hemi.color.copy(C1.set('#eaf4ff').lerp(C2.set('#6f84c0'), Math.min(1, lerpKey(t, 6))));
   nightF = lerpKey(t, 6);
   for (const m of nightWin) m.emissiveIntensity = nightF * 1.1;
   for (const g of lampGlow) g.visible = nightF > .05;
   for (const g of lampPools) { g.material.opacity = Math.max(0, nightF - .15) * .55; g.visible = nightF > .15; }
   const sr = window.__sun.sr, ss = window.__sun.ss, el = t > sr && t < ss ? Math.sin((t - sr) / (ss - sr) * Math.PI) * (season.s === 'vinter' ? .45 : season.s === 'sommar' ? 1 : .75) : -1; // the moon takes over at night
-  const az = (t / 24) * Math.PI * 2 + 1.2;
+  const az = (t - 7) / 12 * Math.PI; // rises in the east, stands in the south at one o'clock
   SUN_DIR.set(Math.cos(az), el > 0 ? Math.max(.14, el) : .55, Math.sin(az)).normalize();
   { const U = LOOK.U; U.night.value = nightF; U.winter.value = season.s === 'vinter' ? 1 : 0; U.hz.value.copy(hz); U.zn.value.copy(zn); U.sunC.value.copy(sun.color); U.sunD.value.copy(SUN_DIR); U.day.value = el > 0 ? Math.min(1, el * 4) * (1 - nightF * .8) : 0; }
+  POST.P.ao = !isTouch && QUALITY !== 'låg'; POST.P.night.value = nightF; CARS.night.value = nightF; POST.env(renderer, scene, LOOK.U, season.s + Math.round(t * 2)); scene.environmentIntensity = .75;
   water.material.color.set(C1.set(TS ? '#35697c' : '#5e9cc2').lerp(C2.set('#1c2f4f'), nightF * .85));
 }
 // ---------- shop signs with real names, entrance doors with house numbers
@@ -2094,7 +2114,7 @@ const xmas = [];
   const pts = new THREE.Points(g, pm); pts.frustumCulled = false; scene.add(pts); xmas.push(pts);
   // the christmas tree on Kungsholms torg
   const tx = (D.spawn || [0, 0])[0] + 9, ty = (D.spawn || [0, 0])[1] + 3, tg = hAt(tx, ty);
-  const tree = new THREE.Mesh(TREE_GEO.gran, treeMat); tree.scale.set(2.3, 2.6, 2.3); tree.position.set(tx, tg - .1, -ty); tree.castShadow = true; scene.add(tree); xmas.push(tree);
+  const SX = TREES.spruce(8), tree = new THREE.Mesh(SX.leaf, SPRUCE_M); { const tw = new THREE.Mesh(SX.wood, SPRUCE_W); tree.add(tw); } tree.scale.set(2.3, 2.6, 2.3); tree.position.set(tx, tg - .1, -ty); tree.castShadow = true; scene.add(tree); xmas.push(tree);
   const star = new THREE.Mesh(new THREE.OctahedronGeometry(.55, 0), new THREE.MeshBasicMaterial({ color: 0xffd35a })); star.position.set(tx, tg + 17.4, -ty); scene.add(star); xmas.push(star);
   const tp = []; for (let k = 0; k < 260; k++) { const h = hash(k * 3) , a = k * 2.4, r = (1 - h) * 4.6 + .3; tp.push(tx + Math.cos(a) * r, tg + 1.5 + h * 14.5, -(ty + Math.sin(a) * r)); }
   const tgm = new THREE.BufferGeometry(); tgm.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3));
@@ -2131,7 +2151,8 @@ function applySeason() {
   buildKeys(); drawGround(); GMASK.ready = true;
   SNOW.value = season.s === 'vinter' ? .95 : 0;
   const winter = season.s === 'vinter', pal = SEASON_CROWN[season.s];
-  for (const c of treeSets.crowns) { c.ref.meshes.forEach(m => m.visible = !winter); c.list.forEach((t, i) => { const a = c.ref.at[i]; let cc = pal[Math.floor(rng(t[2], 11) * pal.length)]; if (season.s === 'var' && c.k === 'bjork' && pal.indexOf(cc) > 3) cc = pal[0]; a.m.setColorAt(a.j, col(cc)); }); c.ref.meshes.forEach(m => { if (m.instanceColor) m.instanceColor.needsUpdate = true; }); }
+  if (FARC) FARC.season(pal, rng);
+  for (const c of [...treeSets.crowns, ...(treeSets.stand || [])]) { if (!treeSets.stand || !treeSets.stand.includes(c)) c.ref.meshes.forEach(m => m.visible = !winter); c.list.forEach((t, i) => { const a = c.ref.at[i]; let cc = pal[Math.floor(rng(t[2], 11) * pal.length)]; if (season.s === 'var' && c.k === 'bjork' && pal.indexOf(cc) > 3) cc = pal[0]; a.m.setColorAt(a.j, col(cc)); }); c.ref.meshes.forEach(m => { if (m.instanceColor) m.instanceColor.needsUpdate = true; }); }
   for (const b of treeSets.bare) b.meshes.forEach(m => m.visible = winter);
   for (const L of POLL.sets) { L.meshes.forEach(m => { m.visible = !winter; if (!winter) m.material.color.set(POLL[season.s]); }); }
   for (const L of LILAC.sets) { L.ref.meshes.forEach(m => m.visible = !winter); if (!winter) { const pal = LILAC[season.s]; L.items.forEach((l, i) => { const a = L.ref.at[i]; a.m.setColorAt(a.j, col(pal[l[2]])); }); L.ref.meshes.forEach(m => { if (m.instanceColor) m.instanceColor.needsUpdate = true; }); } }
@@ -2142,6 +2163,7 @@ function applySeason() {
 }
 
 // ---------- pedestrians
+const CROWD = CH ? await initCrowd(scene, 'assets/people/') : null;
 const walkers = [];
 {
   const routes = D.roads.filter(r => r.k !== 2 && P(r.p).length >= 2).map(r => ({ p: P(r.p), w: r.w, car: r.k === 0 }));
@@ -2163,16 +2185,27 @@ const walkers = [];
   const at = (w) => { let s = w.s; const p = w.r.p; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (s <= l || i === p.length - 1) { const f = Math.min(1, s / (l || 1)), dx = (b[0] - a[0]) / (l || 1), dy = (b[1] - a[1]) / (l || 1); return [a[0] + (b[0] - a[0]) * f - dy * w.side, a[1] + (b[1] - a[1]) * f + dx * w.side, Math.atan2(dx, dy)]; } s -= l; } return [p[0][0], p[0][1], 0]; };
   const hide = new THREE.Matrix4().makeScale(0, 0, 0);
   // the people closest to you are full animated characters, drawn from a pool; the rest stay simple
-  const POOL = CH ? (isTouch || QUALITY === 'låg' ? 12 : QUALITY === 'hög' ? 30 : 22) : 0, pool = [];
+  const POOL = CH ? (isTouch || QUALITY === 'låg' ? 12 : QUALITY === 'hög' ? 40 : 28) : 0, pool = [];
   for (let k = 0; k < POOL; k++) { const c = CH.make(npcLook(k * 7 + 3)); c.group.visible = false; scene.add(c.group); pool.push({ c, w: null }); }
+  // people follow you around: those far away are moved to pavements just out of sight, most of them to the bigger streets
+  const spots = []; routes.forEach((r, k) => { if (!r.car || lens[k] < 25) return; for (let q = 6; q < lens[k] - 4; q += 12) { const c = at({ r, s: q, side: 0 }); spots.push([c[0], c[1], r, lens[k], q, r.w > 11 ? 1 : r.w > 7.5 ? .6 : .3]); } });
+  let lastX = 1e9, lastY = 1e9;
+  const flock = (px, py) => {
+    const jump = Math.hypot(px - lastX, py - lastY) > 60; lastX = px; lastY = py; const want = nightF > .7 ? 12 : isTouch ? 26 : 44, far = []; let n = 0;
+    for (const w of walkers) { const d = Math.hypot(w.x - px, w.y - py); if (d < 125) { if (nightF < .7 || w.night) n++; } else if (d > 270 && !w.char && (nightF < .7 || w.night)) far.push(w); }
+    if (n >= want || !far.length) return; const near = spots.filter(q => { const d = Math.hypot(q[0] - px, q[1] - py); return d < 115 && d > (jump ? 4 : 55); }); if (!near.length) return;
+    for (let k = 0, t = 0; k < (jump ? want - n : 3) && t < 400 && far.length; t++) { const q = near[Math.floor(Math.random() * near.length)]; if (Math.random() > q[5]) continue;
+      const w = far.pop(); w.r = q[2]; w.L = q[3]; w.s = q[4] + Math.random() * 6; w.side = (Math.random() < .5 ? 1 : -1) * (q[2].w / 2 + .9 + Math.random() * 1.5); let c = at(w); if (inBuildingQ(c[0], c[1])) { w.side = Math.sign(w.side) * (q[2].w / 2 + .8); c = at(w); } w.x = c[0]; w.y = c[1]; k++; }
+  };
   let poolT = 0;
-  const assign = (px, py) => {
+  const assign = (px, py) => { flock(px, py);
     const near = []; walkers.forEach(w => { const d = Math.hypot(w.x - px, w.y - py); if (d < 80 && (nightF < .7 || w.night)) near.push([d, w]); });
     near.sort((a, b) => a[0] - b[0]); const want = new Set(near.slice(0, POOL).map(q => q[1]));
     for (const p of pool) if (p.w && !want.has(p.w)) { p.w.char = null; p.w = null; p.c.group.visible = false; }
     for (const w of want) if (!w.char) { const p = pool.find(p => !p.w); if (!p) break; p.w = w; w.char = p.c; p.c.group.visible = true; }
   };
   window.__walkers = (dt, px, py) => {
+    if (CROWD) CROWD.begin();
     if (POOL && (poolT -= dt) < 0) { poolT = .4; assign(px, py); }
     walkers.forEach((w, i) => {
       const show = Math.abs(w.x - px) < 260 && Math.abs(w.y - py) < 260 && (nightF < .7 || w.night);
@@ -2182,6 +2215,7 @@ const walkers = [];
       if (Math.hypot(w.x - px, w.y - py) < .9) { w.dir = -w.dir; }
       if (!show) { parts4.forEach(m => m.setMatrixAt(i, hide)); return; }
       if (w.char) { parts4.forEach(m => m.setMatrixAt(i, hide)); const g = w.char.group; g.position.set(w.x, hAt(w.x, w.y), -w.y); g.rotation.y = Math.PI - w.a; animateChar(w.char, { dt, speed: w.v, npc: true }); return; }
+      if (CROWD) { parts4.forEach(m => m.setMatrixAt(i, hide)); CROWD.add(w.x, hAt(w.x, w.y), -w.y, Math.PI - w.a, i, 'w' + (Math.floor(((w.dir > 0 ? w.s : w.L - w.s) / 1.3 + w.ph) * 4) & 3)); return; }
       const bob = Math.abs(Math.sin(w.s * 2.6 + w.ph)) * .05;
       M4.compose(V3.set(w.x, hAt(w.x, w.y) + bob, -w.y), Q4.setFromAxisAngle(Y_UP, Math.PI - w.a), S3.set(1, 1, 1));
       body.setMatrixAt(i, M4); head.setMatrixAt(i, M4); hair.setMatrixAt(i, M4); hat.setMatrixAt(i, w.beanie ? M4 : hide);
@@ -2238,11 +2272,10 @@ const movers = [];
   for (let i = 1; i <= path.length; i++) { const a = path[i - 1], b = path[i % path.length]; total += Math.hypot(b[0] - a[0], b[1] - a[1]); cum.push(total); }
   const hull = (len, wid, hc) => [new THREE.CylinderGeometry(wid / 2, wid / 2 * .7, 1.4, 12, 1).scale(1, 1, len / wid).translate(0, .3, 0), () => col(hc)];
   const bx = (sx, sy, sz, x, y, z, c) => [new THREE.BoxGeometry(sx, sy, sz).translate(x, y + sy / 2, z), () => col(c)];
-  const tour = merged([hull(22, 5.5, '#f4f1ea'), bx(4.6, 2.2, 13, 0, 1, -1, '#3f7fa6'), bx(4.8, .3, 13.4, 0, 3.2, -1, '#f4f1ea'), [new THREE.CylinderGeometry(.4, .4, 2, 8).translate(0, 4, 3), () => col('#c8553d')]]);
-  const small = merged([hull(7, 2.6, '#ffffff'), bx(1.8, .8, 2.2, 0, 1, -.8, '#c8553d')]);
+  const tour = CARS.makeBoat('tour'), small = CARS.makeBoat('small'), moveMat = CARS.carMaterial();
   const types = [tour, small, tour, small, small];
   if (total > 0) types.forEach((g, i) => {
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true })); m.castShadow = true; scene.add(m);
+    const m = new THREE.Mesh(g, moveMat); m.castShadow = true; scene.add(m);
     movers.push({ m, s: total * i / types.length, v: g === tour ? 4 : 6, dir: i % 2 ? -1 : 1 });
   });
   const at = s => { s = ((s % total) + total) % total; let i = 1; while (cum[i] < s) i++; const a = path[i - 1], b = path[i % path.length], f = (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; };
@@ -2401,15 +2434,15 @@ const BUS = await (await fetch('buses.json')).json().catch(() => ({ lines: [], s
     [new THREE.BoxGeometry(2.6, .25, 12.05).translate(0, .55, 0), () => col('#2b2f33')],
     ...[[-1, 4.1], [1, 4.1], [-1, -3.4], [1, -3.4]].map(([sx, z]) => [new THREE.CylinderGeometry(.5, .5, .35, 14).rotateZ(Math.PI / 2).translate(sx * 1.15, .5, z), () => col('#1d2022')]),
     [new THREE.SphereGeometry(.16, 8, 6).translate(-.85, .95, 6.0), () => col('#fff6d8')], [new THREE.SphereGeometry(.16, 8, 6).translate(.85, .95, 6.0), () => col('#fff6d8')]]);
-  const GEO = { true: busGeo(true), false: busGeo(false) };
-  const bodyMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const GEO = { true: CARS.makeBus(true), false: CARS.makeBus(false) };
+  const bodyMat = CARS.carMaterial();
   const pool = [];
   function getBus(l) {
     let b = pool.find(b => !b.used && b.blue === l.blue);
     if (!b) {
       const g = new THREE.Group(); const m = new THREE.Mesh(GEO[l.blue], bodyMat); m.castShadow = true; m.receiveShadow = true; g.add(m);
-      const front = new THREE.Mesh(new THREE.PlaneGeometry(2.1, .42), new THREE.MeshBasicMaterial()); front.position.set(0, 2.82, 6.03); g.add(front);
-      const side = new THREE.Mesh(new THREE.PlaneGeometry(2.4, .4), new THREE.MeshBasicMaterial()); side.position.set(1.31, 2.82, 3.8); side.rotation.y = Math.PI / 2; g.add(side);
+      const front = new THREE.Mesh(new THREE.PlaneGeometry(2.1, .42), new THREE.MeshBasicMaterial()); front.position.set(0, 2.74, 6.06); g.add(front);
+      const side = new THREE.Mesh(new THREE.PlaneGeometry(2.4, .4), new THREE.MeshBasicMaterial()); side.position.set(1.285, 2.62, 3.1); side.rotation.y = Math.PI / 2; g.add(side);
       scene.add(g); b = { g, front, side, blue: l.blue, used: false, key: '' }; pool.push(b);
     }
     b.used = true; b.g.visible = true; return b;
@@ -2540,7 +2573,7 @@ const BUS = await (await fetch('buses.json')).json().catch(() => ({ lines: [], s
         if (v < .999) l.delays.set(id, delay + dt * (1 - v));
         const b = getBus(l);
         if (b.key !== l.ref + l.to) { b.key = l.ref + l.to; b.front.material.map = sign(l, 256, 52); b.side.material.map = sign(l, 256, 44); b.front.material.needsUpdate = b.side.material.needsUpdate = true; }
-        b.g.position.set(x, hAt(x, y), -y); b.g.rotation.y = Math.atan2(q[2], q[3]) * -1 + Math.PI;
+        { const r = Math.atan2(q[2], q[3]) * -1 + Math.PI, h = carTilt(x, y, r, 3, 1); b.g.position.set(x, h, -y); b.g.rotation.copy(QE); }
         if (!mine && !ride.bus) { const fx = px - x, fy = py - y, lx = fx * q[2] + fy * q[3], ly = fx * ox + fy * oy; if (Math.abs(lx) < 6.4 && Math.abs(ly) < 1.7) { const push = (1.7 - Math.abs(ly)) * Math.sign(ly || 1); pos.x += ox * push; pos.y += oy * push; } }
       }
     }
@@ -2659,19 +2692,19 @@ function makeCar(sp, extra) {
   if (extra === 'skap') { for (const sx of [-1, 1]) det.push([new THREE.BoxGeometry(.02, .42, .7).translate(sx * (W / 2 + .01), 1.42, 1.45), () => col('#5f7d90')]); }
   return { body: merged(body), det: merged(det), L, W };
 }
-const CAR_TYPES = [
-  { m: makeCar(CAR_SPECS.halvkombi), w: 5, cols: ['#f2f2ee', '#c9ced3', '#2b2f36', '#1f3550', '#b5473a', '#7fa8c4', '#3f6e4f', '#e8d9b8'] },
-  { m: makeCar(CAR_SPECS.kombi), w: 4, cols: ['#f2f2ee', '#8f9aa3', '#1f3550', '#6b1f25', '#c97b3a', '#9fc1d6', '#d9c28a', '#2b2f36'] },
-  { m: makeCar(CAR_SPECS.liten), w: 2, cols: ['#f6e3a1', '#a9d3ea', '#f3b6b9', '#bfe3d0', '#f2f2ee', '#e35d4f'] },
-  { m: makeCar(CAR_SPECS.suv), w: 3, cols: ['#2b2f36', '#f2f2ee', '#c9ced3', '#4d5a66', '#1f3550'] },
-  { m: makeCar(CAR_SPECS.sedan), w: 3, cols: ['#2b2f36', '#c9ced3', '#f2f2ee', '#3a4a5c', '#6b1f25'] },
-  { m: makeCar(CAR_SPECS.sedan, 'taxi'), w: 1, cols: ['#2b2f36', '#f2f2ee', '#f2c230'] },
-  { m: makeCar(CAR_SPECS.skap, 'skap'), w: 1.2, cols: ['#f2f2ee', '#f2f2ee', '#e9e4d6', '#c8303a', '#2f5fb0'] },
+const CAR_TYPES = [ // mostly white, black, greys and dark blue, as on any Swedish street
+  { m: CARS.makeCar('halvkombi'), w: 5, cols: ['#d9dbda', '#8d9397', '#1a1c1f', '#1d2c42', '#7d1a1c', '#3c4a55', '#b9bdc0', '#24272a'] },
+  { m: CARS.makeCar('kombi'), w: 5, cols: ['#d9dbda', '#6f767b', '#1d2738', '#17191b', '#4a5157', '#b4b8ba', '#2c3b34'] },
+  { m: CARS.makeCar('liten'), w: 1.5, cols: ['#d9dbda', '#a3222a', '#7f9fb0', '#1c1e21', '#c9c4b4'] },
+  { m: CARS.makeCar('suv'), w: 4, cols: ['#17191b', '#d9dbda', '#7c8388', '#2f3a44', '#1f2d40'] },
+  { m: CARS.makeCar('sedan'), w: 3, cols: ['#17191b', '#9aa0a4', '#d9dbda', '#27333f', '#4b1518'] },
+  { m: CARS.makeCar('sedan', 'taxi'), w: 1, cols: ['#17191b', '#d9dbda'] },
+  { m: CARS.makeCar('skap', 'skap'), w: 1.2, cols: ['#dcdddb', '#dcdddb', '#cfd1cf', '#1f3f77'] },
 ];
 const CAR_W = CAR_TYPES.reduce((s, t) => s + t.w, 0);
 const pickCarType = h => { let x = h * CAR_W; for (let i = 0; i < CAR_TYPES.length; i++) { x -= CAR_TYPES[i].w; if (x <= 0) return i; } return 0; };
-const FAR_CAR = merged([[new THREE.BoxGeometry(1.76, .7, 4.4).translate(0, .62, 0), () => col('#ffffff')], [new THREE.BoxGeometry(1.6, .5, 2.4).translate(0, 1.22, -.3), () => col('#c9d3da')]]);
-const carBodyMat = addSnow(new THREE.MeshLambertMaterial({ vertexColors: true })), carDetMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+const FAR_CAR = CARS.makeCar('halvkombi', null, true);
+const carBodyMat = CARS.carMaterial(), carDetMat = CARS.carMaterial();
 { // traffic on Essingeleden and its ramps: cars follow the one-way carriageways piece by piece, at the deck's height
   const PCS = (D.mways || []).map(m => {
     const pts = P(m.p), cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
@@ -2686,10 +2719,10 @@ const carBodyMat = addSnow(new THREE.MeshLambertMaterial({ vertexColors: true })
       return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, pc.Y[i - 1] + (pc.Y[i] - pc.Y[i - 1]) * f, b[0] - a[0], b[1] - a[1], (pc.Y[i] - pc.Y[i - 1]) / ((pc.cum[i] - pc.cum[i - 1]) || 1)]; };
     const spawn = c => { c.pc = starts[Math.floor(Math.random() * starts.length)]; c.d = Math.random() * c.pc.L; c.lane = Math.floor(Math.random() * c.pc.ln); };
     for (let i = 0; i < N; i++) { const t = pickCarType(Math.random()), tc = CAR_TYPES[t].cols, c = { t, col: col(tc[Math.floor(Math.random() * tc.length)]), v: 19 + Math.random() * 7 }; spawn(c); cars.push(c); }
-    const meshes = CAR_TYPES.map((T, k) => { const n = Math.max(1, cars.filter(c => c.t === k).length), b = new THREE.InstancedMesh(T.m.body, carBodyMat, n), d = new THREE.InstancedMesh(T.m.det, carDetMat, n); [b, d].forEach(m => { m.castShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); }); return { b, d }; });
+    const meshes = CAR_TYPES.map((T, k) => { const n = Math.max(1, cars.filter(c => c.t === k).length), b = new THREE.InstancedMesh(T.m.body, carBodyMat, n), d = new THREE.InstancedMesh(T.m.det, carDetMat, n); [b, d].forEach(m => { m.castShadow = true; m.frustumCulled = false; m.count = 0; m.castShadow = m === b; scene.add(m); }); return { b, d }; }), farM = new THREE.InstancedMesh(FAR_CAR, carBodyMat, N); farM.count = 0; farM.frustumCulled = false; scene.add(farM);
     const q = new THREE.Quaternion(), e3 = new THREE.Euler(0, 0, 0, 'YXZ');
     window.__mwTraffic = dt => {
-      meshes.forEach(m => m.b.count = m.d.count = 0);
+      meshes.forEach(m => m.b.count = m.d.count = 0); farM.count = 0;
       for (const c of cars) {
         // keep a gap to the car ahead in the same lane of the same piece
         let gap = 1e9; for (const o of cars) if (o !== c && o.pc === c.pc && o.lane === c.lane && o.d > c.d) gap = Math.min(gap, o.d - c.d);
@@ -2700,14 +2733,20 @@ const carBodyMat = addSnow(new THREE.MeshLambertMaterial({ vertexColors: true })
         const px = x - dy / l * -lo, py = y + dx / l * -lo;
         e3.set(-Math.atan(sl), Math.PI - Math.atan2(dx, dy), 0); q.setFromEuler(e3);
         M4.compose(V3.set(px, h, -py), q, S3.set(1, 1, 1));
+        if (Math.hypot(px - camera.position.x, py + camera.position.z) > 95) { const j = farM.count++; farM.setMatrixAt(j, M4); farM.setColorAt(j, c.col); continue; }
         const m = meshes[c.t], j = m.b.count++; m.d.count++; m.b.setMatrixAt(j, M4); m.d.setMatrixAt(j, M4); m.b.setColorAt(j, c.col);
       }
+      farM.instanceMatrix.needsUpdate = true; if (farM.instanceColor) farM.instanceColor.needsUpdate = true;
       meshes.forEach(m => { m.b.instanceMatrix.needsUpdate = m.d.instanceMatrix.needsUpdate = true; if (m.b.instanceColor) m.b.instanceColor.needsUpdate = true; });
     };
   }
 }
 const snowMats = [];
 // ---------- parked cars along streets (OSM parking lanes, else assumed parallel parking); detailed near you, simple far away
+// a car stands on its four wheels: pitched and rolled with the street
+const QE = new THREE.Euler(0, 0, 0, 'YXZ');
+function carTilt(x, y, r, l = 1.4, w = .75) { const s = Math.sin(r), c = Math.cos(r), f = hAt(x + s * l, y - c * l), b = hAt(x - s * l, y + c * l), R = hAt(x + c * w, y + s * w), L = hAt(x - c * w, y - s * w); QE.set(-Math.max(-.3, Math.min(.3, Math.atan((f - b) / (2 * l)))), r, Math.max(-.2, Math.min(.2, Math.atan((R - L) / (2 * w))))); return (f + b) / 2; }
+function carM(x, y, r) { const h = carTilt(x, y, r); return M4.compose(V3.set(x, h, -y), Q4.setFromEuler(QE), S3.set(1, 1, 1)); }
 const parkedCars = [];
 {
   const jx = D.junctions || [], jgrid = new Map(); jx.forEach(j => gridAdd(jgrid, j[0], j[1], j[0], j[1], j));
@@ -2738,16 +2777,16 @@ const parkedCars = [];
       acc -= len; run += len;
     }
   });
-  const near_ = CAR_TYPES.map(t => { const n = Math.max(1, parkedCars.filter(c => CAR_TYPES[c[4]] === t).length); const b = new THREE.InstancedMesh(t.m.body, carBodyMat, n), d = new THREE.InstancedMesh(t.m.det, carDetMat, n); [b, d].forEach(m => { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); }); return { b, d }; });
-  const far = tiledRef(FAR_CAR, carBodyMat, parkedCars, c => M4.compose(V3.set(c[0], hAt(c[0], c[1]), -c[1]), Q4.setFromAxisAngle(Y_UP, c[2]), S3.set(1, 1, 1)), c => c[3]);
-  let lx = 1e9, ly = 1e9; const R = isTouch ? 90 : 130, HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
+  const near_ = CAR_TYPES.map(t => { const n = Math.max(1, parkedCars.filter(c => CAR_TYPES[c[4]] === t).length); const b = new THREE.InstancedMesh(t.m.body, carBodyMat, n), d = new THREE.InstancedMesh(t.m.det, carDetMat, n); [b, d].forEach(m => { m.receiveShadow = true; m.castShadow = m === b; m.frustumCulled = false; m.count = 0; scene.add(m); }); return { b, d }; });
+  const far = tiledRef(FAR_CAR, carBodyMat, parkedCars, c => carM(c[0], c[1], c[2]), c => c[3]);
+  let lx = 1e9, ly = 1e9; const R = isTouch ? 60 : 85, HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
   window.__carLOD = (px, py) => {
     if (Math.hypot(px - lx, py - ly) < 25) return; lx = px; ly = py;
     near_.forEach(n => n.b.count = n.d.count = 0);
     parkedCars.forEach((c, i) => {
       const isNear = Math.abs(c[0] - px) < R && Math.abs(c[1] - py) < R;
       if (c.hidden) { const f = far.at[i]; f.m.setMatrixAt(f.j, HIDE); return; } // someone is driving it
-      M4.compose(V3.set(c[0], hAt(c[0], c[1]), -c[1]), Q4.setFromAxisAngle(Y_UP, c[2]), S3.set(1, 1, 1));
+      carM(c[0], c[1], c[2]);
       const f = far.at[i]; f.m.setMatrixAt(f.j, isNear ? HIDE : M4);
       if (isNear) { const n = near_[c[4]], j = n.b.count++; n.d.count++; n.b.setMatrixAt(j, M4); n.d.setMatrixAt(j, M4); n.b.setColorAt(j, c[3]); }
     });
@@ -2798,7 +2837,7 @@ const traffic = { agents: [] };
   };
   // meshes: one instanced pair per car type
   const N = isTouch ? 36 : 75;
-  const meshes = CAR_TYPES.map(t => { const b = new THREE.InstancedMesh(t.m.body, carBodyMat, N), d = new THREE.InstancedMesh(t.m.det, carDetMat, N); [b, d].forEach(m => { m.castShadow = true; m.frustumCulled = false; m.count = 0; scene.add(m); }); return { b, d }; });
+  const meshes = CAR_TYPES.map(t => { const b = new THREE.InstancedMesh(t.m.body, carBodyMat, N), d = new THREE.InstancedMesh(t.m.det, carDetMat, N); [b, d].forEach(m => { m.castShadow = m === b; m.frustumCulled = false; m.count = 0; scene.add(m); }); return { b, d }; }), farT = new THREE.InstancedMesh(FAR_CAR, carBodyMat, N); farT.count = 0; farT.frustumCulled = false; scene.add(farT);
   const hgrid = new Map(), HC = 20, hkey = (x, y) => Math.floor(x / HC) * 100000 + Math.floor(y / HC);
   const hadd = o => { const k = hkey(o.x, o.y); let a = hgrid.get(k); if (!a) hgrid.set(k, a = []); a.push(o); };
   const hnear = (x, y) => { const out = [], i0 = Math.floor(x / HC), j0 = Math.floor(y / HC); for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) { const a = hgrid.get(i * 100000 + j); if (a) out.push(...a); } return out; };
@@ -2863,12 +2902,14 @@ const traffic = { agents: [] };
       a.x = q[0]; a.y = q[1];
       const k = Math.min(1, dt * 7); let hx = a.hx + (q[2] - a.hx) * k, hy = a.hy + (q[3] - a.hy) * k; const hl = Math.hypot(hx, hy) || 1; a.hx = hx / hl; a.hy = hy / hl;
     }
-    meshes.forEach(m => m.b.count = m.d.count = 0);
+    meshes.forEach(m => m.b.count = m.d.count = 0); farT.count = 0;
     for (const a of traffic.agents) {
+      carM(a.x, a.y, ang(a.hx, a.hy));
+      if (Math.hypot(a.x - camera.position.x, a.y + camera.position.z) > 95 && farT.count < N) { const j = farT.count++; farT.setMatrixAt(j, M4); farT.setColorAt(j, a.c); continue; }
       const m = meshes[a.t]; if (m.b.count >= N) continue; const j = m.b.count++; m.d.count++;
-      M4.compose(V3.set(a.x, hAt(a.x, a.y), -a.y), Q4.setFromAxisAngle(Y_UP, ang(a.hx, a.hy)), S3.set(1, 1, 1));
       m.b.setMatrixAt(j, M4); m.d.setMatrixAt(j, M4); m.b.setColorAt(j, a.c);
     }
+    farT.instanceMatrix.needsUpdate = true; if (farT.instanceColor) farT.instanceColor.needsUpdate = true;
     meshes.forEach(m => { m.b.instanceMatrix.needsUpdate = m.d.instanceMatrix.needsUpdate = true; if (m.b.instanceColor) m.b.instanceColor.needsUpdate = true; });
   };
   // traffic lights at the mapped signal positions
@@ -2885,6 +2926,7 @@ const traffic = { agents: [] };
   const place = h => M4.compose(V3.set(h.x, hAt(h.x, h.y), -h.y), Q4.setFromAxisAngle(Y_UP, h.rot), S3.set(1, 1, 1));
   instanced(merged([[new THREE.CylinderGeometry(.07, .08, 3.3, 8).translate(0, 1.65, 0), () => col('#3a3f44')], [new THREE.BoxGeometry(.34, 1.0, .26).translate(0, 3.0, .12), () => col('#2b2f33')], [new THREE.BoxGeometry(.3, .5, .1).translate(0, 1.1, .1), () => col('#f2c230')]]), new THREE.MeshLambertMaterial({ vertexColors: true }), heads, place);
   const lampMesh = ['#ff4a3d', '#ffc23a', '#4ade80'].map((c, k) => { const m = new THREE.InstancedMesh(new THREE.CylinderGeometry(.1, .1, .06, 10).rotateX(Math.PI / 2).translate(0, 3.3 - k * .3, .26), new THREE.MeshBasicMaterial({ color: 0xffffff }), Math.max(1, heads.length)); heads.forEach((h, i) => { place(h); m.setMatrixAt(i, M4); }); m.frustumCulled = false; scene.add(m); return { m, on: col(c), off: col(c).multiplyScalar(.18) }; });
+  lampMesh.forEach((L, k) => heads.forEach((h, i) => L.m.setColorAt(i, k === 2 ? L.on : L.off)));
   let lt = 0;
   window.__lights = (dt, now) => { if ((lt -= dt) > 0) return; lt = .25; heads.forEach((h, i) => { const ph = h.node ? phaseOf(h.node, h.tx, h.ty, now) : 'g'; lampMesh.forEach((L, k) => L.m.setColorAt(i, (k === 0 && ph === 'r') || (k === 1 && ph === 'y') || (k === 2 && ph === 'g') ? L.on : L.off)); }); lampMesh.forEach(L => { if (L.m.instanceColor) L.m.instanceColor.needsUpdate = true; }); };
 }
@@ -2938,10 +2980,14 @@ const seats = []; // [x, y, angle] chairs people can sit on
       for (const s of [-1, 1]) { const cx = x + dx * .55 * s, cy = y + dy * .55 * s; chairs.push([cx, cy, ang(-dx * s, -dy * s)]); seats.push([cx, cy, ang(-dx * s, -dy * s)]); }
     }
   }
-  const tGeo = merged([[new THREE.CylinderGeometry(.38, .38, .04, 14).translate(0, .74, 0), () => col('#f4f1ea')], [new THREE.CylinderGeometry(.03, .03, .72, 6).translate(0, .36, 0), () => col('#33373b')], [new THREE.CylinderGeometry(.2, .2, .03, 10).translate(0, .015, 0), () => col('#33373b')]]);
-  const cGeo = merged([[new THREE.BoxGeometry(.4, .04, .4).translate(0, .46, 0), () => col('#ffffff')], [new THREE.BoxGeometry(.4, .4, .04).translate(0, .68, -.18), () => col('#ffffff')], ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => [new THREE.BoxGeometry(.03, .46, .03).translate(a * .17, .23, b * .17), () => col('#33373b')])]);
+  const BLK = () => col('#1c1e20'), WH = () => col('#ffffff'), bar = (x0, y0, z0, x1, y1, z1, r) => { const p = new THREE.Vector3(x0, y0, z0), q = new THREE.Vector3(x1, y1, z1), d = q.clone().sub(p), g = new THREE.CylinderGeometry(r, r, d.length(), 6).rotateX(Math.PI / 2); g.lookAt(d.clone().normalize()); return g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); };
+  const tGeo = merged([[new THREE.CylinderGeometry(.35, .35, .025, 24).translate(0, .735, 0), () => col('#d9d5cc')], [new THREE.CylinderGeometry(.352, .352, .018, 24, 1, true).translate(0, .72, 0), () => col('#8f8c86')], [new THREE.CylinderGeometry(.024, .03, .7, 10).translate(0, .37, 0), BLK], ...[0, 1, 2, 3].map(k => [bar(0, .07, 0, Math.cos(k * 1.571 + .78) * .27, .015, Math.sin(k * 1.571 + .78) * .27, .017), BLK]),
+    [new THREE.CylinderGeometry(.036, .03, .07, 10).translate(.12, .78, .06), () => col('#efece4')], [new THREE.CylinderGeometry(.07, .07, .008, 14).translate(.12, .752, .06), () => col('#efece4')], [new THREE.CylinderGeometry(.03, .025, .11, 10).translate(-.1, .8, -.08), () => col('#b9c8c6')]]);
+  // bentwood café chair: round seat, splayed legs, a bow for a back
+  const cGeo = merged([[new THREE.CylinderGeometry(.2, .19, .03, 18).translate(0, .455, 0), WH], ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => [bar(a * .13, .45, b * .13, a * .19, .0, b * .19, .013), WH]), [new THREE.TorusGeometry(.17, .01, 5, 18).rotateX(Math.PI / 2).translate(0, .22, 0), WH],
+    [bar(-.17, .45, -.11, -.19, .78, -.22, .013), WH], [bar(.17, .45, -.11, .19, .78, -.22, .013), WH], [new THREE.TorusGeometry(.19, .013, 6, 14, Math.PI).translate(0, .78, -.22), WH], [new THREE.TorusGeometry(.11, .009, 5, 12, Math.PI).translate(0, .76, -.215), WH], [bar(-.11, .47, -.15, -.11, .76, -.215, .009), WH], [bar(.11, .47, -.15, .11, .76, -.215, .009), WH]]);
   instanced(tGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), tables, t => M4.compose(V3.set(t[0], hAt(t[0], t[1]), -t[1]), Q4.identity(), S3.set(1, 1, 1)));
-  instanced(cGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), chairs, c => M4.compose(V3.set(c[0], hAt(c[0], c[1]), -c[1]), Q4.setFromAxisAngle(Y_UP, c[2]), S3.set(1, 1, 1)), (c, i) => col(['#c8553d', '#3f6e4f', '#2f4a63', '#e3a63b'][Math.floor(hash(Math.floor(c[0] * 7)) * 4)]));
+  instanced(cGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), chairs, c => M4.compose(V3.set(c[0], hAt(c[0], c[1]), -c[1]), Q4.setFromAxisAngle(Y_UP, c[2]), S3.set(1, 1, 1)), (c, i) => col(['#1d1f21', '#5a3a22', '#2c4436', '#7a2a24', '#d9d4c6', '#1d1f21'][Math.floor(hash(Math.floor(c[0] / 9)) * 6)]));
   for (const t of tables) { const e = [t[0] - .3, t[1], t[0] + .3, t[1]]; e.tree = 1; edges.push(e); gridAdd(grid, e[0], e[1], e[2], e[3], e); }
   // floating piers (Mälarpaviljongen): a wooden deck on the water with tables, parasols and planters
   { const G = new Geo(false), wood = col('#b98b5e'), side = col('#7d5a3c'), DY = .5, ptab = [], pch = [], plant = [], para = [];
@@ -2958,13 +3004,15 @@ const seats = []; // [x, y, angle] chairs people can sit on
       }
       for (let i = 0; i < ring.length; i += 2) plant.push([ring[i][0] + (ring[(i + 1) % ring.length][0] - ring[i][0]) * .5, ring[i][1] + (ring[(i + 1) % ring.length][1] - ring[i][1]) * .5, 1]);
     }
-    if (G.p.length) { const m = new THREE.Mesh(G.build(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.receiveShadow = true; scene.add(m);
+    if (G.p.length) { const m = new THREE.Mesh(G.build(), LOOK.planks(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), .3)); m.receiveShadow = true; scene.add(m);
       const lam = new THREE.MeshLambertMaterial({ vertexColors: true });
       instanced(tGeo, lam, ptab, t => M4.compose(V3.set(t[0], DY, -t[1]), Q4.identity(), S3.set(1, 1, 1)));
       instanced(cGeo, lam, pch, c => M4.compose(V3.set(c[0], DY, -c[1]), Q4.setFromAxisAngle(Y_UP, c[2]), S3.set(1, 1, 1)), () => col('#f4f1ea'));
       const RB = ['#e8504a', '#f39a3a', '#f4d34a', '#5cb85c', '#3d8fd6', '#8e5cc2']; // the rainbow parasols
       instanced(merged([[new THREE.ConeGeometry(1.25, .55, 10).translate(0, 2.45, 0), () => col('#ffffff')], [new THREE.CylinderGeometry(.03, .03, 2.4, 6).translate(0, 1.2, 0), () => col('#e9e4d8')]]), lam, para, q => M4.compose(V3.set(q[0], DY, -q[1]), Q4.identity(), S3.set(1, 1, 1)), q => col(RB[q[2]]));
-      instanced(merged([[new THREE.BoxGeometry(.9, .5, .9).translate(0, .25, 0), () => col('#8a6a4a')], [new THREE.IcosahedronGeometry(.62, 0).translate(0, .85, 0), () => col('#4e8a43')], [new THREE.IcosahedronGeometry(.3, 0).translate(.25, 1.25, .1), () => col('#e86fa0')]]), lam, plant, q => M4.compose(V3.set(q[0], DY, -q[1]), Q4.setFromAxisAngle(Y_UP, hash(q[0]) * 6), S3.set(1, 1, 1)));
+      instanced(merged([[new THREE.BoxGeometry(.9, .5, .9).translate(0, .25, 0), () => col('#6f5238')]]), lam, plant, q => M4.compose(V3.set(q[0], DY, -q[1]), Q4.setFromAxisAngle(Y_UP, hash(q[0]) * 6), S3.set(1, 1, 1)));
+      { const pm = TREES.leafMaterial(false); pm.color.set('#6d8a45'); instanced(TREES.shrub(4), pm, plant, q => M4.compose(V3.set(q[0], DY + .42, -q[1]), Q4.setFromAxisAngle(Y_UP, hash(q[0]) * 6), S3.set(.6, .75, .6)));
+        instanced(TREES.flower(), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), plant, q => M4.compose(V3.set(q[0], DY + .7, -q[1]), Q4.setFromAxisAngle(Y_UP, hash(q[1]) * 6), S3.set(2, 1.4, 2)), () => col('#d8577f')); }
     }
   }
 }
@@ -3008,8 +3056,10 @@ const riders = [];
   // nearby people sitting or waiting are animated characters too
   const SPOOL = CH ? (isTouch || QUALITY === 'låg' ? 6 : 12) : 0, spool = [];
   for (let k = 0; k < SPOOL; k++) { const c = CH.make(npcLook(k * 13 + 101)); c.group.visible = false; scene.add(c.group); spool.push({ c, s: null }); }
+  const RPOOL = CH ? (isTouch || QUALITY === 'låg' ? 2 : 5) : 0, rpool = []; for (let k = 0; k < RPOOL; k++) { const c = CH.make(npcLook(k * 17 + 61)); c.group.visible = false; scene.add(c.group); rpool.push({ c, r: null }); }
   window.__people = (dt, px, py, T) => {
     const day = nightF < .6;
+    if (CROWD) statics.forEach((s, i) => { if (!s.char && Math.abs(s.x - px) < 260 && Math.abs(s.y - py) < 260 && (day || s.kind === 'stop')) CROWD.add(s.x, hAt(s.x, s.y) + (s.sit ? -.08 : 0), -s.y, s.a, i * 7 + 3, s.sit ? 'sit' : 'stand'); });
     if ((staticT -= dt) < 0) { staticT = .5;
       if (SPOOL) {
         const near = statics.filter(s => Math.hypot(s.x - px, s.y - py) < 60 && (day || s.kind === 'stop')).sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py)).slice(0, SPOOL), want = new Set(near);
@@ -3018,7 +3068,7 @@ const riders = [];
       }
       statics.forEach((s, i) => {
         const show = Math.abs(s.x - px) < 220 && Math.abs(s.y - py) < 220 && (day || s.kind === 'stop');
-        if (!show || s.char) { [body, head, hat, legsS, legsSit, shoesS, shoesSit].forEach(m => m.setMatrixAt(i, Z)); return; }
+        if (CROWD || !show || s.char) { [body, head, hat, legsS, legsSit, shoesS, shoesSit].forEach(m => m.setMatrixAt(i, Z)); return; }
         const y0 = hAt(s.x, s.y) + (s.sit ? -.42 : 0);
         M4.compose(V3.set(s.x, y0, -s.y), Q4.setFromAxisAngle(Y_UP, s.a), S3.set(1, 1, 1));
         body.setMatrixAt(i, M4); head.setMatrixAt(i, M4); hat.setMatrixAt(i, M4);
@@ -3031,13 +3081,15 @@ const riders = [];
       r.s += r.dir * r.v * dt; if (r.s > r.r.L) { r.s = r.r.L; r.dir = -1; } if (r.s < 0) { r.s = 0; r.dir = 1; }
       const q = at(r.r, r.s), dx = q[2] * r.dir, dy = q[3] * r.dir, side = r.r.o ? r.r.o : .7;
       r.x = q[0] + dy * side; r.y = q[1] - dx * side;
-      if (Math.abs(r.x - px) > 260 || Math.abs(r.y - py) > 260 || (nightF > .8 && j % 3)) { [body, head, hat, legsSit, legsS, shoesS, shoesSit].forEach(m => m.setMatrixAt(i, Z)); bikes.setMatrixAt(j, Z); return; }
+      if (Math.abs(r.x - px) > 260 || Math.abs(r.y - py) > 260 || (nightF > .8 && j % 3)) { if (r.char) { r.char.c.group.visible = false; r.char.r = null; r.char = null; } [body, head, hat, legsSit, legsS, shoesS, shoesSit].forEach(m => m.setMatrixAt(i, Z)); bikes.setMatrixAt(j, Z); return; }
       const a = ang(dx, dy), g = hAt(r.x, r.y);
-      M4.compose(V3.set(r.x, g, -r.y), Q4.setFromAxisAngle(Y_UP, a), S3.set(1, 1, 1)); bikes.setMatrixAt(j, M4);
+      M4.compose(V3.set(r.x, g + (CROWD ? .03 : 0), -r.y), Q4.setFromAxisAngle(Y_UP, a), S3.set(1, 1, 1)); bikes.setMatrixAt(j, M4);
+      if (CROWD) { [body, head, hat, legsSit, legsS, shoesS, shoesSit].forEach(m => m.setMatrixAt(i, Z)); const d = Math.hypot(r.x - px, r.y - py); if (r.char && d > 60) { r.char.c.group.visible = false; r.char.r = null; r.char = null; } else if (!r.char && d < 48) { const p = rpool.find(p => !p.r); if (p) { p.r = r; r.char = p; p.c.group.visible = true; } }
+        if (r.char) { const c = r.char.c; c.group.position.set(r.x, g, -r.y); c.group.rotation.y = a; r.walkT = (r.walkT || 0) + r.v * dt * .8; animateChar(c, { dt, bike: true, npc: true, walkT: r.walkT }); } else CROWD.add(r.x, g, -r.y, a, j * 3 + 1, 'bike'); return; }
       M4.compose(V3.set(r.x, g + .25, -r.y), Q4.setFromEuler(new THREE.Euler(.12, a, 0, 'YXZ')), S3.set(1, 1, 1));
       body.setMatrixAt(i, M4); head.setMatrixAt(i, M4); hat.setMatrixAt(i, M4); legsSit.setMatrixAt(i, M4); legsS.setMatrixAt(i, Z); shoesSit.setMatrixAt(i, M4); shoesS.setMatrixAt(i, Z);
     });
-    all.forEach(m => m.instanceMatrix.needsUpdate = true);
+    all.forEach(m => m.instanceMatrix.needsUpdate = true); if (CROWD) CROWD.end();
   };
 }
 
@@ -3130,11 +3182,13 @@ function animateChar(c, o) {
   else if (sp > 7.6) { clip = 'Running_A'; ts = Math.min(2.2, sp / 6.2); }
   else if (sp > 4.4 && !carry.box) { clip = 'Running_A'; ts = Math.max(.85, sp / 6.6); }
   else if (sp > .35) { clip = 'Walking_A'; ts = Math.min(2.4, Math.max(.7, sp / (o.npc ? 1.1 : 2.4))); }
-  c.play(clip, { timeScale: ts, fade: .18 }); c.setSpeed(ts);
+  if (c.real) { // stride matched to the ground speed, so feet don't slide
+    if (clip === 'Walking_A' || clip === 'Running_A') { if (!o.npc && sp > 2.1 && !carry.box) clip = 'Running_A'; ts = Math.min(1.75, Math.max(.6, sp / (clip === 'Walking_A' ? c.walkV : c.runV))); } else ts = 1; }
+  c.play(clip, { timeScale: ts, fade: .22 }); c.setSpeed(ts);
   c.update(o.dt || 0);
   const it = c.items; if (it) { it.box.visible = !!carry.box; it.bag.visible = !!carry.bag && !carry.box; it.cup.visible = !!carry.cup && !carry.box; it.flowers.visible = !!carry.flowers && !carry.cup && !carry.box; }
   c.group.getWorldDirection(_fw); _fw.y = 0; _fw.normalize();
-  c.root.position.y = o.bike ? .59 : o.sit ? (o.sitY ?? .45) : 0; c.root.position.z = o.bike ? -.2 : 0;
+  c.root.position.y = c.real ? (o.bike ? .46 : o.sit ? (o.sitY ?? .45) - .45 : 0) : o.bike ? .59 : o.sit ? (o.sitY ?? .45) : 0; c.root.position.z = o.bike ? -.2 : 0;
   if (carry.box || o.bike || o.voi) {
     // arms forward: to the box, the handlebars or the scooter stem
     const down = carry.box ? -.15 : o.bike ? -.55 : -.7;
@@ -3232,13 +3286,15 @@ function frame(now) {
   if (window.__cine) { const c = window.__cine; camera.position.set(c.p[0], c.p[2], -c.p[1]); camera.lookAt(c.l[0], c.l[2], -c.l[1]); if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); } player.visible = false; } // intro drone camera
   { const sx = window.__cine ? window.__cine.l[0] : pos.x, sy = window.__cine ? window.__cine.l[1] : pos.y, sh = window.__cine ? hAt(sx, sy) : pY;
     PERF.snapSun(sun, SUN_DIR, V3.set(sx, sh, -sy)); }
-  sky.position.copy(camera.position); LOOK.U.time.value = performance.now() / 1000 % 3600;
+  sky.position.copy(camera.position); LOOK.U.time.value = performance.now() / 1000 % 3600; TREES.setWind(LOOK.U.time.value);
   clock.t = (clock.t + dt * clock.speed) % 24;
   if ((todT += dt) > 1) { todT = 0; applyTime(); window.__hud.label(); }
   window.__walkers(dt, pos.x, pos.y); window.__birds(dt, pos.x, pos.y, now); window.__boats(dt, now / 1000); window.__buses(dt, pos.x, pos.y); window.__traffic(dt, pos.x, pos.y, now / 1000, window.__busList); if (window.__mwTraffic) window.__mwTraffic(dt); window.__lights(dt, now / 1000); window.__busUI(dt); window.__carLOD(pos.x, pos.y); window.__people(dt, pos.x, pos.y, now / 1000); window.__rideUI(dt); window.__weather(dt, now / 1000); audioTick(dt);
   if (window.__run) window.__run.tick(dt, now / 1000);
+  if (window.__grass) window.__grass(camera.position.x, -camera.position.z, camera.position.y - hAt(camera.position.x, -camera.position.z) > 12);
   PERF.update(scene, camera, sun.target.position.x, sun.target.position.z); PERF.adapt(renderer, rawMs, resize);
-  renderer.render(scene, camera);
+  if (PERF.lite.on) { POST.P.ao = false; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = (frameN++ & 1) === 0; }
+  POST.render(renderer, scene, camera, isTouch || QUALITY === 'låg' || PERF.lite.on ? 0 : 4);
   if (window.__cineGrab) { const f = window.__cineGrab; window.__cineGrab = null; try { f(renderer.domElement); } catch (e) { } } // intro: copy the frame for a crossfade
   if ((signT += dt) > .15) { signT = 0; updateSign(); drawMini(); }
   requestAnimationFrame(frame);
@@ -3259,8 +3315,18 @@ window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, rid
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, pushOutOfVehicles, traffic, segHit, streetAt, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=38'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
-try { const ow = await import('./openworld.js?v=38'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+try { const mod = await import('./missions.js?v=60'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const ow = await import('./openworld.js?v=60'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+{ // blades of grass near the camera, where the painted ground is lawn
+  let gd = null, gs = ''; const c = groundCanvas, L = [0, 0, 0], roadHit = (x, y) => (CARG.get(Math.floor(x / CARC) + ',' + Math.floor(y / CARC)) || []).some(s => { const ex = s[2] - s[0], ey = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * ex + (y - s[1]) * ey) / (ex * ex + ey * ey || 1))); return Math.hypot(x - s[0] - ex * t, y - s[1] - ey * t) < s[4] + .2; });
+  const lawnAt = (x, y) => { const px = Math.floor((x - W0) * GS), py = Math.floor((N1 - y) * GS); if (px < 2 || py < 2 || px >= c.width - 2 || py >= c.height - 2) return null; const o = (py * c.width + px) * 4, r = gd[o], g = gd[o + 1], b = gd[o + 2]; if (g - Math.max(r, b) < (season.s === 'host' ? 4 : 16) || g - b < 30) return null; if (roadHit(x, y) || pathNear(x, y)) return null; const f = v => Math.pow(v / 255, 2.2); L[0] = f(r) * .60; L[1] = f(g) * .54; L[2] = f(b) * .42; if (season.s === 'host') { L[0] *= 1.35; L[1] *= 1.3; } return L; };
+  const PG = new Map(); for (const r of D.roads) if (r.k !== 0) { const p = P(r.p); for (let i = 0; i < p.length - 1; i++) { const a = p[i], b = p[i + 1], w = r.w / 2, s = [a[0], a[1], b[0], b[1], w]; for (let gx = Math.floor((Math.min(a[0], b[0]) - w) / 16); gx <= Math.floor((Math.max(a[0], b[0]) + w) / 16); gx++) for (let gy = Math.floor((Math.min(a[1], b[1]) - w) / 16); gy <= Math.floor((Math.max(a[1], b[1]) + w) / 16); gy++) { const k = gx + ',' + gy; (PG.get(k) || PG.set(k, []).get(k)).push(s); } } }
+  const pathNear = (x, y) => (PG.get(Math.floor(x / 16) + ',' + Math.floor(y / 16)) || []).some(s => { const ex = s[2] - s[0], ey = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * ex + (y - s[1]) * ey) / (ex * ex + ey * ey || 1))); return Math.hypot(x - s[0] - ex * t, y - s[1] - ey * t) < s[4] + .1; });
+  const field = QUALITY === 'låg' ? null : TREES.grassField(scene, hAt, lawnAt, isTouch ? 3000 : 9000, isTouch ? 14 : 21);
+  window.__grass = (x, y, high) => { if (!field) return; const k = season.s + (GMASK.grass ? 1 : 0); if (gs !== k) { gs = k; try { gd = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; } catch (e) { gd = null; } } if (gd) field(x, y, season.s, high); };
+  const plain = new Set(), base0 = THREE.Material.prototype.onBeforeCompile; scene.traverse(o => { const m = o.material; for (const q of Array.isArray(m) ? m : [m]) if (q && q.isMeshLambertMaterial && !plain.has(q) && q.onBeforeCompile === base0 && !q.map && !q.transparent && !q.userData.nodetail) { plain.add(q); LOOK.detail(q); } });
+}
+await roomsReady;
 PERF.finalize(scene); PERF.startAdapt(renderer); await PERF.warm(renderer, scene, camera); window.__perf = PERF;
 go.disabled = false; go.textContent = '🚶 Fri promenad';
 go.focus();

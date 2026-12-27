@@ -69,7 +69,7 @@ export function playIntro(K, done) {
   hidden.forEach(([e]) => e.style.visibility = 'hidden');
   const saved = { t: clock.t, speed: clock.speed, fogN: scene.fog.near, fogF: scene.fog.far, far: camera.far };
   const ss = window.__sun ? window.__sun.ss : 19; clock.t = ss - .55; clock.speed = 0; K.applyTime && K.applyTime();
-  scene.fog.near = 500; scene.fog.far = 2400; camera.far = 4000; camera.updateProjectionMatrix();
+  scene.fog.near = 500; scene.fog.far = 4600; camera.far = 7000; camera.updateProjectionMatrix();
   const portrait = () => innerWidth < innerHeight;
 
   // ---- sound: a low pad, a swell into the title and an impact when it lands

@@ -17,6 +17,7 @@ async def main():
         await pg.evaluate("localStorage.setItem('khr_intro','true')")
         await pg.evaluate("document.getElementById('go').click()"); await pg.wait_for_timeout(800)
         await pg.evaluate("document.querySelectorAll('#menuext button, #card button').forEach(b=>{ if(/Fri promenad/.test(b.textContent)) b.click(); })"); await pg.wait_for_timeout(2500)
+        if err: print('errors', err[:3]); await b.close(); srv.terminate(); return
         await pg.evaluate("__k.setTime(13); document.body.classList.add('owphoto')")
         for v in V:
             if len(v) > 4 and v[4]: await pg.evaluate(f"window.__ctx.setSeason('{v[4]}')"); await pg.wait_for_timeout(800)

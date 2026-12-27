@@ -34,9 +34,9 @@ class Pack {
   constructor(m) {
     this.m = m; const N = this.N = m.count, g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
     this.gr = g.boundingSphere.radius + g.boundingSphere.center.length(); this.M = m.instanceMatrix.array.slice(0, N * 16); this.C = m.instanceColor ? m.instanceColor.array.slice(0, N * 3) : null;
-    this.dyn = false; this.dirty = true; this.last = '';
+    this.dyn = false; this.dirty = true; this.last = ''; this.R = m.userData.r; this.cx = 1e9; this.cz = 1e9;
     // how far away it is worth drawing: about two pixels tall
-    let s = 0; for (let i = 0; i < Math.min(N, 60); i++) s = Math.max(s, this.scale(i)); this.lim = m.userData.lim || this.gr * (s || 1) * 380 + 70;
+    let s = 0; for (let i = 0; i < Math.min(N, 60); i++) s = Math.max(s, this.scale(i)); const tri = (g.index ? g.index.count : g.attributes.position.count) / 3; this.lim = this.R ? this.R[1] : m.userData.lim || Math.min(this.gr * (s || 1) * 380 + 70, tri > 400 ? 260 : tri > 120 ? 380 : 1200);
     m.setMatrixAt = (i, q) => { const o = i * 16, M = this.M, e = q.elements; if (!this.dyn && e[0] * e[0] + e[2] * e[2] > 0 && (Math.abs(e[12] - this.X[i * 2]) > .5 || Math.abs(e[14] - this.X[i * 2 + 1]) > .5)) this.dyn = true; for (let k = 0; k < 16; k++) M[o + k] = e[k]; this.dirty = true; };
     m.getMatrixAt = (i, q) => { q.fromArray(this.M, i * 16); };
     m.setColorAt = (i, c) => { if (!this.C) { this.C = new Float32Array(N * 3).fill(1); } if (!m.instanceColor) { m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3).fill(1), 3); m.material.needsUpdate = true; } this.C[i * 3] = c.r; this.C[i * 3 + 1] = c.g; this.C[i * 3 + 2] = c.b; this.dirty = true; };
@@ -53,7 +53,8 @@ class Pack {
     if (this.dyn) { const M = this.M; for (let i = 0; i < this.N; i++) { const o = i * 16; if (M[o] === 0 && M[o + 5] === 0) continue; S.center.set(M[o + 12], M[o + 13], M[o + 14]); S.radius = this.gr * 1.3; const d = Math.hypot(S.center.x - cx, S.center.z - cz); if (d > lim || !(fr.intersectsSphere(S) || (m.castShadow && Math.hypot(S.center.x - px, S.center.z - pz) < 60))) continue; n = this.put(i, n); } }
     else { let key = ''; const vis = [];
       for (let k = 0; k < this.tiles.length; k++) { const t = this.tiles[k], c = t.s.center; if (Math.hypot(c.x - cx, c.z - cz) - t.s.radius > lim) continue; if (!fr.intersectsSphere(t.s) && !(m.castShadow && Math.hypot(c.x - px, c.z - pz) - t.s.radius < NEAR)) continue; vis.push(t); key += k + ','; }
-      if (!this.dirty && key === this.last) return; this.last = key; for (const t of vis) for (const i of t.L) n = this.put(i, n); }
+      if (this.R) { if (!this.dirty && key === this.last && Math.hypot(cx - this.cx, cz - this.cz) < 2.5) return; this.last = key; this.cx = cx; this.cz = cz; const a = this.R[0] ** 2, b = this.R[1] ** 2; for (const t of vis) for (const i of t.L) { const d = (this.X[i * 2] - cx) ** 2 + (this.X[i * 2 + 1] - cz) ** 2; if (d >= a && d < b) n = this.put(i, n); } }
+      else { if (!this.dirty && key === this.last) return; this.last = key; for (const t of vis) for (const i of t.L) n = this.put(i, n); } }
     this.dirty = false; m.count = n; if (!n) return;
     const a = m.instanceMatrix; a.clearUpdateRanges(); a.addUpdateRange(0, n * 16); a.needsUpdate = true; if (this.C) { const b = m.instanceColor; b.clearUpdateRanges(); b.addUpdateRange(0, n * 3); b.needsUpdate = true; }
   }
@@ -62,12 +63,12 @@ const S = new THREE.Sphere(), F = new THREE.Frustum(), PV = new THREE.Matrix4();
 
 export function finalize(scene) {
   const big = [], inst = [];
-  for (const o of scene.children) { if (o.isInstancedMesh) { if (o.count >= 24) inst.push(o); } else if (o.isMesh && !Array.isArray(o.material) && !o.isSkinnedMesh && !o.material.isShaderMaterial) { const g = o.geometry, n = (g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0) / 3; if (n < 1500 || Object.keys(g.morphAttributes).length || g.drawRange.count !== Infinity) continue; g.computeBoundingSphere(); if (g.boundingSphere.radius > 350 && o.position.lengthSq() === 0 && o.rotation.x === 0 && !o.children.length) big.push(o); } }
+  for (const o of scene.children) { if (o.isInstancedMesh) { if ((o.count >= 24 || o.userData.r) && !o.userData.live) inst.push(o); } else if (o.isMesh && !Array.isArray(o.material) && !o.isSkinnedMesh && !o.material.isShaderMaterial) { const g = o.geometry, n = (g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0) / 3; if (n < 1500 || Object.keys(g.morphAttributes).length || g.drawRange.count !== Infinity) continue; g.computeBoundingSphere(); if (g.boundingSphere.radius > 350 && o.position.lengthSq() === 0 && o.rotation.x === 0 && !o.children.length) big.push(o); } }
   big.forEach(splitMesh); inst.forEach(m => packs.push(new Pack(m))); ready = true;
 }
 export function update(scene, camera, px, pz) {
   if (!ready) return; camera.updateMatrixWorld(); PV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); F.setFromProjectionMatrix(PV);
-  const e = camera.matrixWorld.elements, far = scene.fog ? scene.fog.far + 60 : camera.far; for (const p of packs) p.update(F, e[12], e[14], px, pz, far);
+  const e = camera.matrixWorld.elements, high = e[13] > 90 ? 2400 : 950; for (const p of packs) p.update(F, e[12], e[14], px, pz, p.R ? 6000 : high);
 }
 
 // while the start screen is up: build every shader and send every tile to the graphics card, so nothing has to wait mid-walk
@@ -83,10 +84,11 @@ export async function warm(renderer, scene, camera) {
 
 // ---------- steady frame rate: if the machine can't keep up, the picture gets slightly softer instead of jerky
 let cap = 1.5, ratio = 1.5, acc = 0, nf = 0, hold = 4, ups = 0;
+export const lite = { on: false }; let slow = 0; // on machines that still struggle at the softest picture: no edge smoothing or contact shade, shadows every other frame
 export function startAdapt(renderer) { cap = ratio = renderer.getPixelRatio(); }
 export function adapt(renderer, ms, resize) {
   if (ms > 250 || document.hidden) { acc = nf = 0; return; } acc += ms; nf++; if (acc < 1200) return;
-  const avg = acc / nf; acc = nf = 0; if (hold > 0) { hold--; return; }
+  const avg = acc / nf; acc = nf = 0; if (hold > 0) { hold--; return; } if (ratio <= .86 && avg > 26) { if (++slow >= 2) lite.on = true; } else slow = 0;
   let r = ratio; if (avg > 21) r = Math.max(.7, ratio * (avg > 32 ? .78 : .88)); else if (avg < 14.5 && ratio < cap && ups < 3) { r = Math.min(cap, ratio * 1.1); ups++; }
   if (Math.abs(r - ratio) > .01) { ratio = r; renderer.setPixelRatio(r); resize(); hold = 2; }
 }
