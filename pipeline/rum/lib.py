@@ -258,7 +258,7 @@ class Scene:
         elif kind=='mirror': pr(col,.02,1)
         elif kind=='bulb': # bulb_<strength>_<group>
             p=mn.split('_');e=pr(col,.35);K.new(col,e.inputs['Emission Color']);ei=e.inputs['Emission Strength'];ei.default_value=float(p[1]);s.emis.append((ei,float(p[1]),p[2] if len(p)>2 else 'a'))
-        elif kind=='img': pr(img(mn.split(':',1)[1],ext='EXTEND').outputs[0],.6,spec=.2)
+        elif kind in('img','back'): pr(img(mn.split(':',1)[1],ext='EXTEND').outputs[0],.6,spec=.2)
         elif kind=='imgx': pr(img(mn.split(':',1)[1]).outputs[0],.75,spec=.2) # repeating (wallpaper)
         elif kind.startswith('screen'):
             g=mn.split(':');i=img(g[2],ext='EXTEND');q=pr(i.outputs[0],.15);K.new(i.outputs[0],q.inputs['Emission Color']);q.inputs['Emission Strength'].default_value=float(g[1]);s.emis.append((q.inputs['Emission Strength'],float(g[1]),'screen'))

@@ -48,7 +48,7 @@ export function makeCar(name, extra, low) {
     // underbody and wheel housings
     body.add(new THREE.BoxGeometry(W - .42, .42, L - .5).translate(0, .33, 0), '#050506', [1, 0, 0]); for (const z of wx) for (const x of [-1, 1]) body.add(new THREE.CylinderGeometry(wr * .97, wr * .97, .16, 10).rotateZ(Math.PI / 2).translate(x * (hw - .13), wr, z), '#050506', [1, 0, 0]); // in the painted part, because that is the one that throws the shadow
     for (const z of wx) for (const x of [-1, 1]) {
-      const X = x * (hw - .105); { const hg = new THREE.CylinderGeometry(wr + .05, wr + .05, .34, 18, 1, true).rotateZ(Math.PI / 2).translate(x * (hw - .22), wr, z), pa = hg.attributes.position; for (let i = 0; i < pa.count; i++) pa.setY(i, Math.max(wr * .7, pa.getY(i))); det.add(hg, '#060607', [1, 0, 0]); }
+      const X = x * (hw - .105); { const hg = new THREE.CylinderGeometry(wr + .078, wr + .078, .34, 18, 1, true).rotateZ(Math.PI / 2).translate(x * (hw - .22), wr, z), pa = hg.attributes.position; for (let i = 0; i < pa.count; i++) pa.setY(i, Math.max(wr * .7, pa.getY(i))); det.add(hg, '#060607', [1, 0, 0]); }
       const pr = [[wr * .66, .095], [wr * .9, .108], [wr * .985, .085], [wr, .05], [wr, -.05], [wr * .985, -.085], [wr * .8, -.1]]; det.add(new THREE.LatheGeometry(pr.map(q => new THREE.Vector2(q[0], q[1])), 26).rotateZ(-x * Math.PI / 2).translate(X, wr, z), '#17181a', [.88, 0, 0]);
       det.add(new THREE.CylinderGeometry(wr * .67, wr * .67, .02, 22).rotateZ(Math.PI / 2).translate(X + x * .02, wr, z), '#1c1e20', [.6, .5, 0]);
       det.add(new THREE.TorusGeometry(wr * .665, .013, 6, 26).rotateY(Math.PI / 2).translate(X + x * .092, wr, z), '#b8bdc2', [.25, .9, 0]);

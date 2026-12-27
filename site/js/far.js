@@ -1,7 +1,7 @@
 // What you see across the water: Södermalm, Långholmen, Essingen, Vasastan, city and Gamla stan, from the laser scan (far.json),
 // and flat stand-ins for trees that are far away, drawn once from the real tree models.
 import * as THREE from 'three';
-import * as LOOK from './look.js?v=60';
+import * as LOOK from './look.js?v=61';
 const raw = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
 const lin = c => { const v = c / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
 export const loadFar = async () => { try { return await (await fetch('far.json')).json(); } catch (e) { console.warn('far', e); return null; } };
@@ -30,13 +30,13 @@ export function build(J, scene, ST, SEASON) {
   const mesh = (o, mat, bright = 1.0) => { const P = new Int16Array(raw(o.p)), T = new Uint32Array(raw(o.t)), n = P.length / 3, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = P[i * 3] * q; p[i * 3 + 1] = P[i * 3 + 2] * q; p[i * 3 + 2] = -P[i * 3 + 1] * q; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); if (o.c) { const c = new Uint8Array(raw(o.c)), f = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) f[i] = Math.min(1, lin(c[i]) * bright); g.setAttribute('color', new THREE.BufferAttribute(f, 3)); } g.setIndex(new THREE.BufferAttribute(T, 1)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.receiveShadow = false; scene.add(m); return m; };
   const snowy = m => { m.onBeforeCompile = s => { s.uniforms.uW = LOOK.U.winter; s.vertexShader = 'varying float vNy;\n' + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvNy = objectNormal.y;'); s.fragmentShader = 'uniform float uW; varying float vNy;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .95), uW * .9 * smoothstep(.35, .7, abs(vNy)));'); }; m.customProgramCacheKey = () => 'farsnow'; return m; };
-  const gm = snowy(new THREE.MeshLambertMaterial({ vertexColors: true })); J.ground.forEach(g => mesh(g, gm, 1.9));
-  mesh(J.roof, snowy(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), 1.55);
+  const gm = snowy(new THREE.MeshLambertMaterial({ vertexColors: true })); J.ground.forEach(g => mesh(g, gm, 1.15));
+  mesh(J.roof, snowy(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), 1.35);
   mesh(J.bridge, new THREE.MeshLambertMaterial({ color: 0x8d8b86, side: THREE.DoubleSide }));
   { // walls with windows drawn in the shader
     const Q = new Int16Array(raw(J.wall.q)), C = new Uint8Array(raw(J.wall.c)), K = new Uint8Array(raw(J.wall.k)), n = Q.length / 7, p = new Float32Array(n * 12), nn = new Float32Array(n * 12), c = new Float32Array(n * 12), w = new Float32Array(n * 16), ix = new Uint32Array(n * 6);
     let run = 0; for (let i = 0; i < n; i++) { const a = Array.from(Q.subarray(i * 7, i * 7 + 7), v => v * q), L = Math.hypot(a[2] - a[0], a[3] - a[1]) || 1, nx = (a[3] - a[1]) / L, ny = -(a[2] - a[0]) / L; if (i && (Q[i * 7] !== Q[i * 7 - 5] || Q[i * 7 + 1] !== Q[i * 7 - 4])) run = 0;
-      const top = Math.max(a[5], a[6]); [[a[0], a[4], a[1], run], [a[2], a[4], a[3], run + L], [a[2], a[6], a[3], run + L], [a[0], a[5], a[1], run]].forEach((v, k) => { const o = i * 12 + k * 3; p[o] = v[0]; p[o + 1] = v[1]; p[o + 2] = -v[2]; nn[o] = nx; nn[o + 1] = 0; nn[o + 2] = -ny; c[o] = lin(C[i * 3]); c[o + 1] = lin(C[i * 3 + 1]); c[o + 2] = lin(C[i * 3 + 2]); const d = i * 16 + k * 4; w[d] = v[3]; w[d + 1] = top - v[1]; w[d + 2] = K[i]; w[d + 3] = v[1] - a[4]; });
+      const top = Math.max(a[5], a[6]); [[a[0], a[4], a[1], run], [a[2], a[4], a[3], run + L], [a[2], a[6], a[3], run + L], [a[0], a[5], a[1], run]].forEach((v, k) => { const o = i * 12 + k * 3; p[o] = v[0]; p[o + 1] = v[1]; p[o + 2] = -v[2]; nn[o] = nx; nn[o + 1] = 0; nn[o + 2] = -ny; { const r = lin(C[i * 3]), g = lin(C[i * 3 + 1]), b = lin(C[i * 3 + 2]), l = (r + g + b) / 3; c[o] = (r * .62 + l * .38) * .88; c[o + 1] = (g * .62 + l * .38) * .88; c[o + 2] = (b * .62 + l * .38) * .88; } const d = i * 16 + k * 4; w[d] = v[3]; w[d + 1] = top - v[1]; w[d + 2] = K[i]; w[d + 3] = v[1] - a[4]; });
       run += L; ix.set([0, 1, 2, 0, 2, 3].map(v => v + i * 4), i * 6); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('aW', new THREE.BufferAttribute(w, 4)); g.setIndex(new THREE.BufferAttribute(ix, 1));
     const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });

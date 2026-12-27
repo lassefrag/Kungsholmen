@@ -1,15 +1,15 @@
 // Kungsholmen: the world (city, people, traffic, buses, time of day, seasons, input, camera).
 // Loaded by index.html; the party run lives in missions.js, characters in characters.js, music in music.js.
 import * as THREE from 'three';
-import * as LOOK from './look.js?v=60';
-import * as POST from './post.js?v=60';
-import { initCrowd } from './crowd.js?v=60';
-import * as FAR from './far.js?v=60';
-import * as CARS from './cars.js?v=60';
-import * as TREES from './trees.js?v=60';
-import * as PERF from './perf.js?v=60';
+import * as LOOK from './look.js?v=61';
+import * as POST from './post.js?v=61';
+import { initCrowd } from './crowd.js?v=61';
+import * as FAR from './far.js?v=61';
+import * as CARS from './cars.js?v=61';
+import * as TREES from './trees.js?v=61';
+import * as PERF from './perf.js?v=61';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initPeople } from './people.js?v=60';
+import { initPeople } from './people.js?v=61';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -90,7 +90,8 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPrefer
 const QUALITY = (() => { try { return (JSON.parse(localStorage.getItem('khr_settings') || '{}').quality) || 'mellan'; } catch (e) { return 'mellan'; } })();
 renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY === 'låg' ? 1 : QUALITY === 'hög' ? 2 : 1.5));
 renderer.shadowMap.enabled = QUALITY !== 'låg'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-LOOK.tone(THREE); renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1.04;
+LOOK.tone(THREE); { const k = 'lights_lambert_pars_fragment', a = THREE.ShaderChunk[k]; THREE.ShaderChunk[k] = a.replace('vec3 irradiance = dotNL * directLight.color;', 'vec3 irradiance = dotNL * smoothstep( .0, .22, dotNL ) * directLight.color;'); if (a === THREE.ShaderChunk[k]) console.warn('lambert chunk'); } // light that only grazes a wall fades out, so its shadow edges don't crawl
+ renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1.04;
 const maxTex = renderer.capabilities.maxTextureSize, aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 const scene = new THREE.Scene();
 const SKY_H = col(GOLD ? '#ffd6b3' : TS ? '#dff1f4' : '#cfe4ef'), SKY_Z = col(GOLD ? '#86a9d3' : TS ? '#8fcbe8' : '#7fb3d6');
@@ -106,7 +107,7 @@ const sun = new THREE.DirectionalLight(GOLD ? 0xffc48a : TS ? 0xfff6e6 : 0xfff1d
 sun.shadow.intensity = 1;
 sun.castShadow = true; sun.shadow.mapSize.set(isTouch ? 1024 : 2048, isTouch ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -90, right: 90, top: 90, bottom: -90, near: 1, far: 450 });
-sun.shadow.bias = -0.0009; sun.shadow.normalBias = 0.16; sun.shadow.radius = 1.6;
+sun.shadow.bias = -0.0012; sun.shadow.normalBias = 0.2; sun.shadow.radius = 1.6;
 const SUN_DIR = (GOLD ? new THREE.Vector3(-0.85, 0.33, 0.25) : new THREE.Vector3(-0.55, 0.62, 0.55)).normalize();
 scene.add(sun, sun.target);
 
@@ -163,7 +164,7 @@ const GROUND_PAL = {
 const groundCanvas = document.createElement('canvas'); groundCanvas.width = Math.ceil((W1 - W0) * GS); groundCanvas.height = Math.ceil((N1 - N0) * GS);
 const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = aniso;
 const GMASK = {}; // aerial-photo ground cover masks, loaded after the first paint
-if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=60'; } }
+if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=61'; } }
 function drawGround() {
   const c = groundCanvas, x = c.getContext('2d'), pal = GROUND_PAL[season.s];
   x.clearRect(0, 0, c.width, c.height);
@@ -187,7 +188,7 @@ function drawGround() {
     x.beginPath(); for (const a of D.areas) if (a.c === 'park') polyPath(a); x.clip('evenodd');
     x.globalAlpha = .9; x.drawImage(tint(GMASK.hard, pal.gravel), dx, dy, dw, dh); x.restore();
     // grass everywhere it was seen (the asphalt drawn next covers any that strays onto streets)
-    x.save(); x.globalAlpha = .95; x.drawImage(tint(GMASK.grass, pal.park), dx, dy, dw, dh); x.restore();
+    x.save(); x.beginPath(); shore.forEach((p, i) => i ? x.lineTo(tx(p), ty(p)) : x.moveTo(tx(p), ty(p))); x.closePath(); x.clip(); x.globalAlpha = .95; x.drawImage(tint(GMASK.grass, pal.park), dx, dy, dw, dh); x.restore();
   }
   for (const q of D.sites || []) { const r = P(q.p); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; r.forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
     const snow = season.s === 'vinter'; x.save(); x.beginPath(); r.forEach((p, i) => i ? x.lineTo(tx(p), ty(p)) : x.moveTo(tx(p), ty(p))); x.closePath(); x.fillStyle = snow ? '#dcd8d0' : '#bba98c'; x.fill(); x.clip();
@@ -3313,10 +3314,10 @@ go.addEventListener('click', () => enterWorld());
 // the party run lives in its own module; it gets the pieces of the world it needs
 window.__ctx = { THREE, scene, camera, renderer, D, BUS, pos, player, parts, ride, keys, hAt, findFree, teleport, col, merged, instanced, hash, nearestRoad, lanePath, cumOf, pathAt, audio, startAudio, step, clock, near, grid, gridAdd, edges, inBuildingQ, BRIDGES, CAR_TYPES, carBodyMat, carDetMat,
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
-  getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
+  getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, getPitch: () => pitch, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, pushOutOfVehicles, traffic, segHit, streetAt, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=60'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
-try { const ow = await import('./openworld.js?v=60'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+try { const mod = await import('./missions.js?v=61'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const ow = await import('./openworld.js?v=61'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
 { // blades of grass near the camera, where the painted ground is lawn
   let gd = null, gs = ''; const c = groundCanvas, L = [0, 0, 0], roadHit = (x, y) => (CARG.get(Math.floor(x / CARC) + ',' + Math.floor(y / CARC)) || []).some(s => { const ex = s[2] - s[0], ey = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * ex + (y - s[1]) * ey) / (ex * ex + ey * ey || 1))); return Math.hypot(x - s[0] - ex * t, y - s[1] - ey * t) < s[4] + .2; });
   const lawnAt = (x, y) => { const px = Math.floor((x - W0) * GS), py = Math.floor((N1 - y) * GS); if (px < 2 || py < 2 || px >= c.width - 2 || py >= c.height - 2) return null; const o = (py * c.width + px) * 4, r = gd[o], g = gd[o + 1], b = gd[o + 2]; if (g - Math.max(r, b) < (season.s === 'host' ? 4 : 16) || g - b < 30) return null; if (roadHit(x, y) || pathNear(x, y)) return null; const f = v => Math.pow(v / 255, 2.2); L[0] = f(r) * .60; L[1] = f(g) * .54; L[2] = f(b) * .42; if (season.s === 'host') { L[0] *= 1.35; L[1] *= 1.3; } return L; };

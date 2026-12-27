@@ -68,6 +68,9 @@ for i,sl in enumerate(obj):
             for x,y in pts:
                 w=q[max(0,int(y)-3):int(y)+4,max(0,int(x)-3):int(x)+4]; mm=sub[max(0,int(y)-3):int(y)+4,max(0,int(x)-3):int(x)+4]; ez.append(np.percentile(w[mm],25) if mm.any() else np.median(q[sub]))
             ez=np.array(ez)
+            for qi,(x,y) in enumerate(pts): # an eave never sits far below the roof right behind it, or the whole house turns into a tent
+                w=q[max(0,int(y)-8):int(y)+9,max(0,int(x)-8):int(x)+9]; mm=sub[max(0,int(y)-8):int(y)+9,max(0,int(x)-8):int(x)+9]
+                if mm.any(): ez[qi]=max(ez[qi],np.percentile(w[mm],60)-3.8)
             x0,y0,x1,y1=p.bounds; gx,gy=np.meshgrid(np.arange(x0+stepx/2,x1,stepx),np.arange(y0+stepx/2,y1,stepx)); gx=gx.ravel();gy=gy.ravel()
             pin=p.buffer(-min(3,stepx*.45)); keep=contains_xy(pin,gx,gy) if len(gx) and not pin.is_empty else np.zeros(len(gx),bool); gx,gy=gx[keep],gy[keep]
             iz=zAt(sm,gx+ox,gy+oy) if len(gx) else np.zeros(0)
@@ -99,7 +102,7 @@ for rad,zone in ((7,near),(11,(~near)&(dist<1300)),(17,dist>=1300)):
 print('trees',len(trees))
 # ---- ground: two rings of grid
 grounds=[]
-gm=ni.gaussian_filter(dtm,1.5); gm=np.where(water,-2.2,gm)
+gm=ni.gaussian_filter(dtm,1.5); gm=np.where(water,-2.2,np.maximum(gm,1.6))
 WZ=.8
 lawn=(exg>16)
 for st_,lo,hi in ((9,0,300),(22,280,4000)):
@@ -110,7 +113,8 @@ for st_,lo,hi in ((9,0,300),(22,280,4000)):
     colr=ni.uniform_filter(rgb,(st_,st_,0))[np.ix_(q,q)][r,c]; a,b=np.where(cell); t=np.r_[np.c_[ids[a,b],ids[a+1,b],ids[a,b+1]],np.c_[ids[a,b+1],ids[a+1,b],ids[a+1,b+1]]]
     grounds.append((np.c_[gx,gy,z_],colr,t)); print('ground',st_,len(r),len(t))
 # ---- bridges
-bd=bridge&~IM; bl,k=ni.label(ni.binary_closing(bd,iterations=2)); decks=[]
+_e,_n=game_to_sweref(np.array([675-.389*15,675+.389*150]),np.array([485-.921*15,485+.921*150])); from shapely.geometry import LineString
+bd=bridge&~IM&~features.rasterize([(LineString(np.c_[_e-X0,Y1-_n]).buffer(21),1)],(N,N)).astype(bool); bl,k=ni.label(ni.binary_closing(bd,iterations=2)); decks=[]
 bs=np.bincount(bl.ravel())
 for i,sl in enumerate(ni.find_objects(bl)):
     if bs[i+1]<150 or not (visf[sl]&(bl[sl]==i+1)).any(): continue

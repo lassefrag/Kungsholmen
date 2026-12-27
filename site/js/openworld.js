@@ -164,6 +164,28 @@ export async function init(K) {
   const FH = 40, ROOMS = {}, ROOM_AT = { cafe: [3200, 2000], wilmer: [3260, 2000], bakery: [3320, 2000], super: [3400, 2000] };
   const vmat = new THREE.MeshLambertMaterial({ vertexColors: true }), glowMat = new THREE.MeshBasicMaterial({ vertexColors: true }), glassMat = new THREE.MeshLambertMaterial({ color: 0xd8eef2, transparent: true, opacity: .32, depthWrite: false });
   const C = c => () => col(c);
+  // the shops you can walk into: rooms built in 3D beforehand with their light baked in, fetched when you come near a door
+  const WALK = {}, oldLooks = {}; let building = null;
+  const raw = q => { const b = atob(q), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
+  function loadWalk(kind) {
+    if (WALK[kind]) return WALK[kind].p; const W = WALK[kind] = { ready: false };
+    W.p = (async () => {
+      const [J, tex] = await Promise.all([fetch(`assets/walk/${kind}.json`).then(r => r.json()), new THREE.TextureLoader().loadAsync(`assets/walk/${kind}.jpg`)]);
+      tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }), g = new THREE.Group(), [ox, oy] = ROOM_AT[kind]; g.position.set(ox, FH + .1, -oy);
+      for (const [nm, m] of Object.entries(J.meshes)) { if (!m || !m.p) continue; const P = new Int16Array(raw(m.p)), ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(P, v => v * .002), 3)); ge.setIndex(new THREE.BufferAttribute(new Uint32Array(raw(m.i)), 1));
+        let mt = mat; if (nm === 'glass') { mt = new THREE.MeshBasicMaterial({ color: 0xdfeceb, transparent: true, opacity: .14, depthWrite: false, side: THREE.DoubleSide }); } else ge.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(raw(m.uv)), 2, true));
+        const o = new THREE.Mesh(ge, mt); o.name = nm; if (nm === 'glass') o.renderOrder = 2; g.add(o); W[nm] = o; }
+      g.visible = false; scene.add(g); W.g = g; W.ready = true; return W;
+    })().catch(e => { console.warn('walk', kind, e); W.failed = true; return null; });
+    return W.p;
+  }
+  const blobT = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(.5, 'rgba(0,0,0,.28)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+  const blob = () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(.95, .95).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: blobT, transparent: true, depthWrite: false })); m.renderOrder = 1; m.visible = false; scene.add(m); return m; };
+  const myBlob = blob();
+  function showWalk(R, on) { // swap the simple room for the real one
+    const W = WALK[R.kind]; if (!W || !W.ready) return false; W.g.visible = on; (oldLooks[R.kind] || []).forEach(o => o.visible = false); myBlob.visible = on;
+    if (on && !R.blobs) R.blobs = R.npcs.map(n => { const b = blob(); b.visible = true; b.position.set(n.g.position.x, FH + .113, n.g.position.z); return b; }); return true;
+  }
   function builder(ox, oy) {
     const parts = [], glow = [], glass = [];
     const B = {
@@ -177,7 +199,7 @@ export async function init(K) {
         const m = new THREE.Mesh(K.merged(parts), vmat); m.castShadow = m.receiveShadow = true; g.add(m);
         if (glow.length) g.add(new THREE.Mesh(K.merged(glow), glowMat));
         if (glass.length) { const gm = new THREE.Mesh(K.merged(glass), glassMat); gm.renderOrder = 2; g.add(gm); }
-        scene.add(g); return g;
+        scene.add(g); if (building) (oldLooks[building] = oldLooks[building] || []).push(g); return g;
       },
     };
     return B;
@@ -214,7 +236,7 @@ export async function init(K) {
     for (const [gg, cf] of parts) B.parts.push([gg.rotateY(Math.PI - a).translate(x, 0, -y), cf]);
     const ax = Math.abs(Math.sin(a)) > .5; B.solid(x, y, ax ? .85 : w, ax ? w : .85);
     const fx = Math.sin(a), fy = Math.cos(a), seats = [];
-    for (let i = 0; i < Math.max(1, Math.round(w / .8) - (w > 1.7 ? 1 : 0)); i++) { const o = (i - (Math.max(1, Math.round(w / .8) - (w > 1.7 ? 1 : 0)) - 1) / 2) * .75; seats.push({ x: x + fy * o + fx * .1, y: y - fx * o + fy * .1, a, h: .5 }); }
+    for (let i = 0; i < Math.max(1, Math.round(w / .8) - (w > 1.7 ? 1 : 0)); i++) { const o = (i - (Math.max(1, Math.round(w / .8) - (w > 1.7 ? 1 : 0)) - 1) / 2) * .75; seats.push({ x: x + fy * o + fx * .1, y: y - fx * o + fy * .1, a, h: .46 }); }
     return seats;
   };
   const plant = (B, x, y, s = 1) => { B.cyl(x, y, .2 * s, .15 * s, .4 * s, 0, '#b0653f', 10); for (let i = 0; i < 5; i++) B.ball(x + Math.cos(i * 1.3) * .14 * s, y + Math.sin(i * 1.3) * .14 * s, (.6 + (i % 3) * .2) * s, .22 * s, i % 2 ? '#4f7f45' : '#3f6d3a'); B.solid(x, y, .4 * s, .4 * s); };
@@ -256,7 +278,7 @@ export async function init(K) {
     const menu = W ? MENU_WILMER : MENU_CAFE;
     const g = B.finish();
     g.add(board(-w / 2 + 2.6, d / 2 - .12, 2.6, 1.0, 2.25, [W ? 'Wilmer' : 'Kafé', ...menu.slice(0, 5).map(m => [m[0].replace(/^\S+\s/, ''), m[1] + ' kr'])], W ? '#1f2a24' : '#2d332f'));
-    const baristaLook = W ? { fem: true, hair: 3, hairColour: '#5a3a26', top: '#2f3d35', trousers: '#2b2f36', shoes: '#3a3634', skin: '#e8b58e' } : { fem: false, hair: 1, hairColour: '#2b2522', top: '#8a6a4e', trousers: '#2b2f36', shoes: '#3a3634', skin: '#c98f68' };
+    const baristaLook = W ? { avatar: 'Female_Adult_09', fem: true, hair: 3, hairColour: '#5a3a26', top: '#2f3d35', trousers: '#2b2f36', shoes: '#3a3634', skin: '#e8b58e' } : { avatar: 'Male_Adult_05', fem: false, hair: 1, hairColour: '#2b2522', top: '#8a6a4e', trousers: '#2b2f36', shoes: '#3a3634', skin: '#c98f68' };
     extra.push(npc(baristaLook, ox - w / 2 + 2.6, oy + d / 2 - .65, Math.PI));
     spots.push({ x: -w / 2 + 2.6, y: d / 2 - 2.1, r: 1.6, text: '☕ Beställ (Space)', go: () => order(menu, W ? 'Wilmer' : 'kaféet') });
     const B2 = builder(ox, oy); // furniture in a second pass so the room above stays one mesh per material
@@ -277,12 +299,12 @@ export async function init(K) {
     } else {
       for (const [tx, ty] of [[1.5, 1.4], [2.9, -.6], [.2, -1.6], [-2.4, -1.6]]) { table(B2, tx, ty); seats.push(chair(B2, tx - .65, ty, Math.PI / 2), chair(B2, tx + .65, ty, -Math.PI / 2)); pendant(B2, tx, ty); }
       B2.box(w / 2 - .35, .5, .4, 3, .45, 0, '#8a6a4e'); B2.solid(w / 2 - .35, .5, .4, 3); // window bench
-      for (let i = 0; i < 3; i++) seats.push({ x: w / 2 - .55, y: -.4 + i * .9, a: -Math.PI / 2, h: .45 });
+      for (let i = 0; i < 3; i++) seats.push({ x: w / 2 - .45, y: -.4 + i * .9, a: -Math.PI / 2, h: .45 });
       plant(B2, -w / 2 + .5, -d / 2 + .6); plant(B2, w / 2 - .5, d / 2 - .5, 1.2);
     }
     B2.finish();
     // two guests who are already sitting
-    const guests = [{ fem: true, hair: 2, hairColour: '#c9a066', top: '#d98c9e', trousers: '#2b2f36', shoes: '#f4f4f2', skin: '#f3c7a2' }, { fem: false, hair: 0, hairColour: '#3b2a20', top: '#3d5a80', trousers: '#c9ab80', shoes: '#3a3634', skin: '#a8714a' }];
+    const guests = [{ avatar: W ? 'Female_Adult_15' : 'Female_Adult_04', fem: true, hair: 2, hairColour: '#c9a066', top: '#d98c9e', trousers: '#2b2f36', shoes: '#f4f4f2', skin: '#f3c7a2' }, { avatar: W ? 'Male_Adult_10' : 'Male_Adult_07', fem: false, hair: 0, hairColour: '#3b2a20', top: '#3d5a80', trousers: '#c9ab80', shoes: '#3a3634', skin: '#a8714a' }];
     const taken = [seats[seats.length - 2], seats[1]];
     taken.forEach((st, i) => { if (!st) return; st.busy = true; extra.push(npc(guests[i], ox + st.x, oy + st.y, st.a, { sit: true, sitY: st.h || .45 })); });
     return { kind, name: W ? 'Wilmer Kaffebar' : 'Kafé', ox, oy, w, d, spots, seats, npcs: extra };
@@ -300,7 +322,7 @@ export async function init(K) {
     const g = B.finish();
     const menu = MENU_BAKERY();
     g.add(board(1.8, d / 2 - .08, 2.2, .9, 2.4, ['Bageri', ...menu.slice(0, 4).map(m => [m[0].replace(/^\S+\s/, ''), m[1] + ' kr'])], '#6b4a35'));
-    const npcs = [npc({ fem: true, hair: 4, hairColour: '#c9a066', top: '#f4f1ea', trousers: '#2b2f36', shoes: '#f4f4f2', skin: '#f0b088' }, ox + .8, oy + d / 2 - .95, Math.PI)];
+    const npcs = [npc({ avatar: 'Female_Adult_13', fem: true, hair: 4, hairColour: '#c9a066', top: '#f4f1ea', trousers: '#2b2f36', shoes: '#f4f4f2', skin: '#f0b088' }, ox + .8, oy + d / 2 - .95, Math.PI)];
     return { kind: 'bakery', name: 'Bageriet', ox, oy, w, d, npcs, seats: [], spots: [{ x: .4, y: d / 2 - 2.4, r: 1.6, text: '🥐 Handla (Space)', go: () => order(MENU_BAKERY(), 'bageriet') }] };
   }
   function buildSuper() {
@@ -309,7 +331,7 @@ export async function init(K) {
     B.box(0, d / 2 - .1, w, .06, .5, 2.6, '#c8102e'); // red band along the back wall
     const spots = [], prod = ['#e63946', '#f1c40f', '#2a9d8f', '#3d5a80', '#f4a261', '#8bc28a', '#ffffff', '#6d597a'];
     const shelf = (x, y, len, name) => {
-      B.box(x, y, .9, len, 1.7, 0, '#d9dde1'); B.solid(x, y, .9, len);
+      B.box(x, y, .9, len, 1.7, 0, '#d9dde1'); B.solid(x, y - .12, .9, len + .28);
       for (let r = 0; r < 4; r++) for (let i = 0; i < Math.floor(len / .3); i++) for (const s of [-1, 1]) B.box(x + s * .5, y - len / 2 + .15 + i * .3, .12, .22, .22 + (i % 2) * .06, .15 + r * .42, prod[(i * 3 + r + (s > 0 ? 2 : 0)) % prod.length]);
       for (let r = 0; r < 4; r++) B.box(x, y, 1.02, len, .03, .12 + r * .42, '#b9bec4');
       for (const s of [-1, 1]) spots.push({ x: x + s * .95, y, r: 1.3, len, text: `🧺 ${name} (Space)`, go: () => pick(name) });
@@ -327,14 +349,14 @@ export async function init(K) {
     B.box(-w / 2 + .45, 2.5, .8, 4, 1.8, 0, '#d9dde1'); B.solid(-w / 2 + .45, 2.5, .8, 4);
     for (let i = 0; i < 12; i++) for (let r = 0; r < 3; r++) B.cyl(-w / 2 + .92, .7 + i * .3, .07, .07, .28, .2 + r * .55, prod[(i + r) % prod.length], 8);
     // checkouts by the door
-    for (const x of [2.2, 4.6]) { B.box(x, -d / 2 + 2, .8, 2.6, .85, 0, '#3a3f44'); B.box(x, -d / 2 + 2, .9, 2.7, .04, .85, '#c9ccd0'); B.solid(x, -d / 2 + 2, .8, 2.6); }
+    for (const x of [2.2, 4.6]) { B.box(x, -d / 2 + 2, .8, 2.6, .85, 0, '#3a3f44'); B.box(x, -d / 2 + 2, .9, 2.7, .04, .85, '#c9ccd0'); B.solid(x, -d / 2 + 2.18, .8, 2.96); }
     spots.push({ x: 1.4, y: -d / 2 + 2, r: 1.3, text: '💳 Betala (Space)', go: () => checkout() });
     const g = B.finish();
     g.add(board(0, d / 2 - .08, 4, .9, 2.85, ['Kungsholmens livs'], '#c8102e', '#ffffff'));
-    const npcs = [npc({ fem: true, hair: 3, hairColour: '#2b2522', top: '#c8102e', trousers: '#2b2f36', shoes: '#3a3634', skin: '#c98f68' }, ox + 3.4, oy - d / 2 + 2.4, -Math.PI / 2)];
+    const npcs = [npc({ avatar: 'Female_Adult_05', fem: true, hair: 3, hairColour: '#2b2522', top: '#c8102e', trousers: '#2b2f36', shoes: '#3a3634', skin: '#c98f68' }, ox + 3.4, oy - d / 2 + 2.4, -Math.PI / 2)];
     return { kind: 'super', name: 'Kungsholmens livs', ox, oy, w, d, npcs, seats: [], spots };
   }
-  const roomOf = kind => ROOMS[kind] || (ROOMS[kind] = kind === 'bakery' ? buildBakery() : kind === 'super' ? buildSuper() : buildCafe(kind));
+  const roomOf = kind => { if (ROOMS[kind]) return ROOMS[kind]; building = kind; ROOMS[kind] = kind === 'bakery' ? buildBakery() : kind === 'super' ? buildSuper() : buildCafe(kind); building = null; return ROOMS[kind]; };
 
   // buying things
   function order(menu, where) {
@@ -369,22 +391,31 @@ export async function init(K) {
   OW.doors = doors;
   const nearDoor = () => { let b = null, bd = 9; for (const d of doors) { const e = Math.hypot(d.x - pos.x, d.y - pos.y); if (e < bd) { bd = e; b = d; } } return b; };
   const hideMap = on => { for (const id of ['mini', 'sign']) { const e = document.getElementById(id); if (e) e.style.visibility = on ? 'hidden' : ''; } };
+  let entering = false;
   function enterRoom(door) {
-    const R = roomOf(door.kind); OW.room = R;
+    if (entering) return; const W = WALK[door.kind]; if (!W || (!W.ready && !W.failed)) { entering = true; Promise.race([loadWalk(door.kind), new Promise(r => setTimeout(r, 6000))]).then(() => { entering = false; if (!OW.mode) goIn(door); }); return; }
+    goIn(door);
+  }
+  function goIn(door) {
+    const R = roomOf(door.kind); OW.room = R; let real = showWalk(R, true); const W = WALK[door.kind];
     const back = { x: pos.x, y: pos.y, yaw: K.getYaw(), dist: K.getDist() };
-    pos.x = R.ox; pos.y = R.oy - R.d / 2 + 1; K.setHeading(0); K.setYaw(0); K.setPitch(.78); K.setDist(Math.max(9, R.w * .85)); K.snap();
+    pos.x = R.ox; pos.y = R.oy - R.d / 2 + 1; K.setHeading(0); K.setYaw(0); K.setPitch(real ? .16 : .78); K.setDist(real ? 3.4 : Math.max(9, R.w * .85)); K.snap();
     hideMap(true); UI.toast(`${door.icon} ${door.kind === 'wilmer' ? 'Välkommen till Wilmer!' : door.name}`);
-    const R0 = R;
+    const R0 = R; let camWant = 3.4, camSet = K.getDist();
     OW.mode = {
       kind: 'room', R,
       ground: () => FH + .1,
       step: (dt, mx, my) => {
+        if (!real && W && W.ready) { real = showWalk(R, true); K.setPitch(.16); K.setDist(3.4); }
+        if (real) { const cp = K.camera.position, inside = -cp.z > R.oy - R.d / 2 + .15; if (W.front) W.front.visible = inside; if (W.glass) W.glass.visible = inside; if (W.ceiling) W.ceiling.visible = cp.y < FH + 3.1; { // the camera stays in the room: closer to you when there is a wall or a shelf behind
+            if (Math.abs(K.getDist() - camSet) > .01) camWant = Math.max(1.6, Math.min(4.6, K.getDist())); const yw = K.getYaw(), cs = Math.cos(K.getPitch ? K.getPitch() : .2), vx = Math.sin(yw) * cs, vy = -Math.cos(yw) * cs, lx = pos.x - R.ox, ly = pos.y - R.oy; let m = camWant;
+            if (vx > .01) m = Math.min(m, (R.w / 2 - .4 - lx) / vx); if (vx < -.01) m = Math.min(m, (-R.w / 2 + .4 - lx) / vx); if (vy > .01) m = Math.min(m, (R.d / 2 - .8 - ly) / vy); if (vy < -.01) m = Math.min(m, Math.max((-R.d / 2 + .3 - ly) / vy, ly < -R.d / 2 + 2.2 ? 3.4 : 0)); camSet = Math.max(1.15, m); K.setDist(camSet); } if (K.getPitch) K.setPitch(Math.min(.42, K.getPitch())); myBlob.position.set(pos.x, FH + .113, -pos.y); }
         if (sit) { if (Math.hypot(mx, my) > .4) standUp(); else { pos.x = R.ox + sit.sx; pos.y = R.oy + sit.sy; K.setHeading(sit.a); return true; } }
         if (pos.y < R.oy - R.d / 2 - .3) leave(); // out through the door
         return false;
       },
       leave: () => {
-        if (sit) standUp(); OW.mode = null; OW.room = null; hideMap(false);
+        if (sit) standUp(); if (real) showWalk(R, false); OW.mode = null; OW.room = null; hideMap(false);
         if (basket.length) { basket.length = 0; UI.toast('Du ställde tillbaka korgen'); }
         pos.x = back.x; pos.y = back.y; K.setYaw(back.yaw); K.setPitch(.32); K.setDist(back.dist); K.snap();
       },
@@ -408,7 +439,7 @@ export async function init(K) {
   });
   actions.push(() => { // outside: a café, bakery or shop door close by
     if (OW.mode || car.on || ride.on || ride.voi) return null;
-    const d = nearDoor(); if (!d) return null;
+    const d = nearDoor(); if (!d) return null; loadWalk(d.kind);
     return { text: `${d.icon} Gå in på ${d.name} (Space)`, go: () => enterRoom(d) };
   });
   // the people inside move a little
