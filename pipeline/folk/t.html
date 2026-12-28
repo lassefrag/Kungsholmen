@@ -1,0 +1,9 @@
+<body style="margin:0"><script type="module">
+import * as THREE from './three.module.min.js'; import { initPeople } from './js/people.js';
+const CH = await initPeople(THREE, 'assets/people/'); window.CH=CH; window.THREE=THREE;
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); document.body.append(r.domElement); r.toneMapping=THREE.ACESFilmicToneMapping;
+window.shot=async(L,w,h,cam,fov,bg)=>{ r.setSize(w*L.length,h); r.setScissorTest(true); const S=L.map(l=>{const s=new THREE.Scene(); s.background=new THREE.Color(bg||'#7e95a3'); s.add(new THREE.HemisphereLight('#ffffff','#8a8070',2.2)); const d=new THREE.DirectionalLight('#fff3e0',2.6); d.position.set(1.2,2,2.4); s.add(d); const c=CH.make(l); s.add(c.group); c.update(.5); return s;});
+ const c=new THREE.PerspectiveCamera(fov,w/h,.05,50); c.position.set(...cam[0]); c.lookAt(...cam[1]);
+ for(let k=0;k<3;k++){ S.forEach((s,i)=>{ r.setViewport(i*w,0,w,h); r.setScissor(i*w,0,w,h); r.render(s,c);}); await new Promise(q=>setTimeout(q,k==0?6000:200)); } return r.domElement.toDataURL('image/jpeg',.92); };
+window.ok=1;
+</script>

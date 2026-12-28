@@ -1,4 +1,4 @@
-import * as TREES from './trees.js?v=64';
+import * as TREES from './trees.js?v=65';
 // Kungsholmen-rundan: a party speedrun through Lasse's years on Kungsholmen.
 // Loaded by index.html with a context object holding the pieces of the world it needs.
 export async function init(K) {
@@ -611,19 +611,21 @@ export async function init(K) {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // ---------------------------------------------------------------- setup screen: name + look (live preview in the world)
-  const OPTS = [{ k: 'fig', label: 'Vem är du?', faces: 15 }];
-  let look = { fig: 0, ...store.get('khr_look3', {}) }, focusRow = 0, nameDraft = store.get('khr_last', '');
+  const OPTS = [{ k: 'kon', label: 'Kön', vals: ['Man', 'Kvinna'] }, { k: 'fris', label: 'Frisyr', pic: 0, names: [['Kort', 'Halvlångt', 'Lugg', 'Snaggat', 'Skägg'], ['Kort', 'Page', 'Långt', 'Hästsvans', 'Uppsatt']] },
+    { k: 'harf', label: 'Hårfärg', sw: ['#1f1b19', '#5a3b26', '#d8b878', '#b5522a', '#a9a7a3'], names: ['Svart', 'Brunt', 'Blont', 'Rött', 'Grått'] }, { k: 'hud', label: 'Hudton', sw: ['#efd0b4', '#dcae8c', '#b98862', '#8a5c3f', '#5e3d2b'], names: ['Ljusast', 'Ljus', 'Mellan', 'Mörk', 'Mörkast'] },
+    { k: 'kl', label: 'Kläder', pic: 2, names: [['Skjorta', 'Kofta', 'Träningsjacka', 'Jeansjacka', 'Kavaj'], ['Stickat', 'Kavaj', 'Blus och kjol', 'Skjorta', 'Skinnjacka']] }], optN = o => o.pic != null ? 5 : (o.vals || o.sw).length;
+  let look = { kon: 0, fris: 0, harf: 1, hud: 1, kl: 0, ...store.get('khr_look4', {}) }, focusRow = 0, nameDraft = store.get('khr_last', '');
   const homeSpot = () => { const d = M.home.door, nr = nearestRoad(d[0], d[1], [0]); const ux = nr ? (nr.cx - d[0]) / (nr.d || 1) : 0, uy = nr ? (nr.cy - d[1]) / (nr.d || 1) : -1; return { p: findFree(d[0] + ux * 2.2, d[1] + uy * 2.2), face: Math.atan2(ux, uy) }; };
   function renderSetup() {
     const pc = store.get('khr_count', 0) + 1;
     setup.innerHTML = `<h2>Kungsholmen-rundan 🎉</h2><p>Ta dig igenom Lasses år på Kungsholmen så snabbt du kan. Fem stopp, en plånbok och sist en flyttlåda över S:t Eriksbron.</p>
       <label>Ditt namn</label><input id="rname" maxlength="18" placeholder="Spelare ${pc}" value="${esc(nameDraft)}">
-      ${OPTS.map((o, i) => `<label>${o.label}</label><div class="seg${i + 1 === focusRow ? ' f' : ''}" data-k="${o.k}"${o.faces ? ' style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px"' : ''}>${o.faces ? Array.from({ length: o.faces }, (_, j) => `<button data-v="${j}" aria-label="Figur ${j + 1}" style="aspect-ratio:4/5;min-height:0;width:100%;padding:0;border-radius:12px;border:3px solid ${look[o.k] === j ? '#e0a030' : 'transparent'};background:url(assets/people/portraits.jpg) ${j / (o.faces - 1) * 100}% 0 / ${o.faces * 100}% 100%"></button>`).join('') : (o.vals || o.sw).map((v, j) => o.sw ? `<button class="sw${look[o.k] === j ? ' on' : ''}" data-v="${j}" style="background:${v}" aria-label="${o.label} ${j + 1}"></button>` : `<button class="${look[o.k] === j ? 'on' : ''}" data-v="${j}">${v}</button>`).join('')}</div>`).join('')}
+      ${OPTS.map((o, i) => { const v = look[o.k], nm = j => o.pic != null ? o.names[look.kon][j] : o.vals ? o.vals[j] : o.names[j]; return `<label>${o.label}${o.vals ? '' : `<span style="font-weight:400;opacity:.7"> · ${nm(v)}</span>`}</label><div class="seg${i + 1 === focusRow ? ' f' : ''}" data-k="${o.k}"${o.pic != null ? ' style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px"' : ''}>${Array.from({ length: optN(o) }, (_, j) => o.pic != null ? `<button data-v="${j}" title="${nm(j)}" aria-label="${o.label}: ${nm(j)}" aria-pressed="${v === j}" style="aspect-ratio:1;min-height:0;width:100%;padding:0;border-radius:10px;border:3px solid ${v === j ? '#e0a030' : 'transparent'};background:url(assets/people/choices.jpg) ${j * 25}% ${(o.pic + look.kon) / 3 * 100}% / 500% 400% border-box"></button>` : o.sw ? `<button class="sw${v === j ? ' on' : ''}" data-v="${j}" style="background:${o.sw[j]}" title="${nm(j)}" aria-label="${o.label}: ${nm(j)}" aria-pressed="${v === j}"></button>` : `<button class="${v === j ? 'on' : ''}" data-v="${j}" aria-pressed="${v === j}">${nm(j)}</button>`).join('')}</div>`; }).join('')}
       <label>Spöke (bästa rundan springer bredvid)</label><div class="seg${focusRow === OPTS.length + 1 ? ' f' : ''}" data-k="ghost"><button class="${ghostOn() ? 'on' : ''}" data-v="1">På</button><button class="${ghostOn() ? '' : 'on'}" data-v="0">Av</button></div>
       <div class="row2"><button class="btn" id="rback">Tillbaka</button><button class="btn" id="rstart" style="background:#c8553d">Starta rundan</button></div>
       <div class="top"><b>Topplista</b>${topTable(null, 5)}<button class="btn" id="rclear" style="background:#8d98a1;min-height:34px;font-size:13px;padding:4px 10px">Rensa topplistan</button></div>
       <p class="hint" style="margin-top:10px;font-size:12px">Handkontroll (PS4 eller Xbox): vänster spak går, ✕/A gör saker, ○/B cykel och Voi, □/X taxi, △/Y karta, R2 springer. Styrkors och ✕ fungerar här också.</p>`;
-    setup.querySelectorAll('.seg').forEach(sg => sg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { const k = sg.dataset.k, v = +b.dataset.v; if (k === 'ghost') store.set('khr_ghost_on', !!v); else { look[k] = v; setLook(look); store.set('khr_look3', look); } renderSetup(); })));
+    setup.querySelectorAll('.seg').forEach(sg => sg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { const k = sg.dataset.k, v = +b.dataset.v; if (k === 'ghost') store.set('khr_ghost_on', !!v); else { look[k] = v; setLook(look); store.set('khr_look4', look); } renderSetup(); })));
     setup.querySelector('#rstart').addEventListener('click', startRun);
     setup.querySelector('#rback').addEventListener('click', () => { setup.classList.remove('on'); RUN.setupOpen = false; $('title').style.display = ''; });
     const cl = setup.querySelector('#rclear'); cl.addEventListener('click', () => { if (cl.dataset.c) { store.set('khr_top', []); store.set('khr_ghost', null); renderSetup(); } else { cl.dataset.c = 1; cl.textContent = 'Säker? Klicka igen'; } });
@@ -634,7 +636,7 @@ export async function init(K) {
     if (!RUN.setupOpen || MOD) return;
     const rows = OPTS.length + 2; // 0 name, 1..5 looks, 6 ghost
     if (e.code === 'ArrowDown') focusRow = Math.min(rows, focusRow + 1); else if (e.code === 'ArrowUp') focusRow = Math.max(0, focusRow - 1);
-    else if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && focusRow >= 1 && focusRow <= OPTS.length) { const o = OPTS[focusRow - 1], n = o.faces || (o.vals || o.sw).length; look[o.k] = (look[o.k] + (e.code === 'ArrowRight' ? 1 : n - 1)) % n; setLook(look); store.set('khr_look3', look); }
+    else if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && focusRow >= 1 && focusRow <= OPTS.length) { const o = OPTS[focusRow - 1], n = optN(o); look[o.k] = (look[o.k] + (e.code === 'ArrowRight' ? 1 : n - 1)) % n; setLook(look); store.set('khr_look4', look); }
     else if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && focusRow === OPTS.length + 1) store.set('khr_ghost_on', !ghostOn());
     else if ((e.code === 'Space' || e.code === 'Enter') && focusRow > 0) { e.preventDefault(); startRun(); return; }
     else return;
@@ -677,7 +679,7 @@ export async function init(K) {
   let introOn = false;
   async function openIntro() {
     if (introOn) return; introOn = true; $('title').style.display = 'none'; runBtn.blur();
-    try { const { playIntro } = await import('./intro.js?v=64'); playIntro(K, () => { introOn = false; openSetup(); }); }
+    try { const { playIntro } = await import('./intro.js?v=65'); playIntro(K, () => { introOn = false; openSetup(); }); }
     catch (e) { introOn = false; openSetup(); }
   }
   addEventListener('keydown', e => { if ($('title').style.display === 'none') return; if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { (document.activeElement === runBtn ? $('go') : runBtn).focus(); e.preventDefault(); } });

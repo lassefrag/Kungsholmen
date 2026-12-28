@@ -1,17 +1,17 @@
 // Kungsholmen: the world (city, people, traffic, buses, time of day, seasons, input, camera).
 // Loaded by index.html; the party run lives in missions.js, characters in characters.js, music in music.js.
 import * as THREE from 'three';
-import * as LOOK from './look.js?v=64';
-import * as POST from './post.js?v=64';
-import { initCrowd } from './crowd.js?v=64';
-import * as FAR from './far.js?v=64';
-import * as DECKS from './decks.js?v=64';
-import * as BIKES from './bike.js?v=64';
-import * as CARS from './cars.js?v=64';
-import * as TREES from './trees.js?v=64';
-import * as PERF from './perf.js?v=64';
+import * as LOOK from './look.js?v=65';
+import * as POST from './post.js?v=65';
+import { initCrowd } from './crowd.js?v=65';
+import * as FAR from './far.js?v=65';
+import * as DECKS from './decks.js?v=65';
+import * as BIKES from './bike.js?v=65';
+import * as CARS from './cars.js?v=65';
+import * as TREES from './trees.js?v=65';
+import * as PERF from './perf.js?v=65';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initPeople } from './people.js?v=64';
+import { initPeople } from './people.js?v=65';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -24,7 +24,7 @@ async function loadJSON(url) {
   for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; go.textContent = `Laddar kartan… ${(got / 1e6).toFixed(1)} MB`; }
   return JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
 }
-let D; const TICKS = [], klaraP = fetch('klara.json?v=64').then(r => r.json()).catch(() => null), groundP = fetch('ground.json?v=64').then(r => r.json()).catch(() => null), decksP = fetch('decks.json?v=64').then(r => r.json()).catch(() => null), railsP = fetch('rails.json?v=64').then(r => r.json()).catch(() => null);
+let D; const TICKS = [], klaraP = fetch('klara.json?v=65').then(r => r.json()).catch(() => null), groundP = fetch('ground.json?v=65').then(r => r.json()).catch(() => null), decksP = fetch('decks.json?v=65').then(r => r.json()).catch(() => null), railsP = fetch('rails.json?v=65').then(r => r.json()).catch(() => null);
 try { D = await loadJSON('kungsholmen.json'); } catch (e) { go.textContent = 'Kunde inte ladda kartan'; throw e; }
 go.textContent = 'Bygger staden…';
 // people: KayKit's CC0 skeleton and animations with our own clothes, faces and hair (loads while the city is built)
@@ -188,7 +188,7 @@ const GROUND_PAL = {
 const groundCanvas = document.createElement('canvas'); groundCanvas.width = Math.ceil((W1 - W0) * GS); groundCanvas.height = Math.ceil((N1 - N0) * GS);
 const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = aniso;
 const GMASK = {}; // aerial-photo ground cover masks, loaded after the first paint
-if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=64'; } }
+if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=65'; } }
 function drawGround() {
   const c = groundCanvas, x = c.getContext('2d'), pal = GROUND_PAL[season.s];
   x.clearRect(0, 0, c.width, c.height);
@@ -285,9 +285,10 @@ const inPark0 = (x, y) => (PARK0.get(Math.floor(x / CARC) + ',' + Math.floor(y /
 // paths in parks are gravel; pavements and paths elsewhere are the same grey stone as the ground, and cycle paths are asphalt
 const PATHC = [null, [col('#c3c0b9'), ROAD[1]], [col('#7f848b'), ROAD[2]]];
 const lane0 = r => 1.05 * ((r.pr || 0) - (r.pl || 0)); // centre of the free carriageway, in the road's left-normal coordinate
+const onZebra = (() => { const G = new Map(); for (const c of D.xcross || []) { const k = Math.floor(c[0] / 20) + ',' + Math.floor(c[1] / 20); (G.get(k) || G.set(k, []).get(k)).push(c); } return (x, y) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const c of G.get(Math.floor(x / 20) + i + ',' + (Math.floor(y / 20) + j)) || []) { const dx = Math.sin(c[2]), dy = Math.cos(c[2]), u = (x - c[0]) * dx + (y - c[1]) * dy, v = (x - c[0]) * -dy + (y - c[1]) * dx; if (Math.abs(u) < 2.9 && Math.abs(v) < c[3] / 2 + .5) return true; } return false; }; })(); // lane lines stop short of a crossing
 for (const r of D.roads) {
   if (r.k === 0) { // centre line on two-way streets, lane lines between lanes in the same direction
-    if (r.sv) continue;
+    if (r.sv || r.nl) continue; // nl: painted by the street plan
     const raw = P(r.p), o = lane0(r), ln = Math.max(r.ow ? 1 : 2, r.ln || (r.ow ? 1 : 2));
     const pw = (r.po ? 4.6 : 2.1), fw = Math.max(2.8 * ln, r.w - pw * ((r.pl || 0) + (r.pr || 0))), lw = fw / ln;
     const lines = []; // [offset, solid]
@@ -295,11 +296,11 @@ for (const r of D.roads) {
     if (!lines.length) continue;
     for (let i = 0; i < raw.length - 1; i++) {
       const a = raw[i], b = raw[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]); if (len < .5 || (r.b && onDeck((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))) continue; const dx = (b[0] - a[0]) / len, dy = (b[1] - a[1]) / len;
-      for (const [lo, solid] of lines) {
+      for (const [lo, solid] of lines.flatMap(l => l[1] ? [[l[0] - .15, true], [l[0] + .15, true]] : [l])) {
         const ox = -dy * lo, oy = dx * lo;
-        for (let t = solid ? 0 : 1; t < len - (solid ? 0 : 1); t += solid ? len : 6) {
-          const e2 = solid ? len : Math.min(len, t + 3);
-          const s0 = [a[0] + dx * t + ox, a[1] + dy * t + oy], e = [a[0] + dx * e2 + ox, a[1] + dy * e2 + oy], nx = -dy * .1, ny = dx * .1;
+        for (let t = solid ? 0 : 1; t < len - (solid ? 0 : 1); t += solid ? 1.5 : 6) {
+          const e2 = Math.min(len, t + (solid ? 1.5 : 3)); if (onZebra(a[0] + dx * t + ox, a[1] + dy * t + oy) || onZebra(a[0] + dx * e2 + ox, a[1] + dy * e2 + oy)) continue;
+          const s0 = [a[0] + dx * t + ox, a[1] + dy * t + oy], e = [a[0] + dx * e2 + ox, a[1] + dy * e2 + oy], hw_ = solid ? .06 : .075, nx = -dy * hw_, ny = dx * hw_;
           const q = [[s0[0] + nx, s0[1] + ny], [s0[0] - nx, s0[1] - ny], [e[0] - nx, e[1] - ny], [e[0] + nx, e[1] + ny]].map(p => [p[0], hAt(p[0], p[1]) + .05, -p[1]]);
           markG.tri(q[0], q[1], q[2], DASH); markG.tri(q[0], q[2], q[3], DASH);
         }
@@ -1023,7 +1024,7 @@ const inBuildingQ = (x, y) => near(bgrid, x, y).some(q => x >= q[0] && x <= q[2]
 // landmarks modelled by hand, one file each
 const treeG = new Map(); for (let i = 0; i < D.trees.length; i += 2) gridAdd(treeG, D.trees[i] / 10, D.trees[i + 1] / 10, D.trees[i] / 10, D.trees[i + 1] / 10, [D.trees[i] / 10, D.trees[i + 1] / 10]);
 const treeAt = (x, y, r) => near(treeG, x, y).some(t => Math.hypot(t[0] - x, t[1] - y) < r);
-for (const nm of ['stadshuset', 'landsting', 'boulebar', 'utsikt', 'malarstrand', 'tunnelbana', 'klarastrand', 'gatan']) try { const M = await import('./places/' + nm + '.js?v=64'); M.build({ D, asphAt, camera, CARS, TICKS, klara: await klaraP, THREE, scene, hAt, merged, col, LOOK, TREES, shore, pip, inB: (x, y) => inBuildingQ(x, y), trees: treeAt, bays: (D.parking || []).filter(q => q.nm), solid: (x0, y0, x1, y1) => { const e = [x0, y0, x1, y1]; edges.push(e); gridAdd(grid, x0, y0, x1, y1, e); } }); } catch (e) { console.error('place', nm, e); }
+for (const nm of ['stadshuset', 'landsting', 'boulebar', 'utsikt', 'malarstrand', 'tunnelbana', 'klarastrand', 'gatan', 'gatuplan']) try { const M = await import('./places/' + nm + '.js?v=65'); M.build({ season: () => season.s, gBase, D, asphAt, camera, CARS, TICKS, klara: await klaraP, THREE, scene, hAt, merged, col, LOOK, TREES, shore, pip, inB: (x, y) => inBuildingQ(x, y), trees: treeAt, bays: (D.parking || []).filter(q => q.nm), solid: (x0, y0, x1, y1) => { const e = [x0, y0, x1, y1]; edges.push(e); gridAdd(grid, x0, y0, x1, y1, e); } }); } catch (e) { console.error('place', nm, e); }
 // ---------- stairs (trappor) drawn as stone treads with handrails, so the shortcuts are easy to spot
 {
   const treads = [], rails = [];
@@ -1658,7 +1659,7 @@ const FARC = await farData.then(J => J && FAR.build(J, scene, window.__stands));
 const player = new THREE.Group(); const parts = {};
 // look: { kon: 0 man / 1 kvinna / 2 man med skägg, har: 0 kort / 1 lockigt / 2 långt / 3 hästsvans / 4 page, harf: 0..4, mossa: 0 ingen / 1 toppluva / 2 keps / 3 bucket, jacka: 0..5 (hoodie) }
 const HAIR_C = ['#e9c77b', '#8a5a34', '#2b2420', '#b8582f', '#b9b4ab'], COAT_C = ['#25282d', '#2f4a63', '#c8553d', '#3f6e4f', '#e3a63b', '#efe9dc'];
-const DEFAULT_LOOK = { kon: 2, har: 0, harf: 1, mossa: 0, plagg: 0, jacka: 0 };
+const DEFAULT_LOOK = { kon: 0, fris: 0, harf: 1, hud: 1, kl: 0 };
 // chibi style: big round head with ears, brows, a little nose and a smile; hoodie, chinos and white sneakers
 function buildAvatar(look, ghost) {
   look = { ...DEFAULT_LOOK, ...(look || {}) };
@@ -1781,7 +1782,11 @@ const SKIN_T = ['#f3c7a2', '#e9b58e', '#d39a72', '#a8714c', '#7a4e33', '#f6d6bd'
 const CH = await CHP;
 // setup look (kon, har, harf, mossa, jacka) -> character look
 const HAT_C = ['#e3a63b', '#2f4a63', '#e8dcc0'];
+const MIX_HEAD = [['Male_Adult_08', 'Male_Adult_02', 'Male_Adult_10', 'Male_Adult_12', 'Male_Adult_05'], ['Female_Adult_13', 'Female_Adult_05', 'Female_Adult_15', 'Female_Adult_01', 'Female_Adult_04']];
+const MIX_BODY = [['Male_Adult_08', 'Male_Adult_13', 'Male_Adult_10', 'Male_Adult_12', 'Male_Adult_07'], ['Female_Adult_14', 'Female_Adult_05', 'Female_Adult_15', 'Female_Adult_01', 'Female_Adult_04']];
+const MIX_HAIR = [[.007, .006, .006], [.052, .027, .015], [.40, .255, .115], [.20, .05, .016], [.30, .29, .28]], MIX_SKIN = [[.70, .39, .27], [.62, .30, .185], [.46, .215, .115], [.27, .12, .062], [.15, .066, .035]];
 function charLook(l) {
+  if (!l || l.fig == null) { l = { ...DEFAULT_LOOK, ...(l || {}) }; const k = l.kon === 1 ? 1 : 0, P = (a, i) => a[(i || 0) % a.length]; return { fem: !!k, beard: false, trousers: '#3d5a80', skin: '#f0b088', top: '#8a9aa6', mix: { head: P(MIX_HEAD[k], l.fris), body: P(MIX_BODY[k], l.kl), hair: P(MIX_HAIR, l.harf), skin: P(MIX_SKIN, l.hud) } }; }
   l = { ...DEFAULT_LOOK, ...(l || {}) }; if (l.fig != null) l.kon = l.fig >= 8 ? 1 : 0; const fem = l.kon === 1;
   const AVM = ['Male_Adult_08', 'Male_Adult_13', 'Male_Adult_10', 'Male_Adult_02', 'Male_Adult_05', 'Male_Adult_12', 'Male_Adult_07', 'Male_Adult_03'], AVW = ['Female_Adult_14', 'Female_Adult_13', 'Female_Adult_05', 'Female_Adult_09', 'Female_Adult_15', 'Female_Adult_01', 'Female_Adult_04']; return { avatar: l.fig != null ? [...AVM, ...AVW][l.fig % 15] : fem ? AVW[(l.har || 0) % 7] : AVM[((l.har || 0) + (l.kon === 2 ? 0 : 4)) % 8], fem, beard: l.kon === 2, jacket: l.plagg === 1, hair: l.har, hairColour: HAIR_C[l.harf] || HAIR_C[1], hat: l.mossa, hatColour: l.mossa === 1 ? (l.jacka === 4 ? '#c8553d' : '#e3a63b') : l.mossa === 2 ? '#2f4a63' : '#e8dcc0', top: COAT_C[l.jacka] || COAT_C[0], trousers: fem ? '#3d5a80' : '#c9ab80', skin: l.skin || '#f0b088' };
 }
@@ -2174,6 +2179,7 @@ const lampPools = [];
       if (k === 1) { const nr = nearestRoad(x, y, [0]); if (nr) { const d = Math.hypot(nr.cx - x, nr.cy - y) || 1; x += (nr.cx - x) / d * 2.2; y += (nr.cy - y) / d * 2.2; } } // the head of a bent mast hangs over the street
       const r = (k === 2 ? 17 : 14) * q; g.drawImage(dot, (x - W0) * q - r, (N1 - y) * q - r, r * 2, r * 2);
     });
+    for (const l of (D.plan || {}).dl || []) for (const e of [-1, 1]) { const x = l[0] - Math.cos(l[2]) * 2.75 * e, y = l[1] + Math.sin(l[2]) * 2.75 * e, r = 16 * q; g.drawImage(dot, (x - W0) * q - r, (N1 - y) * q - r, r * 2, r * 2); }
     for (const l of DKD.lamps) { const x = l[0] + Math.sin(l[3]) * 2.4, y = l[1] - Math.cos(l[3]) * 2.4, r = 17 * q; g.drawImage(dot, (x - W0) * q - r, (N1 - y) * q - r, r * 2, r * 2); }
     const t = new THREE.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; LOOK.U.lamp.value = t; LOOK.U.lampR.value.set(W0, N0, W1 - W0, N1 - N0);
   }
@@ -2860,7 +2866,7 @@ const parkedCars = [];
           const x = a[0] + dx * acc + nx * off, y = a[1] + dy * acc + ny * off;
           if (!inBuilding(x, y) && !nearSign(x, y, 16) && pip(shore, x, y) && !nearJ(x, y, pl.w / 2 + 6) && !(window.__busNear && window.__busNear(x, y, .95))) {
             const t = pickCarType(hash(k * 7));
-            const fs = (hash(k * 5) < .85 ? -pl.s : pl.s); const head = pl.o === 0 ? ang(dx * fs, dy * fs) : ang(-nx, -ny) + (pl.o === 1 ? .5 : 0);
+            const fs = (hash(k * 5) < .85 ? -pl.s : pl.s); const head = pl.o === 0 ? ang(dx * fs, dy * fs) : ang(-nx, -ny) + (pl.o === 1 ? .5 * (pl.L || 1) : 0);
             const tc = CAR_TYPES[t].cols;
             if (onDeck(x, y) || !fits(x, y, head, CAR_TYPES[t].m.L, CAR_TYPES[t].m.W, pl.o)) { acc += step; continue; }
             const pc = [x, y, head, col(tc[Math.floor(hash(k * 11) * tc.length)]), t]; pc.row = pl.o; parkedCars.push(pc); gridAdd(cg, x, y, x, y, pc);
@@ -3424,8 +3430,8 @@ window.__ctx = { parkedCars, gBase, asphAt, THREE, scene, camera, renderer, D, B
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, getPitch: () => pitch, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, pushOutOfVehicles, traffic, segHit, streetAt, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=64'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
-try { const ow = await import('./openworld.js?v=64'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+try { const mod = await import('./missions.js?v=65'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const ow = await import('./openworld.js?v=65'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
 { // blades of grass near the camera, where the painted ground is lawn
   let gd = null, gs = ''; const c = groundCanvas, L = [0, 0, 0], roadHit = (x, y) => (CARG.get(Math.floor(x / CARC) + ',' + Math.floor(y / CARC)) || []).some(s => { const ex = s[2] - s[0], ey = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * ex + (y - s[1]) * ey) / (ex * ex + ey * ey || 1))); return Math.hypot(x - s[0] - ex * t, y - s[1] - ey * t) < s[4] + .2; });
   const lawnAt = (x, y) => { const px = Math.floor((x - W0) * GS), py = Math.floor((N1 - y) * GS); if (px < 2 || py < 2 || px >= c.width - 2 || py >= c.height - 2) return null; const o = (py * c.width + px) * 4, r = gd[o], g = gd[o + 1], b = gd[o + 2]; if (g - Math.max(r, b) < (season.s === 'host' ? 4 : 16) || g - b < 30) return null; if (roadHit(x, y) || pathNear(x, y)) return null; const f = v => Math.pow(v / 255, 2.2); L[0] = f(r) * .60; L[1] = f(g) * .54; L[2] = f(b) * .42; if (season.s === 'host') { L[0] *= 1.35; L[1] *= 1.3; } return L; };

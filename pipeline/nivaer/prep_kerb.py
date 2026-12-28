@@ -44,26 +44,11 @@ for d in dk:
     if len(q) > 1: under.append(LineString([p[:2] for p in q]).buffer(d['w'] / 2 + 1.5, cap_style=2))
 under = unary_union(under); below = unary_union([l.buffer(r['w'] / 2, cap_style=2) for l, r in R if not r.get('b')]); A = A.difference(under.difference(below))
 A = A.buffer(1.4, join_style=1).buffer(-2.8, join_style=1).buffer(1.4, join_style=1).intersection(A0); polys = [q for q in (A.geoms if isinstance(A, MultiPolygon) else [A]) if q.area > 20]
-ri = lambda cs: [int(round(v * 10)) for xy in list(cs)[:-1] for v in xy]
-TM = Polygon([(106, -56), (124, -56), (124, -45), (106, -45)]) # the tunnel mouth: no traffic island hanging in it
-D['asph'] = [{'p': ri(q.exterior.simplify(.12).coords), 'o': [ri(o.simplify(.12).coords) for o in q.interiors if Polygon(o).area > 3 and not Polygon(o).intersects(TM)]} for q in polys]
-# kerb stones follow the new edge; none where the old map had a dropped edge far from any street
-old = unary_union([LineString(P(c)) for c in D['curbs'] if len(c) >= 4]); shore = Polygon(P(D['island']['p'])); D['curbs'] = []
-zone = unary_union([old.simplify(.5).buffer(1.2, quad_segs=2), cut.buffer(1.5, quad_segs=2) if not cut.is_empty else Polygon(), below.buffer(3, quad_segs=2)]).simplify(.2); nob = under.buffer(-.5).difference(below); inn = shore.buffer(-1.2); from shapely.prepared import prep
-for q in polys:
-    for ring in [q.exterior, *q.interiors]:
-        l = LineString(ring.simplify(.12).coords).intersection(inn).difference(nob)
-        l = l.intersection(zone)
-        for s in (l.geoms if hasattr(l, 'geoms') else [l]):
-            if s.geom_type == 'LineString' and s.length > 1.5: D['curbs'].append([int(round(v * 10)) for xy in s.segmentize(3).coords for v in xy])
 pa = []
 for pl in D['parking']:
     l = LineString([(pl['p'][i], pl['p'][i + 1]) for i in range(0, len(pl['p']), 2)]) if len(pl['p']) >= 4 else None
     if l is None or l.intersection(cut).length > .35 * l.length: continue
     pa.append(pl)
-# Norr Mälarstrand: the slanting bays between the carriageways (aerial photo)
-for o, q in ((1, [728, -520.5, 800, -537.5, 884, -560.5]), (1, [905, -567, 960, -583.5, 1012, -599.5, 1036, -607.5]), (1, [1052, -613, 1068, -617.5]), (2, [1118, -626.5, 1185, -627]), (2, [1200, -627, 1322, -627]), (2, [1364, -627.5, 1462, -624])):
-    pa.append({'p': q, 'w': 4.6, 'o': o, 's': 1, 'nm': 1})
 print('parking lanes', len(D['parking']), '->', len(pa)); D['parking'] = pa
 # zebra crossings reach from kerb to kerb
 xc = []
@@ -72,6 +57,20 @@ for c in D['xcross']:
     ls = [s for s in (l.geoms if hasattr(l, 'geoms') else [l]) if s.geom_type == 'LineString' and s.length > .5]
     if ls and w > 5: s = min(ls, key=lambda q: q.distance(Point(x, y))); m = s.interpolate(.5, normalized=True); xc.append([round(m.x, 1), round(m.y, 1), a, round(min(w + 1, max(3, s.length)), 1), *c[4:]])
     else: xc.append(c)
+import gatuplan
+A, xc = gatuplan.build(D, A); polys = [q for q in (A.geoms if isinstance(A, MultiPolygon) else [A]) if q.area > 20]
+ri = lambda cs: [int(round(v * 10)) for xy in list(cs)[:-1] for v in xy]
+TM = Polygon([(106, -56), (124, -56), (124, -45), (106, -45)]) # the tunnel mouth: no traffic island hanging in it
+D['asph'] = [{'p': ri(q.exterior.simplify(.12).coords), 'o': [ri(o.simplify(.12).coords) for o in q.interiors if Polygon(o).area > 3 and not Polygon(o).intersects(TM)]} for q in polys]
+# kerb stones follow the new edge; none where the old map had a dropped edge far from any street
+old = unary_union([LineString(P(c)) for c in D['curbs'] if len(c) >= 4]); shore = Polygon(P(D['island']['p'])); D['curbs'] = []
+zone = unary_union([old.simplify(.5).buffer(1.2, quad_segs=2), cut.buffer(1.5, quad_segs=2) if not cut.is_empty else Polygon(), below.buffer(3, quad_segs=2), gatuplan.EXTRA]).simplify(.2); nob = under.buffer(-.5).difference(below); inn = shore.buffer(-1.2); from shapely.prepared import prep
+for q in polys:
+    for ring in [q.exterior, *q.interiors]:
+        l = LineString(ring.simplify(.12).coords).intersection(inn).difference(nob)
+        l = l.intersection(zone)
+        for s in (l.geoms if hasattr(l, 'geoms') else [l]):
+            if s.geom_type == 'LineString' and s.length > 1.5: D['curbs'].append([int(round(v * 10)) for xy in s.segmentize(3).coords for v in xy])
 # yachts moored stern-to below Kungsholmstorg and Polhemsgatan
 D['boats'] = [b for b in D['boats'] if not (1345 < b[0] < 1465 and b[1] < -640)] + [[round(x, 1), round(y, 1), a, k] for x, y, a, k in ((1355.5, -661, 0, 1), (1368.5, -661, 0, 0), (1381, -659, 0, 4), (1391, -659, 0, 3), (1403, -661, 0, 0), (1417, -659, 0, 4), (1430, -661, 0, 0), (1444, -661, 0, 1))]
 # kiosks, toilets and vents of a few square metres had been given the height of a house

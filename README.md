@@ -52,4 +52,6 @@ Markhöjdmodell Nedladdning, grid 1+ och Laserdata Nedladdning, skog (skanning 2
 - `test/playthrough.py [site]` spelar hela rundan och slutar med `finished True`.
 - Vägbanan ligger en kantsten (15 cm) under trottoaren: `gAt` i `world.js` läser asfaltskartan `AS`, och marken ritas i två lager.
 - `pipeline/far/prep_klara.py` ger Klarastrandsleden och spåren (`klara.json`), körs före `prep_far.py`. `pipeline/nivaer/prep_gmask.py` rätar ut gräskanterna.
+- `pipeline/nivaer/gatuplan.py` (anropas av `prep_kerb.py`) är gatornas uppdelning: Norr Mälarstrand uppmätt sektion för sektion, resten från OSM-taggar. Ritas av `site/js/places/gatuplan.js`.
+- `pipeline/folk/prep_masks.py` gör hår- och hudmaskerna till karaktärsvalet (`masks.png`, `mix.json`), `look.py thumbs` gör miniatyrerna (`choices.jpg`).
 - `site/js/places/`: `tunnelbana.js` (uppgångar och garage), `klarastrand.js` (led, spår, tåg), `gatan.js` (skåp, korgar, skyltar).
