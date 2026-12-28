@@ -14,7 +14,8 @@ def band(s0,s1,f,g): return Polygon(run(s0,s1,f)+run(s0,s1,g)[::-1]).buffer(0)
 KW=pw((14,11.6),(30,11.0),(45,12.4),(100,12.8),(135,9),(150,8.3),(158,7.9),(178,6.4),(195,6.0),(235,6.3),(240,6.8),(256,7.0),(265,6.9),(290,7.1),(312,7.9),(335,9),(364,10.2),(373,11),(396,11.3),(407,10.7),(455,6.7),(475,5),(494,3.9),(512,3.5),(540,4.4),(575,5.1),(600,4.9),(612,5.4),(652,5.9))
 KE=pw((14,-6.2),(100,-6.0),(135,-10),(150,-10.9),(170,-12.7),(232,-12.8),(240,-13),(256,-12.7),(301,-12.7),(309,-10.3),(362,-8.1),(373,-7.3),(396,-6.6),(407,-6.9),(453,-9.4),(500,-11.2),(512,-11.3),(560,-10.6),(600,-9.9),(646,-9.2),(652,-9.2))
 MID=pw((20,4.9),(94,4.5),(142,-2.6),(150,-3),(170,-6),(190,-5.9),(205,-5),(220,-4.1),(235,-3.9),(262,-1.7),(290,-1.4),(305,-1.3),(325,0),(345,1.6),(366,2.9),(404,4.3),(440,.9),(460,-.7),(482,-3.4),(502,-4.2),(512,-3.3),(540,-2.4),(570,-1.9),(605,-2.1),(612,-1.3),(626,-.8),(655,-1.3))
-SPAN=[(19,95),(141,235),(261,367),(404,494),(510,652)]; ZEB=[17.3,97,138,237,259,370,399.5,506,609.5]
+SPAN=[(19,95),(141,235),(261,367),(404,494),(510,652)]; ZEB=[17.3,97,140.2,238,260,372,401.3,506,609.5]; ASP=[None]
+JC=[(500,-20,36),(526,103,26),(572,235,27),(615,350,22)] # junctions whose corners are drawn round
 TW=[(410,492),(513,650)]; TE=[(21,93),(143,234),(310,365),(406,503),(509,650)]
 # Kungsholms strand: the walk and cycle path along the water
 KS=LineString([(572,527),(810,449)]); KN=6.9
@@ -24,7 +25,10 @@ ZONE=unary_union([band(a,b,lambda s:KW(s)+4.8,lambda s:KE(s)-5.2) for a,b in SPA
 def asphalt(A):
     A=A.difference(Polygon(ks(664,689,-5.0)+ks(664,689,-8.0)[::-1])) # the pavement goes on in front of the abutment
     A=A.difference(unary_union([band(a,b,lambda s:KE(s)-8,KE) for a,b in (*SPAN[1:],(490,514))]+[band(a,b,KW,lambda s:KW(s)+7) for a,b in SPAN[4:]])) # also the slivers left under the house walls
-    A=unary_union([A.difference(ZONE),*[band(a-.2,b+.2,KW,KE) for a,b in SPAN]]); near=unary_union([ZONE.buffer(7)]); c=A.intersection(near).buffer(2.8).buffer(-2.8); return unary_union([A,c.intersection(ZONE.buffer(4))]).buffer(.05).buffer(-.05)
+    A=unary_union([A.difference(ZONE),*[band(a-.2,b+.2,KW,KE) for a,b in SPAN]]); near=unary_union([ZONE.buffer(7)]); c=A.intersection(near).buffer(2.8).buffer(-2.8); A=unary_union([A,c.intersection(ZONE.buffer(4))]).buffer(.05).buffer(-.05)
+    for x,y,r in JC: # no nicks and stubs in the kerb: open, then close, and give the refuges back
+        O=Point(x,y).buffer(r); near=A.intersection(O.buffer(9)); isl=unary_union([Polygon(h) for g in (near.geoms if hasattr(near,'geoms') else [near]) for h in g.interiors if 1.5<Polygon(h).area<2000]); s=near.buffer(-2.3).buffer(5.6).buffer(-3.3).difference(isl.buffer(-.02)); A=unary_union([A.difference(O),s.intersection(O)]).buffer(.03).buffer(-.03)
+    ASP[0]=A; return A
 def plan(D,A,pl,xc,line):
     r1=lambda q:[round(v,2) for p in q for v in p]; ln=lambda a,b,f,w=.12,d=0,g=0:line(run(a,b,f),w,d,g); put=lambda s,o,*k,rev=0:[*map(lambda v:round(v,2),at(s,o)),round(ang(s)+(math.pi if rev else 0),3),*k]
     dbl=lambda a,b:[ln(a,b,lambda s,k=k:MID(s)+k) for k in(-.14,.14)]
@@ -51,7 +55,11 @@ def plan(D,A,pl,xc,line):
         p=Point(c[0],c[1]); s=L0.project(p)
         if 10<s<650 and L0.distance(p)<11.5 and abs(math.sin(c[2]-ang(s)))<.5 and min(abs(s-z) for z in ZEB)<9: continue
         out.append(c)
-    for z in ZEB: a,b=KW(z),KE(z); x,y=at(z,(a+b)/2); out.append([round(x,2),round(y,2),round(ang(z),3),round(a-b+.3,1),2,1])
+    def reach(z): # from kerb to kerb as the asphalt really runs
+        L=LineString([at(z,20),at(z,-20)]); g=ASP[0].intersection(L); g=list(g.geoms) if hasattr(g,'geoms') else [g]; m=L.interpolate(20-(KW(z)+KE(z))/2); q=min(g,key=lambda e:e.distance(m)); d=sorted(20-L.project(Point(p)) for p in (q.coords[0],q.coords[-1])); return min(d[1],KW(z)+4.5),max(d[0],KE(z)-4.5)
+    pl['blue']=[[1.7]+r1([at(s,o) for s,o in q]) for q in (((374,-3.9),(387,-5.2),(399,-5.9)),((240,8.0),(248,7.7),(257,7.6)))] # the blue cycle crossings
+    line([(483.6,-11.5),(485.2,-31)],.35,.5,.5); line([(485.6,-11.5),(487.2,-31)],.35,.5,.5)
+    for z in ZEB: a,b=reach(z); x,y=at(z,(a+b)/2); out.append([round(x,2),round(y,2),round(ang(z),3),round(a-b+.3,1),2,1])
     for q in D['xsig']: # the traffic lights stand at the new kerbs
         p=Point(q[0],q[1]); z=L0.project(p)
         if 12<z<640 and L0.distance(p)<10 and abs(math.sin(q[2]-ang(z)))<.35 and any(a-7<z<b+7 for a,b in SPAN): a,b=KW(z),KE(z); q[0],q[1]=[round(v,1) for v in at(z,(a+b)/2)]; q[3]=round(a-b+.4,1)

@@ -1,4 +1,4 @@
-import * as TREES from './trees.js?v=68';
+import * as TREES from './trees.js?v=69';
 // Kungsholmen-rundan: a party speedrun through Lasse's years on Kungsholmen.
 // Loaded by index.html with a context object holding the pieces of the world it needs.
 export async function init(K) {
@@ -8,7 +8,8 @@ export async function init(K) {
   const { createMusic } = await import('./music.js');
   const RUN = window.__run = { active: false, frozen: false, tick: () => { } };
   const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
-  const rnd = Math.random;
+  // the same round for everybody: coins, scooters, the shopping list and the phone call come out alike every time, so times can be compared
+  let seed = 7; const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const SET = Object.assign({ volume: .8, music: true, musicVol: .5, quality: K.QUALITY || 'mellan' }, store.get('khr_settings', {}));
   const saveSet = () => store.set('khr_settings', SET);
   const music = createMusic(audio);
@@ -85,6 +86,10 @@ export async function init(K) {
   #rbox td:first-child{width:28px;color:#7a848c}
   #rbox td.t{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
   #rbox tr.me td{background:#fff3d6}
+  #rdelta{position:fixed;left:50%;top:calc(max(14px,env(safe-area-inset-top)) + 74px);transform:translateX(-50%);z-index:23;display:none;font:700 30px Fredoka,sans-serif;padding:6px 18px;border-radius:14px;color:#fff;font-variant-numeric:tabular-nums;pointer-events:none}
+  #rdelta.good{background:#2f8f5b}#rdelta.bad{background:#c8453d}#rdelta.in{animation:rdin .28s ease-out}
+  @keyframes rdin{from{transform:translateX(-50%) translateY(-14px) scale(.8);opacity:0}}
+  #rboost{position:fixed;inset:0;z-index:19;display:none;pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,rgba(255,190,70,.38) 100%)}
   #rsetup{position:fixed;left:14px;top:max(14px,env(safe-area-inset-top));bottom:14px;width:min(380px,calc(100vw - 28px));z-index:25;display:none;flex-direction:column;padding:16px;overflow:auto}
   #rsetup.on{display:flex}
   body.khr-setup #mini,body.khr-setup #sign,body.khr-setup #chips,body.khr-setup .rh,body.khr-setup #owwal,body.khr-setup #owhud,body.khr-setup #owact,body.khr-setup #owjob,body.khr-setup #bbtn,body.khr-setup #bikebtn,body.khr-setup .hb,body.khr-setup #stick{display:none!important}
@@ -117,12 +122,29 @@ export async function init(K) {
   #runbtn{width:100%;margin-top:8px;font-size:17px;font-weight:600;padding:12px 22px;min-height:48px;background:#c8553d}
   `;
   css.textContent += '@media (orientation:portrait) and (max-width:700px){#rsetup{top:auto;opacity:.999;max-height:52vh;bottom:max(8px,env(safe-area-inset-bottom));padding:12px 14px}#rsetup h2{font-size:20px}#rsetup .head{margin-bottom:6px}#rsetup .row2{margin-top:8px}#rsetup label{margin:5px 0 3px}}';
+  // fingers instead of keys: one line of list, big buttons by the right thumb, no key hints
+  css.textContent += `.touch #rkeys{display:none!important}.touch #mini{width:98px;height:98px;border-width:4px}
+  .touch #rlist{width:auto;max-width:calc(100vw - 134px);padding:9px 12px;pointer-events:auto;font-size:15px}
+  .touch #rlist:not(.open) .row{display:none}.touch #rlist:not(.open) .row.cur{display:flex;font-weight:600}.touch #rlist:not(.open) .money{margin-top:3px;padding-top:3px;border:0;font-size:13px;font-weight:500;color:#5b6670}
+  .touch #ract,.touch #owact{right:14px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 66px);min-height:60px;padding:12px 20px;font-size:18px;border-radius:20px;background:#c8553d;color:#fff;max-width:62vw}
+  .touch #bikebtn{min-height:54px;padding:10px 18px;font-size:16px;border-radius:18px}
+  .touch #rtaxi{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 138px);min-height:48px;padding:8px 16px;font-size:15px}
+  .touch #rvoi{right:14px;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 196px);min-height:50px;font-size:16px}
+  .touch #rpause{min-height:44px}.touch #rtoast div{white-space:normal;max-width:78vw;text-align:center}
+  .touch #sign{bottom:calc(max(18px,env(safe-area-inset-bottom)) - 6px);left:14px;transform:none;padding:5px 12px}.touch #sign b{font-size:15px}.touch #sign span{display:none}
+  .touch #rbox .opt{min-height:56px;font-size:17px}
+  .touch.running #hud{display:none}.touch #rtime{left:14px;transform:none;font-size:24px;padding:7px 14px 8px;min-width:104px}.touch #rtime small{font-size:11px}
+  .touch #rlist{top:calc(max(14px,env(safe-area-inset-top)) + 66px)}.touch #rdelta{top:calc(max(14px,env(safe-area-inset-top)) + 150px);font-size:27px}
+  .touch #rpause#rpause{left:132px;top:max(14px,env(safe-area-inset-top));font-size:16px;min-width:48px}.touch #rmenu#rmenu{right:14px;top:calc(max(14px,env(safe-area-inset-top)) + 110px);min-height:44px;font-size:15px}
+  .touch #rtoast{top:calc(max(14px,env(safe-area-inset-top)) + 200px)}
+  .touch #hud .hb{min-height:40px}#rbox .bq{display:block;font-size:46px;line-height:1.1}@media(max-width:600px){#rbox .bq{font-size:27px;letter-spacing:-5px}#rbox .grid .opt{padding:10px 4px}}`;
   document.head.appendChild(css);
   const el = (tag, id, cls, html) => { const e = document.createElement(tag); if (id) e.id = id; if (cls) e.className = cls; if (html != null) e.innerHTML = html; document.body.appendChild(e); return e; };
-  const hTime = el('div', 'rtime', 'rh chip'), hList = el('div', 'rlist', 'rh chip'), hKeys = el('div', 'rkeys', 'rh chip'), hStam = el('div', 'rstam', 'rh', '<i></i>'), hSpill = el('div', 'rspill', 'rh chip', 'Kaffet<b><i></i></b>');
+  const hDelta = el('div', 'rdelta', 'rh'), hBoost = el('div', 'rboost', 'rh'), hTime = el('div', 'rtime', 'rh chip'), hList = el('div', 'rlist', 'rh chip'), hKeys = el('div', 'rkeys', 'rh chip'), hStam = el('div', 'rstam', 'rh', '<i></i>'), hSpill = el('div', 'rspill', 'rh chip', 'Kaffet<b><i></i></b>');
   const hVoi = el('button', 'rvoi', 'rh chip');
   const hToast = el('div', 'rtoast', 'rh'), hAct = el('button', 'ract', 'rh chip'), hTaxi = el('button', 'rtaxi', 'rh chip', '🚕 Taxi (X)'), hMemo = el('div', 'rmemo', 'rh');
   const modal = el('div', 'rmodal', '', '<div id="rbox" class="chip"></div>'), box = modal.firstElementChild;
+  if (isTouch) { hList.addEventListener('click', () => hList.classList.toggle('open')); setTimeout(() => { for (const id of ['ract', 'rtaxi', 'rvoi', 'owact', 'bikebtn', 'bbtn']) { const e = document.getElementById(id); if (!e) continue; const strip = () => { const t = e.textContent, n = t.replace(/ \((Space|F|X|G|M|R)\)/g, ''); if (n !== t) e.textContent = n; }; new MutationObserver(strip).observe(e, { childList: true, characterData: true, subtree: true }); strip(); } }, 0); }
   const setup = el('div', 'rsetup', 'chip'), countEl = el('div', 'rcount');
   const toast = (msg, ms) => { const d = document.createElement('div'); d.className = 'chip'; d.textContent = msg; if (ms) d.style.animationDuration = ms + 'ms'; hToast.appendChild(d); setTimeout(() => d.remove(), ms || 3200); while (hToast.children.length > 3) hToast.firstChild.remove(); };
   window.__toast = toast;
@@ -225,7 +247,7 @@ export async function init(K) {
   const voiMesh = new THREE.Mesh(VOI_GEO, voiMat); voiMesh.visible = false; voiMesh.position.y = -.17; player.add(voiMesh);
 
   // run: four big gates along the quay, numbered, the next one glowing
-  const RUNCPS = M.runCps.slice(0, 3).reverse(); // österut-in, slutar vid bron
+  const RUNCPS = M.runCps; // västerut längs vattnet, sen rakt norrut på S:t Eriksgatan
   const gateTex = n => { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#c8553d'; x.beginPath(); x.roundRect(0, 0, 256, 96, 18); x.fill(); x.fillStyle = '#fbf6ea'; x.font = '700 60px Fredoka, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n < RUNCPS.length ? `${n + 1}/${RUNCPS.length}` : 'MÅL', 128, 52); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const gateGeo = merged([
     [new THREE.CylinderGeometry(.22, .26, 4.6, 10).translate(-3.2, 2.3, 0), () => col('#fbf6ea')], [new THREE.CylinderGeometry(.22, .26, 4.6, 10).translate(3.2, 2.3, 0), () => col('#fbf6ea')],
@@ -288,7 +310,7 @@ export async function init(K) {
     flowers: 'Blommor från torghandeln på Kungsholms torg. Mamma Fia blir alltid glad.',
     food: 'Veckohandlingen. Oftast på ICA Kvantum vid Scheelegatan.',
     mamma: 'Söndagsmiddag hos Mamma Fia. Alltid efterrätt, alltid för mycket mat.',
-    run: 'Löprundan runt ön. Sista biten längs Kungsholms Strand är alltid tyngst.',
+    run: 'Löprundan. Västerut längs vattnet på Norr Mälarstrand.',
     box: 'Sista lådan. Tack för alla år, Kungsholmen.',
     bridge: 'Över bron. Nästa kapitel: Vasastan.',
   };
@@ -297,7 +319,7 @@ export async function init(K) {
     { id: 'flowers', icon: '💐', title: 'Blommor från torghandeln', p: () => M.targets.flowers.p, r: 6.5 },
     { id: 'food', icon: '🛒', title: 'Handla mat (valfri butik)', p: () => nearestStore(pos.x, pos.y).p, r: 10, multi: true },
     { id: 'mamma', icon: '🍲', title: 'Söndagsmiddag hos Mamma Fia', p: () => M.targets.mamma.p, r: 7, sub: () => (!S.have.flowers || !S.have.food) ? 'ta med blommor och mat' : (S.cream && !S.have.cream ? 'glöm inte grädden' : '') },
-    { id: 'run', icon: '🏃', title: 'Löprundan, Kungsholms Strand', p: () => S.cp > 0 && S.cp < RUNCPS.length ? RUNCPS[S.cp] : RUNCPS[0], r: 7, sub: () => S.cp > 0 ? `${S.cp}/${RUNCPS.length}` : '' },
+    { id: 'run', icon: '🏃', title: 'Löprundan längs vattnet', p: () => S.cp > 0 && S.cp < RUNCPS.length ? RUNCPS[S.cp] : RUNCPS[0], r: 7, sub: () => S.cp > 0 ? `${S.cp}/${RUNCPS.length}` : '' },
     { id: 'box', icon: '📦', title: 'Sista flyttlådan ur flyttbilen', p: () => VAN.back, r: 8, lock: () => !FIVE.every(k => S.done[k]) },
     { id: 'bridge', icon: '🌉', title: 'Över S:t Eriksbron', p: () => [bridge.x + bdx * bridge.finishL, bridge.y + bdy * bridge.finishL], r: 0, lock: () => !S.done.box },
   ];
@@ -307,11 +329,17 @@ export async function init(K) {
   const needCream = () => S.cream && !S.have.cream && S.done.food && !S.done.mamma;
   const storeWanted = () => !S.done.food || needCream();
   let S = null;
-  const freshState = (name, look) => ({ name, look, t: 0, money: 350, done: {}, have: {}, cp: 0, cpT: 0, spill: 0, ticket: false, voiPass: false, cream: false, track: [], trackT: 0, penalty: 0, splits: [], events: { mamma: 25 + rnd() * 60, granne: 20 + rnd() * 90 }, finished: false });
+  // every gate in a row gives a burst of speed that grows; standing still or walking loses it
+  const boost = i => { S.combo = (S.combo || 0) + 1; S.boost = 1.5 + S.combo * .5; S.boostK = 1.28 + Math.min(3, S.combo) * .1; [0, 1, 2].forEach(k => tone(660 * Math.pow(1.19, S.combo) * (1 + k * .25), k * .06, .22, 'triangle', .07)); if (i > 0) toast(`💨 ${S.combo} i rad! Fart!`); };
+  const boostTick = dt => { if (!S || !S.boost) { ride.boost = 1; hBoost.style.display = 'none'; return; } S.boost -= dt; if (K.getSpeed() < 3 && S.boost < 1.2) S.combo = 0; if (S.boost <= 0 || !onFootFree()) S.boost = 0; const k = Math.min(1, S.boost * 1.5); ride.boost = 1 + (S.boostK - 1) * k; hBoost.style.display = 'block'; hBoost.style.opacity = k; };
+  const freshState = (name, look) => ({ name, look, t: 0, money: 350, done: {}, have: {}, cp: 0, cpT: 0, spill: 0, ticket: false, voiPass: false, cream: false, track: [], trackT: 0, penalty: 0, splits: [], events: { mamma: 12, granne: 95 }, finished: false });
   const avail = d => !S.done[d.id] && !(d.lock && d.lock());
   const onFootFree = () => !ride.on && !ride.voi && !ride.taxi && !ride.bus;
   const memo = (id, extra) => { const d = byId[id] || { icon: '🏠', title: 'Hemma' }; hMemo.innerHTML = `<div class="ic">${d.icon}</div><b>${extra || d.title}</b><span>${LINES[id] || ''}</span>`; hMemo.style.display = 'block'; clearTimeout(memo.t); memo.t = setTimeout(() => hMemo.style.display = 'none', 3600); };
-  const complete = id => { S.done[id] = true; S.splits.push([id, S.t]); sfx.ok(); memo(id); renderList(); K.drawMini(); if (charOf()) charOf().smile && (charOf().smile(true), setTimeout(() => charOf() && charOf().smile(false), 2500)); };
+  // plus or minus against the record: the same stop, whatever order it was done in, is compared as "stops done so far"
+  const recSplits = () => { const g = store.get('khr_ghost2', null); return g && g.sp && g.sp.length ? g.sp : null; };
+  const showDelta = () => { const sp = recSplits(), n = S.splits.length; if (!sp || !sp[n - 1]) return; const d = S.t - sp[n - 1][1], ok = d <= 0; hDelta.textContent = `${ok ? '−' : '+'}${Math.abs(d).toFixed(1).replace('.', ',')} s`; hDelta.className = 'rh ' + (ok ? 'good' : 'bad'); hDelta.style.display = 'block'; void hDelta.offsetWidth; hDelta.classList.add('in'); clearTimeout(showDelta.t); showDelta.t = setTimeout(() => { hDelta.style.display = 'none'; }, 4200); S.delta = d; };
+  const complete = id => { S.done[id] = true; S.splits.push([id, S.t]); showDelta(); sfx.ok(); memo(id); renderList(); K.drawMini(); if (charOf()) charOf().smile && (charOf().smile(true), setTimeout(() => charOf() && charOf().smile(false), 2500)); };
   const charOf = () => K.parts && K.parts.char;
   const penalty = (s, why) => { S.t += s; S.penalty += s; sfx.bad(); toast(`+${s} s ${why || ''}`.trim()); };
 
@@ -350,23 +378,23 @@ export async function init(K) {
 
   // ---------------------------------------------------------------- the interactions
   const PRODUCTS = [['🥛', 'Mjölk'], ['🥐', 'Kanelbullar'], ['🥒', 'Gurka'], ['☕', 'Kaffe'], ['🌭', 'Falukorv'], ['🥚', 'Ägg'], ['🧈', 'Smör'], ['🍌', 'Bananer'], ['🍝', 'Pasta'], ['🍞', 'Knäckebröd'], ['🧀', 'Ost'], ['🍓', 'Sylt'], ['🍎', 'Äpplen'], ['🐟', 'Lax'], ['🥔', 'Potatis'], ['🍅', 'Tomater'], ['🥕', 'Morötter'], ['🧃', 'Juice']];
-  // Mamma Fia lends you her bike for the long way north
-  const mammaBike = () => { const L = window.__bikes && window.__bikes.list; if (!L || !L.length) return; const m = M.targets.mamma.p, near_ = L.filter(b => !b.hidden && Math.hypot(b.x - m[0], b.y - m[1]) < 14); let b = near_[0];
-    if (!b) { b = L.filter(q => !q.hidden).sort((p, q) => Math.hypot(p.x - m[0], p.y - m[1]) - Math.hypot(q.x - m[0], q.y - m[1]))[0]; if (!b) return; const f = findFree(m[0] + 2.5, m[1] + 1.5); b.x = f[0]; b.y = f[1]; b.a = K.getHeading(); window.__bikes.refresh(); }
-    setTimeout(() => { if (RUN.active) toast(`🚲 Ta cykeln utanför porten upp till löprundan (${keyName('F')})`); }, 2600); };
+  // Mamma Fia's bike waits at the end of the run, for the long straight up to the bridge
+  const mammaBike = () => { const L = window.__bikes && window.__bikes.list; if (!L || !L.length) return; const e = RUNCPS[RUNCPS.length - 1], q = RUNCPS[RUNCPS.length - 2], l = Math.hypot(e[0] - q[0], e[1] - q[1]) || 1, m = [e[0] + (e[0] - q[0]) / l * 7, e[1] + (e[1] - q[1]) / l * 7];
+    const b = L.filter(q => !q.hidden).sort((p, q) => Math.hypot(p.x - m[0], p.y - m[1]) - Math.hypot(q.x - m[0], q.y - m[1]))[0]; if (!b) return; const f = findFree(m[0], m[1]); b.x = f[0]; b.y = f[1]; b.a = Math.PI - .4; window.__bikes.refresh();
+    setTimeout(() => { if (RUN.active) toast(`🚲 Mamma Fias cykel står här. Ta den upp till bron! (${keyName('F')})`, 4200); }, 1400); };
   const ACT = {
     flowers() {
       const B = [['🌷', 'Tulpaner', 79, '#f39bb0'], ['🌼', 'Ranunkler', 99, '#f2c230'], ['🌹', 'Rosor', 129, '#c8553d']];
       openModal({ title: '💐 Torghandeln', text: 'Vilken bukett ska mamma få?', cols: 3, grid: true,
-        opts: B.map(([e, n, p, c]) => ({ label: `<span style="display:block;font-size:46px;line-height:1.1">${e}${e}${e}</span><span style="display:block">${n}</span><span style="display:block;font-size:13px;color:#5b6670">${kr(p)}</span>`, pick: () => { closeModal(); pay(p, n, () => { S.have.flowers = true; ride.carry.flowers = true; complete('flowers'); }); } })) });
+        opts: B.map(([e, n, p, c]) => ({ label: `<span class="bq">${e}${e}${e}</span><span style="display:block">${n}</span><span style="display:block;font-size:13px;color:#5b6670">${kr(p)}</span>`, pick: () => { closeModal(); pay(p, n, () => { S.have.flowers = true; ride.carry.flowers = true; complete('flowers'); }); } })) });
     },
     food(store) {
       // the checkout belt: your things roll past among other people's; grab yours when they pass the bag
-      const pool = PRODUCTS.slice().sort(() => rnd() - .5), list = pool.slice(0, 4);
+      seed = 21; const pool = PRODUCTS.slice().sort(() => rnd() - .5), list = pool.slice(0, 3);
       if (S.cream && !S.have.cream) list.push(['🍶', 'Grädde']);
       const others = pool.slice(4, 10), left = new Set(list.map(q => q[1]));
-      let queue = [], items = [], spawnT = 0, raf = 0, last = performance.now(), speed = 150, shift = 0;
-      const refill = () => { const mine = list.filter(q => left.has(q[1])); const mix = mine.concat(others.sort(() => rnd() - .5).slice(0, Math.max(3, 7 - mine.length))).sort(() => rnd() - .5); queue.push(...mix); };
+      let queue = [], items = [], spawnT = 0, raf = 0, last = performance.now(), speed = 230, shift = 0;
+      const refill = () => { const mine = list.filter(q => left.has(q[1])); const mix = mine.concat(others.sort(() => rnd() - .5).slice(0, Math.max(2, 5 - mine.length))).sort(() => rnd() - .5); queue.push(...mix); };
       const note = () => `📝 ${list.map(q => left.has(q[1]) ? q[1] : `<s>${q[1]}</s>`).join(' · ')}`;
       const grab = (it) => {
         if (!it) { const z = belt.clientWidth / 2; it = items.filter(i => !i.gone).sort((a, b) => Math.abs(a.x + 30 - z) - Math.abs(b.x + 30 - z))[0]; if (!it || Math.abs(it.x + 30 - z) > 60) { sfx.tick(); return; } }
@@ -374,17 +402,17 @@ export async function init(K) {
         else { it.el.classList.remove('bad'); void it.el.offsetWidth; it.el.classList.add('bad'); penalty(2, 'inte din vara'); }
       };
       let belt = null;
-      const finish = () => { cancelAnimationFrame(raf); setTimeout(() => { closeModal(); pay(list.length * 18, 'Matkassen', () => { S.have.food = true; ride.carry.bag = true; if (list.some(q => q[1] === 'Grädde')) S.have.cream = true; complete('food'); }); }, 250); };
+      const finish = () => { cancelAnimationFrame(raf); setTimeout(() => { closeModal(); pay(72, 'Matkassen', () => { S.have.food = true; ride.carry.bag = true; if (list.some(q => q[1] === 'Grädde')) S.have.cream = true; complete('food'); }); }, 250); };
       openModal({ title: `🛒 ${store ? store.name : 'Kassan'}`, text: 'Dina varor rullar förbi på bandet bland andras. Ta dina när de passerar påsen!', html: `<div class="note">${note()}</div><div class="belt"><div class="scan">🛍️</div></div>`, hint: pad.on ? 'Tryck ✕ eller A när din vara är vid påsen, eller klicka på varan' : 'Tryck Space när din vara är vid påsen, eller klicka på varan', opts: [{ label: '🛍️ Ta varan!', pick: () => grab() }],
         key: c => { if (c === 'Space' || c === 'Enter') grab(); return true; },
         open: bx => {
           belt = bx.querySelector('.belt'); refill();
           const step = now => {
             const dt = Math.min(.05, (now - last) / 1000); last = now; shift += speed * dt; belt.style.backgroundPosition = `${shift}px 0`;
-            if ((spawnT -= dt) < 0) { spawnT = .72; if (!queue.length) refill(); const [e, n] = queue.shift(); const el = document.createElement('div'); el.className = 'bitem'; el.innerHTML = `${e}<small>${n}</small>`; belt.appendChild(el); const it = { e, n, x: -70, el }; el.addEventListener('pointerdown', ev => { ev.preventDefault(); if (!it.gone) grab(it); }); items.push(it); }
+            if ((spawnT -= dt) < 0) { spawnT = .42; if (!queue.length) refill(); const [e, n] = queue.shift(); const el = document.createElement('div'); el.className = 'bitem'; el.innerHTML = `${e}<small>${n}</small>`; belt.appendChild(el); const it = { e, n, x: -70, el }; el.addEventListener('pointerdown', ev => { ev.preventDefault(); if (!it.gone) grab(it); }); items.push(it); }
             for (const it of items) { it.x += speed * dt; it.el.style.transform = `translateX(${it.x}px)${it.gone ? ' translateY(-30px) scale(.5)' : ''}`; }
             items = items.filter(it => { if (it.x > belt.clientWidth + 10 || (it.gone && it.x > belt.clientWidth / 2 + 80)) { it.el.remove(); return false; } return true; });
-            speed = Math.min(230, speed + dt * 6);
+            speed = Math.min(290, speed + dt * 8);
             raf = requestAnimationFrame(step);
           };
           raf = requestAnimationFrame(step);
@@ -394,9 +422,9 @@ export async function init(K) {
       if (!S.have.flowers || !S.have.food) { openModal({ title: '🍲 Mamma Fia', text: `”Hej älskling! Har du inte med dig ${!S.have.flowers && !S.have.food ? 'blommor och maten' : !S.have.flowers ? 'blommor' : 'maten'}?”`, opts: [{ label: 'Oj, jag fixar det', pick: closeModal }] }); return; }
       if (S.cream && !S.have.cream) { openModal({ title: '🍲 Mamma Fia', text: '”Och grädden då?” Köp grädde i en matbutik först.', opts: [{ label: 'Jag springer!', pick: closeModal }] }); return; }
       // dessert: whisk the cream, alternate left and right
-      let n = 0, last = null; const need = 18;
-      const step = side => { if (side === last) return; last = side; n++; sfx.tick(); const b = box.querySelector('.bar i'); if (b) b.style.width = Math.min(100, n / need * 100) + '%'; const w = box.querySelector('.whisk'); if (w) w.style.transform = `rotate(${side === 'L' ? -25 : 25}deg)`; if (n >= need) { closeModal(); ride.carry.flowers = ride.carry.bag = false; S.money += 50; toast('”Gud vad gott!” Mamma Fia stoppar en femtiolapp i fickan: +50 kr'); complete('mamma'); mammaBike(); } };
-      openModal({ title: '🍲 Söndagsmiddag hos Mamma Fia', text: 'Mamma Fia blir glad för blommorna. Nu ska grädden vispas till efterrätten!', html: `<div class="list"><span class="whisk" style="display:inline-block;transition:transform .08s">🥣</span></div><div class="bar"><i style="left:0;width:0%"></i></div>`, hint: pad.on ? 'Växla vänster och höger på styrkorset' : 'Växla ← och → så snabbt du kan',
+      let n = 0, last = null; const need = 12;
+      const step = side => { if (side === last) return; last = side; n++; sfx.tick(); const b = box.querySelector('.bar i'); if (b) b.style.width = Math.min(100, n / need * 100) + '%'; const w = box.querySelector('.whisk'); if (w) w.style.transform = `rotate(${side === 'L' ? -25 : 25}deg)`; if (n >= need) { closeModal(); ride.carry.flowers = ride.carry.bag = false; S.money += 50; toast('”Gud vad gott!” Mamma Fia stoppar en femtiolapp i fickan: +50 kr'); complete('mamma'); } };
+      openModal({ title: '🍲 Söndagsmiddag hos Mamma Fia', text: 'Mamma Fia blir glad för blommorna. Nu ska grädden vispas till efterrätten!', html: `<div class="list"><span class="whisk" style="display:inline-block;transition:transform .08s">🥣</span></div><div class="bar"><i style="left:0;width:0%"></i></div>`, hint: isTouch ? 'Tryck växelvis på knapparna så snabbt du kan' : pad.on ? 'Växla vänster och höger på styrkorset' : 'Växla ← och → så snabbt du kan',
         opts: [{ label: '⬅️ Vispa', pick: () => step('L') }, { label: 'Vispa ➡️', pick: () => step('R') }], cols: 2, grid: true,
         key: c => { if (c === 'ArrowLeft' || c === 'KeyA') step('L'); else if (c === 'ArrowRight' || c === 'KeyD') step('R'); return true; } });
     },
@@ -406,10 +434,10 @@ export async function init(K) {
   // ---------------------------------------------------------------- HUD: list, prompt, minimap
   function renderList() {
     if (!S) return;
-    let h = '';
+    let h = '', cur = DEF.find(d => avail(d));
     for (const d of DEF) {
       const lk = d.lock && d.lock(), dn = S.done[d.id], sub = !dn && !lk && d.sub ? d.sub() : '';
-      h += `<div class="row${dn ? ' done' : lk ? ' lock' : ''}"><i>${dn ? '✓' : d.icon}</i>${d.title}${sub ? `<em>${sub}</em>` : ''}</div>`;
+      h += `<div class="row${dn ? ' done' : lk ? ' lock' : ''}${d === cur ? ' cur' : ''}"><i>${dn ? '✓' : d.icon}</i>${d.title}${sub ? `<em>${sub}</em>` : ''}</div>`;
       if (d.id === 'mamma' && S.cream && !S.have.cream && !S.done.mamma) h += `<div class="row"><i>🥛</i>Grädde (valfri matbutik)</div>`;
     }
     h += `<div class="money"><span>Plånbok</span><span>${kr(S.money)}</span></div>`;
@@ -417,13 +445,15 @@ export async function init(K) {
   }
   const PADKEY = { Space: 'A', F: 'B', X: 'X', M: 'Y', Esc: 'Start' }, PSKEY = { Space: '✕', F: '○', X: '□', M: '△', Esc: 'Options' };
   const keyName = k => pad.on ? (pad.ps ? PSKEY : PADKEY)[k] || k : k;
-  const keysLine = () => pad.on ? `${keyName('Space')} gör · ${keyName('F')} cykel/Voi · ${keyName('X')} taxi · ${keyName('M')} karta · R2 spring · ${keyName('Esc')} paus` : 'Space gör · F cykel/Voi · X taxi · M karta · Shift spring · Esc paus';
+  const keysLine = () => pad.on ? `${keyName('Space')} gör · ${keyName('F')} cykel/Voi · ${keyName('X')} taxi · ${keyName('M')} karta · R2 spring · ${keyName('Esc')} paus` : 'Space gör · F cykel/Voi · X taxi · M karta · Shift spring · R börja om · Esc paus';
   let prompt = null;
   hAct.addEventListener('click', () => doAct());
   function doAct() {
     if (!RUN.active || MOD || !prompt) return;
     const p = prompt; prompt = null; hAct.style.display = 'none'; p.go();
   }
+  const restart = () => { if (!RUN.active || !S) return; if (performance.now() - (restart.t || 0) > 1600 && !S.finished) { restart.t = performance.now(); toast('Tryck R en gång till för att börja om'); return; } restart.t = 0; nameDraft = S.name; endRun(false); startRun(); };
+  addEventListener('keydown', e => { if (e.code === 'KeyR' && RUN.active && !e.repeat && (!MOD || S.finished) && S && !S.counting) { e.preventDefault(); restart(); } });
   addEventListener('keydown', e => { if (e.code === 'Space' && RUN.active && !MOD) { e.preventDefault(); doAct(); } });
   window.__miniExtra = (x, toMap, Rr) => {
     if (!RUN.active || !S) return;
@@ -459,7 +489,7 @@ export async function init(K) {
     if (ride.on || ride.bus || ride.taxi) return false;
     const s = nearScooter(); if (!s) return false;
     if (ride.carry.box) { toast('Flyttlådan går inte att ha på en Voi'); return true; }
-    const go = () => { s.hidden = true; refreshVoi(); ride.voi = { s, slow: false, t: 0, dieAt: RUN.active && rnd() < .2 ? 12 + rnd() * 15 : 1e9 }; voiMesh.visible = true; voiCostT = 0; };
+    const go = () => { s.hidden = true; refreshVoi(); ride.voi = { s, slow: false, t: 0, dieAt: 1e9 }; voiMesh.visible = true; voiCostT = 0; };
     if (RUN.active && !S.voiPass) { if (!pay(49, 'Voi-dagspass', () => { S.voiPass = true; go(); })) return true; } else go();
     return true;
   };
@@ -512,7 +542,7 @@ export async function init(K) {
     if (!RUN.active || taxi.state || ride.bus || MOD) return;
     if (S.money < 60) { toast('Du har inte råd med taxi just nu'); return; }
     const A = snapG(pos.x, pos.y); if (!A) return;
-    taxi.pick = A; taxi.state = 'called'; taxi.wait = 2 + rnd() * 4; taxi.x = null; toast('🚕 Taxi beställd. Den är på väg!'); sfx.tick();
+    taxi.pick = A; taxi.state = 'called'; taxi.wait = 4; taxi.x = null; toast('🚕 Taxi beställd. Den är på väg!'); sfx.tick();
   }
   hTaxi.addEventListener('click', callTaxi);
   addEventListener('keydown', e => { if (e.code === 'KeyX' && !MOD) callTaxi(); });
@@ -585,8 +615,8 @@ export async function init(K) {
       const av = buildAvatar(look); const h = K.getHeading(); const gx = pos.x + Math.sin(h) * 2.4, gy = pos.y + Math.cos(h) * 2.4; av.g.position.set(gx, hAt(gx, gy), -gy); av.g.rotation.y = Math.PI - (h + Math.PI); scene.add(av.g);
       granne = av; S.frozen = RUN.frozen = true; let n = 0;
       openModal({ title: '👋 En granne!', text: '”Men hej! Är det sant att du ska flytta? Till Vasastan?! Berätta!”', html: '<div class="bar"><i style="left:0;width:0%"></i></div>', hint: `Tryck ${keyName('Space')} snabbt för att vinka hejdå`, opts: [{ label: '👋 Vinka hejdå', pick: () => MOD && MOD.key('Space') }],
-        key: c => { if (c === 'Space' || c === 'Enter') { n++; sfx.tick(); box.querySelector('.bar i').style.width = Math.min(100, n / 7 * 100) + '%'; if (n >= 7) done(); } return true; },
-        open: () => { MOD.to = setTimeout(done, 6000); }, close: () => { clearTimeout(MOD.to); } });
+        key: c => { if (c === 'Space' || c === 'Enter') { n++; sfx.tick(); box.querySelector('.bar i').style.width = Math.min(100, n / 4 * 100) + '%'; if (n >= 4) done(); } return true; },
+        open: () => { MOD.to = setTimeout(done, 3000); }, close: () => { clearTimeout(MOD.to); } });
       function done() { if (!MOD) return; closeModal(); S.frozen = RUN.frozen = false; toast('”Lycka till i Vasastan!”'); setTimeout(() => { scene.remove(av.g); granne = null; }, 2500); }
     }
   }
@@ -596,7 +626,7 @@ export async function init(K) {
   const ghostOn = () => store.get('khr_ghost_on', true);
   function startGhost() {
     if (ghost) { scene.remove(ghost.av.g); ghost = null; }
-    const g = store.get('khr_ghost', null); if (!g || !ghostOn() || !g.tr || g.tr.length < 8) return;
+    const g = store.get('khr_ghost2', null); if (!g || !ghostOn() || !g.tr || g.tr.length < 8) return;
     const av = buildAvatar(g.look, true); scene.add(av.g);
     const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.fillStyle = 'rgba(31,42,51,.55)'; x.beginPath(); x.roundRect(0, 8, 256, 48, 24); x.fill(); x.fillStyle = '#fbf6ea'; x.font = '600 30px Fredoka, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('👻 ' + (g.name || 'Rekord'), 128, 33);
     const t = new THREE.CanvasTexture(c); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); sp.scale.set(2.6, .65, 1); sp.position.y = 2.7; sp.renderOrder = 998; av.g.add(sp);
@@ -613,7 +643,7 @@ export async function init(K) {
   }
 
   // ---------------------------------------------------------------- leaderboard
-  const top = () => store.get('khr_top', []);
+  const top = () => store.get('khr_top2', []);
   const topTable = (hl, n = 10) => { const t = top(); if (!t.length) return '<p>Ingen har sprungit rundan än. Bli först!</p>'; return '<table>' + t.slice(0, n).map((r, i) => `<tr class="${r.id === hl ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.n)}</td><td class="t">${fmt(r.t)}</td></tr>`).join('') + '</table>'; };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -646,7 +676,7 @@ export async function init(K) {
     setup.querySelector('#rrand').addEventListener('click', () => { randomLook(); focusRow = 1; view.kb = false; renderSetup(); });
     setup.querySelector('#rstart').addEventListener('click', startRun);
     setup.querySelector('#rback').addEventListener('click', () => { closeSetup(); if (RUN.season != null) { K.setSeason(RUN.season); RUN.season = null; } $('title').style.display = ''; });
-    const cl = setup.querySelector('#rclear'); cl.addEventListener('click', () => { if (cl.dataset.c) { store.set('khr_top', []); store.set('khr_ghost', null); renderSetup(); } else { cl.dataset.c = 1; cl.textContent = 'Säker? Klicka igen'; } });
+    const cl = setup.querySelector('#rclear'); cl.addEventListener('click', () => { if (cl.dataset.c) { store.set('khr_top2', []); store.set('khr_ghost2', null); renderSetup(); } else { cl.dataset.c = 1; cl.textContent = 'Säker? Klicka igen'; } });
     const nm = setup.querySelector('#rname'); nm.addEventListener('focus', () => { view.k = 'full'; }); nm.addEventListener('input', () => { nameDraft = nm.value; }); nm.addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Enter') startRun(); if (e.code === 'ArrowDown') { nm.blur(); focusRow = 1; renderSetup(); } }); nm.addEventListener('keyup', e => e.stopPropagation());
     if (focusRow === 0 && !isTouch) setTimeout(() => { nm.focus(); nm.setSelectionRange(nm.value.length, nm.value.length); }, 0);
     else if (focusRow > 0) { const f = setup.querySelector('.seg.f'); f && f.scrollIntoView && f.scrollIntoView({ block: 'nearest' }); }
@@ -676,7 +706,7 @@ export async function init(K) {
   let introOn = false;
   async function openIntro() {
     if (introOn) return; introOn = true; $('title').style.display = 'none'; runBtn.blur();
-    try { const { playIntro } = await import('./intro.js?v=68'); playIntro(K, () => { introOn = false; openSetup(); }); }
+    try { const { playIntro } = await import('./intro.js?v=69'); playIntro(K, () => { introOn = false; openSetup(); }); }
     catch (e) { introOn = false; openSetup(); }
   }
   addEventListener('keydown', e => { if ($('title').style.display === 'none') return; if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { (document.activeElement === runBtn ? $('go') : runBtn).focus(); e.preventDefault(); } });
@@ -686,7 +716,7 @@ export async function init(K) {
     const nmEl = setup.querySelector('#rname'), pc = store.get('khr_count', 0) + 1, name = ((nmEl && nmEl.value) || nameDraft || '').trim() || `Spelare ${pc}`; nameDraft = name;
     store.set('khr_last', name); store.set('khr_count', pc);
     closeSetup();
-    S = freshState(name, { ...look });
+    seed = 7; S = freshState(name, { ...look });
     for (const k in ride.carry) delete ride.carry[k]; if (ride.on) window.__dropBike(); if (ride.voi) window.__voiKey(); ride.stamina = 1;
     placeScooters(); placeCoins(); taxi.state = null; taxiG.visible = false;
     const hs = homeSpot(); pos.x = hs.p[0]; pos.y = hs.p[1]; K.setHeading(hs.face + Math.PI / 2); K.setYaw(-(hs.face + Math.PI / 2)); K.setPitch(.32); K.setDist(isTouch ? 10 : 8.5); K.snap();
@@ -696,16 +726,17 @@ export async function init(K) {
     hKeys.textContent = keysLine();
     renderList(); startGhost(); memo('home', 'Kungsklippan 14');
     $('chips').style.display = 'none'; document.querySelector('#bigbox .bh b').textContent = 'Kartan: dina uppdrag'; document.querySelector('#bigbox .hint').firstChild.textContent = 'Orange ringar är uppdrag, röda P är Voi-zoner. ';
-    hPause.style.display = 'block'; hMenu.style.display = 'none'; applySound();
+    hPause.style.display = 'block'; document.body.classList.add('running'); hMenu.style.display = 'none'; applySound();
     if (!store.get('khr_intro', false)) { store.set('khr_intro', true); openModal({ title: 'Så spelar du', html: introHtml(), opts: [{ label: 'Kör!', pick: () => { closeModal(); countdown(); } }] }); return; }
     countdown();
   }
   function countdown() {
-    let n = 3; countEl.style.display = 'flex'; countEl.textContent = n; sfx.tick();
-    const iv = setInterval(() => { n--; if (n > 0) { countEl.textContent = n; sfx.tick(); } else { clearInterval(iv); countEl.textContent = 'Kör!'; sfx.go(); RUN.frozen = false; S.counting = false; setTimeout(() => countEl.style.display = 'none', 700); } }, 800);
+    let n = 3; clearInterval(countdown.iv); countEl.style.display = 'flex'; countEl.textContent = n; sfx.tick();
+    const iv = countdown.iv = setInterval(() => { n--; if (n > 0) { countEl.textContent = n; sfx.tick(); } else { clearInterval(iv); countEl.textContent = 'Kör!'; sfx.go(); RUN.frozen = false; S.counting = false; setTimeout(() => countEl.style.display = 'none', 700); } }, 600);
   }
   function endRun(toFree) {
-    RUN.active = false; RUN.frozen = false; S = null; closeModal(); window.__cheer = false; crowd.cheer = false; arrow.visible = false; hPause.style.display = 'none';
+    ride.boost = 1; hBoost.style.display = hDelta.style.display = 'none';
+    RUN.active = false; RUN.frozen = false; S = null; closeModal(); window.__cheer = false; crowd.cheer = false; arrow.visible = false; hPause.style.display = 'none'; document.body.classList.remove('running');
     [hTime, hList, hKeys, hStam, hSpill, hTaxi, hAct, hMemo].forEach(e => e.style.display = 'none');
     DEF.forEach(d => { d.beacon.visible = false; d.ring.visible = false; }); storeBeacons.forEach(b => b.visible = false); gateBeacon.visible = false; cpMeshes.forEach(m => m.visible = false); for (const c of coins) c.m.visible = false;
     for (const k in ride.carry) delete ride.carry[k];
@@ -715,7 +746,7 @@ export async function init(K) {
     if (RUN.season != null && toFree) { K.setSeason(RUN.season); RUN.season = null; }
     if (toFree) { if (!isTouch) $('help').style.display = 'block'; hMenu.style.display = 'block'; } else openSetup();
   }
-  const MEDALS = [[180, '🥇', 'Guld'], [225, '🥈', 'Silver'], [285, '🥉', 'Brons']];
+  const MEDALS = [[210, '🥇', 'Guld'], [255, '🥈', 'Silver'], [300, '🥉', 'Brons']];
   const fmtM = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
   const medalLine = MEDALS.map(m => `${m[2]} under ${fmtM(m[0])}`).join(' · ');
   const medalOf = t => MEDALS.find(m => t < m[0]) || null;
@@ -723,12 +754,16 @@ export async function init(K) {
   function finishRun() {
     S.finished = true; RUN.frozen = true; sfx.win(); confetti(); K.setDist(11); K.setPitch(.35); K.setYaw(Math.PI - K.getHeading()); window.__cheer = true; crowd.cheer = true;
     const id = Date.now(), rec = { id, n: S.name, t: S.t, kr: S.money, d: new Date().toISOString().slice(0, 16) };
-    const list = top().concat([rec]).sort((a, b) => a.t - b.t).slice(0, 50); store.set('khr_top', list);
+    const rs = recSplits(); const list = top().concat([rec]).sort((a, b) => a.t - b.t).slice(0, 50); store.set('khr_top2', list);
     const place = list.findIndex(r => r.id === id) + 1, best = place === 1;
-    if (best) store.set('khr_ghost', { name: S.name, look: S.look, t: S.t, tr: S.track });
+    if (best) store.set('khr_ghost2', { name: S.name, look: S.look, t: S.t, tr: S.track, sp: S.splits });
     const md = medalOf(S.t);
-    const splits = '<table class="splits">' + S.splits.map(([k, t], i) => `<tr><td>${SPLIT_NAME[k] || k}</td><td class="t">${fmt(t)}</td><td class="t" style="color:#7a848c;font-weight:400">+${fmt(t - (i ? S.splits[i - 1][1] : 0))}</td></tr>`).join('') + '</table>';
-    setTimeout(() => openModal({ title: best ? '🏆 Nytt rekord!' : '🌉 Välkommen till Vasastan!', text: `${esc(S.name)}: <b>${fmt(S.t)}</b>${S.penalty ? ` (varav ${S.penalty} s straff)` : ''} · plats ${place} av ${list.length}`, html: `<div class="medal">${md ? `${md[1]} <b>${md[2]}</b>` : '🙂 Ingen medalj den här gången'}<small>${medalLine}</small></div><details><summary>Dina delsträckor</summary>${splits}</details>${topTable(id, 8)}`, opts: [
+    let lost = null, won = null; const leg = (a, i) => a[i][1] - (i ? a[i - 1][1] : 0);
+    const rows = S.splits.map(([k, t], i) => { const mine = leg(S.splits, i), d = rs && rs[i] ? t - rs[i][1] : null, dl = rs && rs[i] && rs[i][0] === k ? mine - leg(rs, i) : null; if (dl !== null) { if (!lost || dl > lost[1]) lost = [k, dl]; if (!won || dl < won[1]) won = [k, dl]; }
+      return `<tr><td>${SPLIT_NAME[k] || k}</td><td class="t">${fmt(t)}</td><td class="t" style="color:#7a848c;font-weight:400">${fmt(mine)}</td>${rs ? `<td class="t" style="color:${d <= 0 ? '#2f8f5b' : '#c8453d'}">${d === null ? '' : (d <= 0 ? '−' : '+') + Math.abs(d).toFixed(1).replace('.', ',')}</td>` : ''}</tr>`; }).join('');
+    const say = rs ? `<p style="margin:6px 0">${won && won[1] < -.5 ? `Du vann mest tid på ${SPLIT_NAME[won[0]]} (−${Math.abs(won[1]).toFixed(1).replace('.', ',')} s). ` : ''}${lost && lost[1] > .5 ? `Där finns tid att hämta: ${SPLIT_NAME[lost[0]]} (+${lost[1].toFixed(1).replace('.', ',')} s).` : ''}</p>` : '';
+    const splits = say + '<table class="splits">' + rows + '</table>';
+    setTimeout(() => openModal({ title: best ? '🏆 Nytt rekord!' : '🌉 Välkommen till Vasastan!', text: `${esc(S.name)}: <b>${fmt(S.t)}</b>${S.penalty ? ` (varav ${S.penalty} s straff)` : ''} · plats ${place} av ${list.length}`, html: `<div class="medal">${md ? `${md[1]} <b>${md[2]}</b>` : '🙂 Ingen medalj den här gången'}<small>${medalLine}</small></div><details open><summary>${rs ? 'Dina delsträckor mot rekordet' : 'Dina delsträckor'}</summary>${splits}</details>${topTable(id, 8)}`, opts: [
       { label: '🎉 Nästa spelare', pick: () => { closeModal(); endRun(false); } },
       { label: '🔁 Samma spelare igen', pick: () => { closeModal(); nameDraft = S.name; endRun(false); startRun(); } },
       { label: '🚶 Fri promenad', pick: () => { closeModal(); endRun(true); } }] }), 2600);
@@ -760,7 +795,7 @@ export async function init(K) {
     const t = top();
     openModal({ title: '🏆 Topplista', html: t.length ? '<table class="toptab">' + t.slice(0, 15).map((r, i) => { const md = medalOf(r.t); return `<tr><td>${i + 1}</td><td>${md ? md[1] : ''}</td><td>${esc(r.n)}</td><td class="t">${fmt(r.t)}</td></tr>`; }).join('') + '</table>' : '<p>Ingen har sprungit rundan än.</p>', opts: [
       { label: '↩️ Tillbaka', pick: () => { closeModal(); back && back(); } },
-      { label: '🗑️ Rensa topplistan', pick: (b) => { if (b.dataset.c) { store.set('khr_top', []); store.set('khr_ghost', null); closeModal(); showTop(back); } else { b.dataset.c = 1; b.innerHTML = 'Säker? Tryck igen för att rensa'; } } }] });
+      { label: '🗑️ Rensa topplistan', pick: (b) => { if (b.dataset.c) { store.set('khr_top2', []); store.set('khr_ghost2', null); closeModal(); showTop(back); } else { b.dataset.c = 1; b.innerHTML = 'Säker? Tryck igen för att rensa'; } } }] });
   }
   function settingsMenu(back) {
     const Q = ['låg', 'mellan', 'hög'];
@@ -872,13 +907,13 @@ export async function init(K) {
     lastHead = K.getHeading();
     // stamina bar
     hStam.style.display = ride.stamina < .99 && !ride.on && !ride.voi ? 'block' : 'none'; hStam.firstElementChild.style.width = ride.stamina * 100 + '%'; hStam.firstElementChild.style.background = ride.tired ? '#c8553d' : '#e3a63b';
-    eventsTick(dt);
+    boostTick(dt); eventsTick(dt);
     // run checkpoints
     if (!S.done.run) {
       const cps = RUNCPS, i = S.cp, p = cps[Math.min(i, cps.length - 1)];
       if (Math.hypot(pos.x - p[0], pos.y - p[1]) < 7.5) {
         if (ride.on || ride.voi || ride.bus || ride.taxi) { if (!S.cpWarn || now - S.cpWarn > 3) { S.cpWarn = now; toast('Löprundan ska springas! Kliv av.'); } }
-        else { if (i === 0) { S.cpT = S.t; toast('🏃 Löprundan! Spring genom portarna längs kajen.'); } S.cp++; sfx.tick(); if (S.cp >= cps.length) { complete('run'); toast(`Löprundan: ${fmt(S.t - S.cpT)}`); } renderList(); }
+        else { if (i === 0) { S.cpT = S.t; toast('🏃 Löprundan! Spring genom portarna längs kajen.'); } S.cp++; boost(i); if (S.cp >= cps.length) { complete('run'); mammaBike(); toast(`Löprundan: ${fmt(S.t - S.cpT)}`); } renderList(); }
       }
       cpMeshes.forEach((m, k) => { m.visible = k >= S.cp; m.userData.mat.emissive.setHex(k === S.cp ? 0x5a3a00 : 0); m.scale.setScalar(k === S.cp ? 1 + Math.sin(now * 5) * .03 : 1); });
       const np = cps[Math.min(S.cp, cps.length - 1)]; gateBeacon.visible = S.cp > 0; gateBeacon.position.set(np[0], hAt(np[0], np[1]) + 8.5, -np[1]);

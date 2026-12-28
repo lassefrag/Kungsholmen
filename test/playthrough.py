@@ -42,8 +42,6 @@ async def main():
         print('mamma', await at("__rdbg.M.targets.mamma.p")); await pg.keyboard.press('Space'); await pg.wait_for_timeout(400); await shot('04_whisk')
         for _ in range(12): await pg.keyboard.press('ArrowLeft'); await pg.wait_for_timeout(50); await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(50)
         await modal_closed(); print(await S())
-        print('preem', await at("__rdbg.M.targets.preem.p")); await pg.keyboard.press('Space'); await pg.wait_for_timeout(400); await pg.keyboard.press('Digit1'); await modal_closed()
-        print('bench', await at("__rdbg.M.bench")); await pg.keyboard.press('Space'); await pg.wait_for_timeout(2500); print(await S())
         cps = await pg.evaluate("__rdbg.RUNCPS")
         for c in cps: await pg.evaluate(f"__k.pos.x={c[0]}; __k.pos.y={c[1]}"); await pg.wait_for_timeout(800)
         await shot('05_gates'); print('run', await S())

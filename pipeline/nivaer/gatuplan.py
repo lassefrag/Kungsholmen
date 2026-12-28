@@ -106,7 +106,19 @@ def build(D,A):
             l=LineString([(r['p'][i]/10,r['p'][i+1]/10) for i in range(0,len(r['p']),2)])
             if l.intersection(zone).length>.6*l.length: r['gone']=1
     D['roads']=[r for r in D['roads'] if not r.get('gone')]
-    xc=EG.plan(D,A,pl,xc,line); import strand; strand.plan(D,pl,line); general(D,A,pl,xc,unary_union([zone,EG.ZONE])); TR=prep(unary_union([LineString([(q[i],q[i+1]) for i in range(2,len(q),2)]).buffer(q[1]+1) for q in pl['surf']])); pl['arr']=[a for a in pl['arr'] if not TR.contains(Point(a[0],a[1]))]; D['plan']=pl; print({k:len(v) for k,v in pl.items()}); return A,xc
+    xc=EG.plan(D,A,pl,xc,line); import strand; strand.plan(D,pl,line); _X=[] # the map often draws one crossing twice: keep the widest
+    for c in sorted(xc,key=lambda c:-c[3]):
+        if any(math.hypot(c[0]-q[0],c[1]-q[1])<5.5 and abs(math.sin(c[2]-q[2]))<.35 and (abs((c[0]-q[0])*math.sin(q[2])+(c[1]-q[1])*math.cos(q[2]))>.4 or q[3]>c[3]*1.3) for q in _X): continue
+        _X.append(c)
+    _Y=[] # pieces of one crossing laid end to end become one
+    for c in _X:
+        c=list(c)
+        for q in _Y:
+            dx,dy=math.sin(q[2]),math.cos(q[2]); al=(c[0]-q[0])*dx+(c[1]-q[1])*dy; ac=-(c[0]-q[0])*dy+(c[1]-q[1])*dx
+            if abs(math.sin(c[2]-q[2]))<.12 and abs(al)<1.6 and abs(ac)<(c[3]+q[3])/2-.4:
+                lo,hi=min(-q[3]/2,ac-c[3]/2),max(q[3]/2,ac+c[3]/2); m=(lo+hi)/2; q[0]=round(q[0]-dy*m,2); q[1]=round(q[1]+dx*m,2); q[3]=round(hi-lo,1); break
+        else: _Y.append(c)
+    print('crossings',len(xc),'->',len(_X),'->',len(_Y)); xc=_Y; general(D,A,pl,xc,unary_union([zone,EG.ZONE])); TR=prep(unary_union([LineString([(q[i],q[i+1]) for i in range(2,len(q),2)]).buffer(q[1]+1) for q in pl['surf']])); pl['arr']=[a for a in pl['arr'] if not TR.contains(Point(a[0],a[1]))]; D['plan']=pl; print({k:len(v) for k,v in pl.items()}); return A,xc
 def general(D,A,pl,xc,zone):
     R=[(LineString([(r['p'][i]/10,r['p'][i+1]/10) for i in range(0,len(r['p']),2)]),r) for r in D['roads'] if r['k']==0 and len(r['p'])>=4]; T=STRtree([l for l,_ in R]); AP=prep(A); nm=D['names']; zb=prep(zone.buffer(3)); I=prep(Polygon([(D['island']['p'][i]/10,D['island']['p'][i+1]/10) for i in range(0,len(D['island']['p']),2)]))
     PK=STRtree([Point(q['p'][i],q['p'][i+1]) for q in D['parking'] for i in range(0,len(q['p']),2)]) ; PL=STRtree([LineString([(q['p'][i],q['p'][i+1]) for i in range(0,len(q['p']),2)]) for q in D['parking'] if len(q['p'])>=4]); PLg=list(PL.geometries)

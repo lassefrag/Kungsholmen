@@ -91,7 +91,21 @@ g_ = np.hypot(*np.gradient(ni.gaussian_filter(h, .5))); sb = ni.binary_dilation(
 ix = ni.distance_transform_edt(~calm, return_distances=False, return_indices=True); h = np.where(sb, h[tuple(ix)], h)
 low = asph & ~BU & (ni.maximum_filter(h, 5) - ni.minimum_filter(h, 5) < 1.3) & (np.hypot(*np.gradient(h)) > .3); low = ni.binary_dilation(low, iterations=5) & asph & ~BU; h = np.where(low, flat(h, asph & ~BU & (ni.maximum_filter(h, 7) - ni.minimum_filter(h, 7) < 1.6), 2.2), h) # a small difference between two lanes is a slope, not a step
 h = np.where(keep, h_, h)
+# a pavement lies level beside its street: where the scan lets the bank begin at the kerb, the bank is pushed back to a wall three metres out
+_g = np.hypot(*np.gradient(h)); _ok = asph & (_g < .16) & ~BU; _d, _i = ni.distance_transform_edt(~_ok, return_indices=True); _ds = ni.distance_transform_edt(~asph); _r = h[tuple(_i)] + .02 * _d
+_near = ~asph & ~BU & land & ~keep & (_ds < 3.9) & (_d < 5.5); _df = h - _r; _st = _near & (np.abs(_df) > .3) & (np.abs(_df) < 9); _w = np.clip((3.7 - _ds) / 1.1, 0, 1); _hn = h * (1 - _w) + _r * _w
+_reg = ni.binary_opening(ni.binary_dilation(_st, iterations=2) & _near, iterations=1); h = np.where(_reg, _hn, h); print('pavements levelled', int(_reg.sum()), 'cells')
 for (xa, ya, xb, yb, z) in [(-136, -81, -106, -58, 3.05), (106, -57, 115, -45, 17.0), (116, -57, 123, -45, 11.6)]: h[int(ya - y0):int(yb - y0) + 1, int(xa - x0):int(xb - x0) + 1] = z  # the mouths of the tunnel under Lindhagensplan
+# where a bridge lands the street meets the deck in full width: the scan sagged beside the abutment and left a hole in the roadway
+_w3 = ni.binary_dilation(asph, iterations=3)
+for d_ in json.load(open(S + 'decks.json')):
+    if not d_.get('k') or d_['t'] == 'pont' or d_['t'] == 'erik': continue
+    p_ = d_['p']
+    for a_, b_ in ((p_[0], p_[min(2, len(p_) - 1)]), (p_[-1], p_[max(-3, -len(p_))])):
+        l_ = np.hypot(b_[0] - a_[0], b_[1] - a_[1]) or 1; u_ = ((b_[0] - a_[0]) / l_, (b_[1] - a_[1]) / l_); s_ = (XX - a_[0]) * u_[0] + (YY - a_[1]) * u_[1]; o_ = (YY - a_[1]) * u_[0] - (XX - a_[0]) * u_[1]
+        m_ = (s_ > -18) & (s_ < 1.6) & (np.abs(o_) < d_['w'] / 2 + .6) & _w3; t_ = a_[2] - .03 + np.clip((b_[2] - a_[2]) / l_, -.06, .06) * np.minimum(s_, 0); e_ = t_ - h; m_ &= (e_ > -.6) & (e_ < 2.2)
+        if m_.sum() < 60: continue
+        k_ = np.clip((s_ + 18) / 15, 0, 1); k_ = k_ * k_ * (3 - 2 * k_); print('landing', d_['n'], [round(float(v), 2) for v in (e_[m_].min(), e_[m_].max())]); h = np.where(m_, h + e_ * k_, h)
 s_ = (XX > 1832) & (XX < 1893) & (YY > -572) & (YY < -508); h[s_] = np.minimum(h[s_], 2.75); h = np.where(ni.binary_dilation(s_, iterations=4) & ~s_, np.minimum(h, 3.4), h)  # the courtyard of the City Hall is level
 # Kungsholms strand at S:t Eriksbron: the houses stand on the quay and the street runs level under the bridge; the old bank was the scan filling in under the deck
 from shapely import contains_xy; from shapely.geometry import Polygon as _P
@@ -103,6 +117,8 @@ _a, _b = EG.KS.coords[0], EG.KS.coords[-1]; _L = EG.KS.length; _u = ((_b[0] - _a
 _k = np.arange(0, int(_L) + 1); _pr = ni.gaussian_filter1d(np.array([h[int(round(_a[1] + _u[1] * t + _u[0] * 6 - y0)), int(round(_a[0] + _u[0] * t - _u[1] * 6 - x0))] for t in _k]), 6, mode='nearest')
 s_ = (T_ > 3) & (T_ < _L - 3) & (O_ > 5.4) & (O_ < 14.6); h[s_] = np.interp(T_[s_], _k, _pr)
 import strand; strand.level(h, x0, y0)
+# the corner where the park walk ends and the quay under the bridge begins: paved level out to the water's edge
+s_ = (XX > 546) & (XX < 592) & (YY > 526) & (YY < 562) & land & ~asph; s_ &= (XX - 546) * .3 + (YY - 526) > 0; e_ = np.clip((XX - 546) / 6, 0, 1); h = np.where(s_, h + (np.maximum(h, 2.12) - h) * e_, h)
 np.save('/tmp/h1.npy', h.astype('f4')); np.save('/tmp/asph1.npy', asph)
 # which tiles need it: the coarse surface is wrong by much on open ground
 err = np.abs(h - coarse) * (land & ~BU); q = T // 4

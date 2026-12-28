@@ -3,4 +3,4 @@ python3 strand.py; for f in prep_kerb prep_gmask prep_fine prep_rails husen; do 
 python3 -c "
 import json,fasader
 f='../site/kungsholmen.json';D=json.load(open(f));print(fasader.apply(D));json.dump(D,open(f,'w'),ensure_ascii=False,separators=(',',':'))"
-python3 filer.py | tail -1; flock /tmp/gl.lock python3 dump_cars.py 2>&1 | tail -1; python3 filer.py | tail -3
+python3 parkering.py; python3 filer.py | tail -1; flock /tmp/gl.lock python3 dump_cars.py 2>&1 | tail -1; python3 filer.py | tail -3
