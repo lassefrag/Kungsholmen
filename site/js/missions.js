@@ -1,4 +1,4 @@
-import * as TREES from './trees.js?v=65';
+import * as TREES from './trees.js?v=66';
 // Kungsholmen-rundan: a party speedrun through Lasse's years on Kungsholmen.
 // Loaded by index.html with a context object holding the pieces of the world it needs.
 export async function init(K) {
@@ -104,6 +104,7 @@ export async function init(K) {
   #rcount{position:fixed;inset:0;z-index:28;display:none;align-items:center;justify-content:center;font:600 120px Fredoka,sans-serif;color:#fbf6ea;text-shadow:0 6px 30px rgba(31,42,51,.45);pointer-events:none}
   #runbtn{width:100%;margin-top:8px;font-size:17px;font-weight:600;padding:12px 22px;min-height:48px;background:#c8553d}
   `;
+  css.textContent += '@media (orientation:portrait) and (max-width:700px){#rsetup{top:auto;opacity:.999;max-height:58vh;bottom:max(8px,env(safe-area-inset-bottom));padding:12px 14px}#rsetup h2{font-size:20px}#rsetup>p:first-of-type{display:none}#rsetup label{margin:5px 0 3px}}';
   document.head.appendChild(css);
   const el = (tag, id, cls, html) => { const e = document.createElement(tag); if (id) e.id = id; if (cls) e.className = cls; if (html != null) e.innerHTML = html; document.body.appendChild(e); return e; };
   const hTime = el('div', 'rtime', 'rh chip'), hList = el('div', 'rlist', 'rh chip'), hKeys = el('div', 'rkeys', 'rh chip'), hStam = el('div', 'rstam', 'rh', '<i></i>'), hSpill = el('div', 'rspill', 'rh chip', 'Kaffet<b><i></i></b>');
@@ -679,7 +680,7 @@ export async function init(K) {
   let introOn = false;
   async function openIntro() {
     if (introOn) return; introOn = true; $('title').style.display = 'none'; runBtn.blur();
-    try { const { playIntro } = await import('./intro.js?v=65'); playIntro(K, () => { introOn = false; openSetup(); }); }
+    try { const { playIntro } = await import('./intro.js?v=66'); playIntro(K, () => { introOn = false; openSetup(); }); }
     catch (e) { introOn = false; openSetup(); }
   }
   addEventListener('keydown', e => { if ($('title').style.display === 'none') return; if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { (document.activeElement === runBtn ? $('go') : runBtn).focus(); e.preventDefault(); } });

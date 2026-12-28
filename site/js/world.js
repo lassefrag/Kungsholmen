@@ -1,17 +1,17 @@
 // Kungsholmen: the world (city, people, traffic, buses, time of day, seasons, input, camera).
 // Loaded by index.html; the party run lives in missions.js, characters in characters.js, music in music.js.
 import * as THREE from 'three';
-import * as LOOK from './look.js?v=65';
-import * as POST from './post.js?v=65';
-import { initCrowd } from './crowd.js?v=65';
-import * as FAR from './far.js?v=65';
-import * as DECKS from './decks.js?v=65';
-import * as BIKES from './bike.js?v=65';
-import * as CARS from './cars.js?v=65';
-import * as TREES from './trees.js?v=65';
-import * as PERF from './perf.js?v=65';
+import * as LOOK from './look.js?v=66';
+import * as POST from './post.js?v=66';
+import { initCrowd } from './crowd.js?v=66';
+import * as FAR from './far.js?v=66';
+import * as DECKS from './decks.js?v=66';
+import * as BIKES from './bike.js?v=66';
+import * as CARS from './cars.js?v=66';
+import * as TREES from './trees.js?v=66';
+import * as PERF from './perf.js?v=66';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initPeople } from './people.js?v=65';
+import { initPeople } from './people.js?v=66';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -24,7 +24,7 @@ async function loadJSON(url) {
   for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; go.textContent = `Laddar kartan… ${(got / 1e6).toFixed(1)} MB`; }
   return JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
 }
-let D; const TICKS = [], klaraP = fetch('klara.json?v=65').then(r => r.json()).catch(() => null), groundP = fetch('ground.json?v=65').then(r => r.json()).catch(() => null), decksP = fetch('decks.json?v=65').then(r => r.json()).catch(() => null), railsP = fetch('rails.json?v=65').then(r => r.json()).catch(() => null);
+let D; const TICKS = [], klaraP = fetch('klara.json?v=66').then(r => r.json()).catch(() => null), groundP = fetch('ground.json?v=66').then(r => r.json()).catch(() => null), decksP = fetch('decks.json?v=66').then(r => r.json()).catch(() => null), railsP = fetch('rails.json?v=66').then(r => r.json()).catch(() => null);
 try { D = await loadJSON('kungsholmen.json'); } catch (e) { go.textContent = 'Kunde inte ladda kartan'; throw e; }
 go.textContent = 'Bygger staden…';
 // people: KayKit's CC0 skeleton and animations with our own clothes, faces and hair (loads while the city is built)
@@ -188,7 +188,7 @@ const GROUND_PAL = {
 const groundCanvas = document.createElement('canvas'); groundCanvas.width = Math.ceil((W1 - W0) * GS); groundCanvas.height = Math.ceil((N1 - N0) * GS);
 const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = aniso;
 const GMASK = {}; // aerial-photo ground cover masks, loaded after the first paint
-if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=65'; } }
+if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=66'; } }
 function drawGround() {
   const c = groundCanvas, x = c.getContext('2d'), pal = GROUND_PAL[season.s];
   x.clearRect(0, 0, c.width, c.height);
@@ -593,6 +593,7 @@ for (const b of D.buildings) {
   const outer = P(b.p), holes = b.o.map(P), rings = [outer, ...holes];
   const party = new Set(b.pe || []), s = b.s, A = Math.abs(area2(outer)), L = b.lm;
   if (L === 'stadshus' || L === 'landsting') continue; // built by hand in js/places
+  if (L === 'hand') { for (let i = 0; i < outer.length; i++) { const a = outer[i], c = outer[(i + 1) % outer.length]; edges.push([a[0], a[1], c[0], c[1]]); } continue; } // js/places/nmsfem.js
   if (L === 'kkyrka') { for (let i = 0; i < outer.length; i++) { const a = outer[i], c = outer[(i + 1) % outer.length]; edges.push([a[0], a[1], c[0], c[1]]); } kkJobs.push({ outer }); continue; } // modelled by hand below
   if (b.twr === 'radhus') radhusJobs.push({ outer });
   if (b.ctw) ctwJobs.push({ outer, b });
@@ -1024,7 +1025,7 @@ const inBuildingQ = (x, y) => near(bgrid, x, y).some(q => x >= q[0] && x <= q[2]
 // landmarks modelled by hand, one file each
 const treeG = new Map(); for (let i = 0; i < D.trees.length; i += 2) gridAdd(treeG, D.trees[i] / 10, D.trees[i + 1] / 10, D.trees[i] / 10, D.trees[i + 1] / 10, [D.trees[i] / 10, D.trees[i + 1] / 10]);
 const treeAt = (x, y, r) => near(treeG, x, y).some(t => Math.hypot(t[0] - x, t[1] - y) < r);
-for (const nm of ['stadshuset', 'landsting', 'boulebar', 'utsikt', 'malarstrand', 'tunnelbana', 'klarastrand', 'gatan', 'gatuplan']) try { const M = await import('./places/' + nm + '.js?v=65'); M.build({ season: () => season.s, gBase, D, asphAt, camera, CARS, TICKS, klara: await klaraP, THREE, scene, hAt, merged, col, LOOK, TREES, shore, pip, inB: (x, y) => inBuildingQ(x, y), trees: treeAt, bays: (D.parking || []).filter(q => q.nm), solid: (x0, y0, x1, y1) => { const e = [x0, y0, x1, y1]; edges.push(e); gridAdd(grid, x0, y0, x1, y1, e); } }); } catch (e) { console.error('place', nm, e); }
+for (const nm of ['stadshuset', 'landsting', 'boulebar', 'utsikt', 'malarstrand', 'tunnelbana', 'klarastrand', 'gatan', 'gatuplan', 'gardar', 'thorildsplan', 'nmsfem', 'vader']) try { const M = await import('./places/' + nm + '.js?v=66'); M.build({ season: () => season.s, gBase, D, asphAt, camera, CARS, TICKS, klara: await klaraP, THREE, scene, hAt, merged, col, LOOK, TREES, shore, pip, inB: (x, y) => inBuildingQ(x, y), trees: treeAt, bays: (D.parking || []).filter(q => q.nm), solid: (x0, y0, x1, y1) => { const e = [x0, y0, x1, y1]; edges.push(e); gridAdd(grid, x0, y0, x1, y1, e); } }); } catch (e) { console.error('place', nm, e); }
 // ---------- stairs (trappor) drawn as stone treads with handrails, so the shortcuts are easy to spot
 {
   const treads = [], rails = [];
@@ -1157,7 +1158,7 @@ const SEASON_CROWN = {
   host: ['#c98a2c', '#b5682a', '#d3a83c', '#9c4a28', '#a39a44', '#cc9a3a', '#8c9648'],
   vinter: ['#ffffff'],
 };
-const treeSets = { crowns: [], bare: [], items: { lind: [], bjork: [] } };
+const treeSets = { crowns: [], bare: [], items: {} };
 const POLL = { var: '#a7c96e', sommar: '#66843a', host: '#c9a33f', sets: [] };
 const LILAC = { var: ['#7b3f7c', '#c99be0', '#fffdf4'], sommar: ['#5b7a38', '#66843f', '#5f7e3a'], host: ['#8d9a47', '#a2a04c', '#7f9142'], sets: [] };
 // ---------- Kungsholms kyrka (1688), modelled from Lars's photos: a Greek cross in pale yellow with grey pilasters and
@@ -1320,18 +1321,33 @@ for (const job of ctwJobs) {
 }
 const streetTrees = [], SPRUCE_M = TREES.needleMaterial(), SPRUCE_W = new THREE.MeshLambertMaterial({ color: 0x4a3828 });
 {
-  const T = P(D.trees).concat(D.xtrees || []), kinds = { lind: [], bjork: [], gran: [] };
+  const T = P(D.trees).concat(D.xtrees || []), VARIANTS = { lind: 2, lonn: 1, ek: 1, oxel: 1, kastanj: 1, pil: 1, korsbar: 1, al: 1, bjork: 2 }, kinds = { gran: [] }; for (const k in VARIANTS) kinds[k] = [];
+  const shoreG = new Map(); shore.forEach((a, i) => { const b = shore[(i + 1) % shore.length]; gridAdd(shoreG, a[0], a[1], b[0], b[1], [a, b]); });
+  const shoreDist = (x, y) => near(shoreG, x, y).reduce((m, [a, b]) => { const ex = b[0] - a[0], ey = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey || 1))); return Math.min(m, Math.hypot(x - a[0] - ex * t, y - a[1] - ey * t)); }, 99);
+  const mix = (v, list) => { for (let j = 0; j < list.length; j += 2) if ((v -= list[j + 1]) < 0) return list[j]; return list[0]; };
+  // which species: by place (along a street, by the water, park, yard) and by the laser-scanned size
+  const speciesOf = (x, y, i, park, nr) => {
+    const h = D.tsz && i * 2 < D.tsz.length ? D.tsz[i * 2] / 10 : 10, r = D.tsz && i * 2 < D.tsz.length ? D.tsz[i * 2 + 1] / 10 : 5, v = rng(i, 9), kerb = nr ? nr.d - nr.w / 2 : 99, sd = shoreDist(x, y), small = h < 7.5 || r < 3.6, pil = r >= 5.5 && r >= h * .42 ? 'pil' : 'bjork'; // a willow needs a wide crown, or it turns into a green pillar
+    if (kerb > 5 && ((park && park[5].n === 'Norr Mälarstrand') || (sd < 30 && x > 500 && x < 1900 && y < -500))) return small ? mix(v, ['bjork', .6, 'al', .4]) : mix(v, sd < 25 ? ['lind', .52, pil, .2, 'bjork', .2, 'lonn', .08] : ['lind', .68, 'bjork', .2, 'lonn', .12]); // the strip along Norr Mälarstrand: big limes, willows, birches
+    if (sd < 14 && kerb > 6) return mix(v, ['al', .36, 'bjork', .34, pil, .16, 'lind', .14]);
+    if (kerb < 9) { // a street has one species all along it
+      const q = hash([...String(nr.r.n || Math.round(nr.cx / 200) + ',' + Math.round(nr.cy / 200))].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)), k = mix(q, ['lind', .62, 'oxel', .28, 'lonn', .06, 'kastanj', .04]);
+      return h < 6.5 ? 'oxel' : k === 'oxel' && h > 15 ? 'lind' : k;
+    }
+    if (small) return mix(v, park ? ['oxel', .3, 'korsbar', .3, 'bjork', .25, 'lonn', .15] : ['oxel', .42, 'korsbar', .2, 'bjork', .25, 'lonn', .13]);
+    if (!park) return mix(v, ['lind', .34, 'lonn', .24, 'bjork', .24, 'oxel', .12, 'ek', .06]);
+    const patch = rng(i, 12) < .45 ? hash(Math.floor(x / 35) * 7349 + Math.floor(y / 35)) : v, k = mix(patch, ['lind', .28, 'lonn', .2, 'bjork', .18, 'ek', .16, 'kastanj', .09, 'al', .03, 'korsbar', .02, 'gran', .04]); // parks are mixed, in small stands of a kind
+    return k === 'gran' && kerb < 14 ? 'lind' : k;
+  };
   T.forEach((t, i) => {
-    const r = rng(i, 9), park = inPark(t[0], t[1]);
-    let k = park ? (r < .62 ? 'lind' : r < .95 ? 'bjork' : 'gran') : (r < .88 ? 'lind' : 'bjork'); if (k === 'gran') { const nr = nearestRoad(t[0], t[1], [0]); if (nr && nr.d - nr.w / 2 < 14) k = 'lind'; } // few spruces: the parks here are mostly lime, maple and birch
+    const k = speciesOf(t[0], t[1], i, inPark(t[0], t[1]), nearestRoad(t[0], t[1], [0]));
     kinds[k].push([t[0], t[1], i, k]);
     if (k !== 'gran') { const nr = nearestRoad(t[0], t[1], [0]); if ((nr && nr.d - nr.w / 2 < 9) || (t[0] > 900 && t[1] < -560)) streetTrees.push([t[0], t[1], i]); }
     const e = [t[0] - .25, t[1], t[0] + .25, t[1]]; e.tree = 1; edges.push(e); gridAdd(grid, e[0], e[1], e[2], e[3], e);
   });
   // real size from the laser scan when we have it: height and crown radius of each tree
   const dims = g => { g.computeBoundingBox(); const b = g.boundingBox; return [b.max.y, Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z)]; };
-  const GROW = {}; for (const [k, n] of [['lind', 3], ['bjork', 2]]) { GROW[k] = Array.from({ length: n }, (_, q) => TREES.grow(k, q + 1)); CROWN[k] = GROW[k][0].leaf; }
-  const DIM = { lind: dims(CROWN.lind), bjork: dims(CROWN.bjork), gran: dims(TREE_GEO.gran) };
+  const GROW = {}, DIM = { gran: dims(TREE_GEO.gran) }; for (const k in VARIANTS) { GROW[k] = Array.from({ length: VARIANTS[k] }, (_, q) => TREES.grow(k, q + 1)); CROWN[k] = GROW[k][0].leaf; DIM[k] = dims(CROWN[k]); }
   const scaleOf = (k, i) => {
     if (D.tsz && i * 2 < D.tsz.length) { const h = D.tsz[i * 2] / 10, r = D.tsz[i * 2 + 1] / 10, sv = Math.max(.45, Math.min(3.2, h / DIM[k][0])), sh = Math.max(sv * .55, Math.min(sv * 1.45, r / DIM[k][1])); return [sh, sv]; }
     const s = .8 + rng(i, 1) * .5; return [s, s * (.9 + rng(i, 4) * .25)];
@@ -1344,20 +1360,27 @@ const streetTrees = [], SPRUCE_M = TREES.needleMaterial(), SPRUCE_W = new THREE.
   const SPR = TREES.spruce(), sprPlace = t => { const i = t[2], [sh, sv] = scaleOf('gran', i); M4.compose(V3.set(t[0], hAt(t[0], t[1]) - .1, -t[1]), Q4.setFromAxisAngle(Y_UP, rng(i, 2) * 6.28), S3.set(sh, sv, sh)); }; tiled(SPR.leaf, SPRUCE_M, kinds.gran, sprPlace, t => TINT.setRGB(.9 + rng(t[2], 6) * .2, .9 + rng(t[2], 7) * .2, .9 + rng(t[2], 8) * .15)); tiled(SPR.wood, SPRUCE_W, kinds.gran, sprPlace);
   const trunkMat = addSnow(fade(new THREE.MeshLambertMaterial({ vertexColors: true })));
   const fadeC = m => { const a = m.onBeforeCompile, k = m.customProgramCacheKey(); fade(m); const b = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { a && a.call(m, sh, r); b.call(m, sh, r); }; m.customProgramCacheKey = () => k + 'F'; return m; };
-  const leafN = fadeC(TREES.leafMaterial(false)), leafF = TREES.leafMaterial(true);
-  for (const k of ['lind', 'bjork']) { const bark = fade(TREES.barkMaterial(k === 'bjork'));
+  // one instanced mesh per variant and level of detail for the whole island (the culling picks the instances in view), so more species don't mean more draw calls
+  const oneRef = (geo, mat, items, place, colour, r) => { const m = new THREE.InstancedMesh(geo, mat, items.length); items.forEach((t, j) => { place(t); m.setMatrixAt(j, M4); m.setColorAt(j, colour(t)); }); m.castShadow = false; m.receiveShadow = true; m.userData.r = r; m.computeBoundingSphere(); scene.add(m); return { at: items.map((t, j) => ({ m, j })), meshes: [m] }; };
+  const green = t => col(TREES.crownColour(t[3], 'sommar', rng(t[2], 11))), leaves = {};
+  treeSets.far = [];
+  for (const k in VARIANTS) { const bark = fade(TREES.barkMaterial(k)); leaves[k] = [fadeC(TREES.leafMaterial(false, k)), TREES.leafMaterial(true, k)];
     GROW[k].forEach((g, q) => { const L = kinds[k].filter((t, i) => i % GROW[k].length === q); if (!L.length) return;
-      const wood = tiledRef(g.wood, bark, L, place, () => col('#ffffff')); wood.meshes.forEach(m => { m.userData.r = [0, 125]; m.castShadow = true; });
-      const a = tiledRef(g.leaf, leafN, L, place, t => col(SEASON_CROWN.sommar[t[2] % 5])), b = tiledRef(g.far, leafF, L, place, t => col(SEASON_CROWN.sommar[t[2] % 5]));
-      a.meshes.forEach(m => m.userData.r = [0, 55]); b.meshes.forEach(m => m.userData.r = [55, 125]);
-      treeSets.far = treeSets.far || []; treeSets.far.push({ k, q, L, place });
+      oneRef(g.wood, bark, L, place, () => col('#ffffff'), [0, 125]).meshes[0].castShadow = true;
+      const a = oneRef(g.leaf, leaves[k][0], L, place, green, [0, 55]), b = oneRef(g.far, leaves[k][1], L, place, green, [55, 125]);
+      treeSets.far.push({ k, q, L, place });
       treeSets.crowns.push({ k, ref: a, list: L }, { k, ref: b, list: L }); });
     treeSets.items[k] = kinds[k]; }
   treeSets.crowns.forEach(c => c.ref.meshes.forEach(m => m.castShadow = true));
   { // from 125 m trees are flat pictures of themselves
-    const t0 = performance.now(); while (!(leafF.map.image && leafF.map.image.width) && performance.now() - t0 < 8000) await new Promise(r => setTimeout(r, 30));
-    const ST = window.__stands = FAR.stands(renderer, GROW, leafN, { lind: TREES.barkMaterial(false), bjork: TREES.barkMaterial(true) });
-    for (const f of treeSets.far) { const v = ST.V.findIndex(q => q.k === f.k && q.q === f.q), c = tiledRef(ST.geo(v), ST.mat, f.L, f.place, t => col(SEASON_CROWN.sommar[t[2] % 5])); c.meshes.forEach(m => m.userData.r = [125, 3000]); treeSets.stand = treeSets.stand || []; treeSets.stand.push({ k: f.k, ref: c, list: f.L }); }
+    const leafF = leaves.lind[1], t0 = performance.now(); while (!(leafF.map.image && leafF.map.image.width) && performance.now() - t0 < 8000) await new Promise(r => setTimeout(r, 30));
+    // two atlases: far.js picks its far-away trees from the first by index (0-2 broadleaf, 3-4 birch), the other species go in the second
+    const barks = { lind: TREES.barkMaterial('lind'), bjork: TREES.barkMaterial('bjork') }, FIRST = ['lind0', 'lind1', 'lonn0'];
+    const A = { lind: [...GROW.lind, GROW.lonn[0]], bjork: GROW.bjork }, rest = ['ek', 'oxel', 'kastanj', 'pil', 'korsbar', 'al'], B = { lind: rest.map(k => GROW[k][0]), bjork: [] };
+    const SA = window.__stands = FAR.stands(renderer, A, leaves.lind[0], barks), SB = FAR.stands(renderer, B, leaves.lind[0], barks);
+    treeSets.stand = [];
+    for (const f of treeSets.far) { const alt = rest.indexOf(f.k), ST = alt < 0 ? SA : SB, v = alt >= 0 ? alt : f.k === 'bjork' ? 3 + f.q : FIRST.indexOf(f.k + f.q);
+      treeSets.stand.push({ k: f.k, ref: oneRef(ST.geo(v), ST.mat, f.L, f.place, green, [125, 3000]), list: f.L }); }
   }
 }
 const FARC = await farData.then(J => J && FAR.build(J, scene, window.__stands));
@@ -1775,7 +1798,8 @@ function npcGeos(HS) {
 function npcLook(seed) {
   const h = k => hash(seed * 131 + k * 17), pick = (a, k) => a[Math.floor(h(k) * a.length)];
   const fem = h(1) < .48, hat = h(2) < .22 ? 1 + Math.floor(h(3) * 3) : 0;
-  return { fem, beard: !fem && h(4) < .35, jacket: h(12) < .4, hair: fem ? pick([2, 3, 4, 1, 2], 5) : pick([0, 0, 1, 4], 5), hairColour: pick(['#2b2420', '#5a3b26', '#8a5a34', '#c9a066', '#e9c77b', '#b8582f', '#9a9590', '#1d1d1f'], 6), hat, hatColour: pick(['#e3a63b', '#c8553d', '#2f4a63', '#3f6e4f', '#e8dcc0'], 7),
+  const k = fem ? 1 : 0, mix = h(20) < .72 && typeof MIX_HEAD !== 'undefined' ? { head: pick(MIX_HEAD[k], 21), body: pick(MIX_BODY[k], 22), hair: pick([0, 1, 1, 1, 2, 2, 3, 4].map(q => MIX_HAIR[q]), 23), skin: pick([0, 0, 1, 1, 1, 2, 3, 4].map(q => MIX_SKIN[q]), 24) } : null;
+  return { fem, mix, beard: !fem && h(4) < .35, jacket: h(12) < .4, hair: fem ? pick([2, 3, 4, 1, 2], 5) : pick([0, 0, 1, 4], 5), hairColour: pick(['#2b2420', '#5a3b26', '#8a5a34', '#c9a066', '#e9c77b', '#b8582f', '#9a9590', '#1d1d1f'], 6), hat, hatColour: pick(['#e3a63b', '#c8553d', '#2f4a63', '#3f6e4f', '#e8dcc0'], 7),
     top: pick(['#2f4a63', '#c8553d', '#3f6e4f', '#e3a63b', '#6b4f7a', '#25282d', '#8a9aa6', '#efe9dc', '#4f7f9a', '#d98c9e'], 8), trousers: pick(['#c9ab80', '#3d5a80', '#2b2f36', '#6f7780', '#4a5a3f', '#d9cfbf'], 9), shoes: pick(['#f4f4f2', '#f4f4f2', '#2b2f36', '#c8553d'], 10), skin: pick(['#f3c7a2', '#e9b58e', '#d39a72', '#a8714c', '#7a4e33', '#f6d6bd'], 11) };
 }
 const SKIN_T = ['#f3c7a2', '#e9b58e', '#d39a72', '#a8714c', '#7a4e33', '#f6d6bd'].map(col), NPC_HAIR = ['#2b2420', '#5a3b26', '#8a5a34', '#c9a066', '#e9c77b', '#b8582f', '#9a9590', '#1d1d1f'].map(col), NPC_PANTS = ['#c9ab80', '#3d5a80', '#2b2f36', '#6f7780', '#c9ab80', '#4a5a3f', '#d9cfbf'].map(col);
@@ -1871,8 +1895,11 @@ const free = (x, y) => pip(shore, x, y) && nearRoad(x, y) && !near(bgrid, x, y).
 const clearOfEdges = (x, y, r = .75) => !near(grid, x, y).some(e => { if (e.gap || (e.lv ? e.lv !== lvl : lvl)) return false; const ex = e[2] - e[0], ey = e[3] - e[1], l2 = ex * ex + ey * ey || 1, t = Math.max(0, Math.min(1, ((x - e[0]) * ex + (y - e[1]) * ey) / l2)); return Math.hypot(x - e[0] - ex * t, y - e[1] - ey * t) < r; });
 const clearOfVehicles = (x, y) => { try { const q = { x, y }; pushOutOfVehicles(q, .9); return Math.hypot(q.x - x, q.y - y) < .01; } catch (e) { return true; } }; // traffic may not exist yet
 const offCarriageway = (x, y) => { const nr = nearestRoad(x, y, [0]); return !nr || nr.d > nr.w / 2 + .4; };
+const inParked = (x, y, g = .35) => window.__parked && window.__parked.list.some(c => { const dx = x - c[0], dy = y - c[1]; if (Math.abs(dx) > 4 || Math.abs(dy) > 4 || c.hidden) return false; const fx = Math.sin(c[2]), fy = -Math.cos(c[2]); return Math.abs(dx * fx + dy * fy) < 2.4 + g && Math.abs(dx * fy - dy * fx) < 1 + g; });
+const wayOut = (x, y) => { // can you walk seven metres away from here? a flood over a half-metre grid
+  const S = .5, seen = new Set(['0,0']), q = [[0, 0]]; for (let h = 0; h < q.length && h < 1400; h++) { const [i, j] = q[h]; if (i * i + j * j > 196) return true; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (i + a) + ',' + (j + b); if (seen.has(k)) continue; seen.add(k); const px = x + (i + a) * S, py = y + (j + b) * S; if (clearOfEdges(px, py, .36) && !inParked(px, py, .1) && !inBuildingQ(px, py)) q.push([i + a, j + b]); } } return false; };
 function findFree(x, y, opts = {}) {
-  const ok = (px, py) => free(px, py) && clearOfEdges(px, py) && clearOfVehicles(px, py) && (!opts.sidewalk || offCarriageway(px, py));
+  const ok = (px, py) => free(px, py) && clearOfEdges(px, py) && clearOfVehicles(px, py) && !inParked(px, py) && wayOut(px, py) && (!opts.sidewalk || offCarriageway(px, py));
   if (ok(x, y)) return [x, y];
   for (let r = 1; r < 200; r += 1) for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (ok(px, py)) return [px, py]; }
   return opts.sidewalk ? findFree(x, y) : spawn;
@@ -2037,7 +2064,7 @@ function applyTime() {
   const t = clock.t;
   const hz = lerpKey(t, 1), zn = lerpKey(t, 2);
   if (STYLE === 'classic' || !GOLD) { sky.material.uniforms.h.value.copy(hz); sky.material.uniforms.z.value.copy(zn); scene.fog.color.copy(hz); }
-  sun.color.copy(lerpKey(t, 3)); sun.intensity = lerpKey(t, 4) * (nightF > .9 ? 1.2 : 2.25); hemi.intensity = lerpKey(t, 5) * (.80 + .30 * lerpKey(t, 6)); // the city's own light lifts the nights
+  sun.color.copy(lerpKey(t, 3)); sun.intensity = lerpKey(t, 4) * (nightF > .9 ? 1.2 : 2.25) * (season.s === 'host' && LOOK.U.wet.value > .8 ? .45 : 1); hemi.intensity = lerpKey(t, 5) * (.80 + .30 * lerpKey(t, 6)); // the city's own light lifts the nights
   hemi.color.copy(C1.set('#eaf4ff').lerp(C2.set('#6f84c0'), Math.min(1, lerpKey(t, 6))));
   nightF = lerpKey(t, 6);
   for (const m of nightWin) m.emissiveIntensity = nightF * 1.1;
@@ -2220,13 +2247,13 @@ const leaves = (() => {
   const N = 260, p = new Float32Array(N * 3), c = new Float32Array(N * 3), pal = ['#e8a33a', '#d9782f', '#f0c64a', '#c4552e'].map(col);
   for (let i = 0; i < N; i++) { p[i * 3] = (hash(i * 3 + 1) - .5) * 60; p[i * 3 + 1] = hash(i * 5 + 1) * 12; p[i * 3 + 2] = (hash(i * 7 + 1) - .5) * 60; const q = pal[i % 4]; c[i * 3] = q.r; c[i * 3 + 1] = q.g; c[i * 3 + 2] = q.b; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-  const m = new THREE.Points(g, new THREE.PointsMaterial({ size: .26, vertexColors: true, map: flakes.material.map, transparent: true, depthWrite: false, alphaTest: .02 })); m.frustumCulled = false; scene.add(m); return m;
+  const m = new THREE.Points(g, new THREE.PointsMaterial({ size: .24, vertexColors: true, map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.translate(32, 32); x.rotate(.6); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, -28); x.bezierCurveTo(20, -14, 17, 12, 0, 24); x.bezierCurveTo(-17, 12, -20, -14, 0, -28); x.fill(); x.strokeStyle = '#a98'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, -22); x.lineTo(0, 31); x.stroke(); return new THREE.CanvasTexture(c); })(), alphaTest: .4 })); m.frustumCulled = false; scene.add(m); return m;
 })();
 window.__weather = (dt, T) => {
   if ((weather.t -= dt) < 0) { weather.t = 90 + Math.random() * 200; weather.snow = Math.random() < .6; }
   const indoors = !!(window.__ow && window.__ow.room);
   flakes.visible = season.s === 'vinter' && weather.snow && !indoors && !window.__cine;
-  leaves.visible = season.s === 'host' && !indoors;
+  leaves.visible = season.s === 'host' && !indoors; if (leaves.visible) leaves.material.color.setScalar(1 - .82 * nightF);
   const cam = camera.position;
   if (flakes.visible) { const a = flakes.geometry.attributes.position.array; for (let i = 0; i < a.length; i += 3) { a[i + 1] -= dt * (1 + (i % 7) * .08); a[i] += Math.sin(T + i) * dt * .3; if (a[i + 1] < 0) a[i + 1] += 34; } flakes.geometry.attributes.position.needsUpdate = true; flakes.position.set(Math.round(cam.x / 70) * 70, Math.max(0, cam.y - 18), Math.round(cam.z / 70) * 70); }
   if (leaves.visible) { const a = leaves.geometry.attributes.position.array; for (let i = 0; i < a.length; i += 3) { a[i + 1] -= dt * .7; a[i] += Math.sin(T * 1.3 + i) * dt * .8; a[i + 2] += Math.cos(T + i) * dt * .5; if (a[i + 1] < 0) a[i + 1] += 12; } leaves.geometry.attributes.position.needsUpdate = true; leaves.position.set(cam.x, hAt(pos.x, pos.y), cam.z); }
@@ -2238,7 +2265,8 @@ function applySeason() {
   SNOW.value = season.s === 'vinter' ? .95 : 0;
   const winter = season.s === 'vinter', pal = SEASON_CROWN[season.s];
   if (FARC) FARC.season(pal, rng);
-  for (const c of [...treeSets.crowns, ...(treeSets.stand || [])]) { if (!treeSets.stand || !treeSets.stand.includes(c)) c.ref.meshes.forEach(m => m.visible = !winter); c.list.forEach((t, i) => { const a = c.ref.at[i]; let cc = pal[Math.floor(rng(t[2], 11) * pal.length)]; if (season.s === 'var' && c.k === 'bjork' && pal.indexOf(cc) > 3) cc = pal[0]; a.m.setColorAt(a.j, col(cc)); }); c.ref.meshes.forEach(m => { if (m.instanceColor) m.instanceColor.needsUpdate = true; }); }
+  TREES.treeSeason(season.s);
+  for (const c of [...treeSets.crowns, ...(treeSets.stand || [])]) { if (!treeSets.stand || !treeSets.stand.includes(c)) c.ref.meshes.forEach(m => m.visible = !winter); c.list.forEach((t, i) => { const a = c.ref.at[i]; a.m.setColorAt(a.j, col(TREES.crownColour(c.k, season.s, rng(t[2], 11)))); }); c.ref.meshes.forEach(m => { if (m.instanceColor) m.instanceColor.needsUpdate = true; }); }
   for (const b of treeSets.bare) b.meshes.forEach(m => m.visible = winter);
   for (const L of POLL.sets) { L.meshes.forEach(m => { m.visible = !winter; if (!winter) m.material.color.set(POLL[season.s]); }); }
   for (const L of LILAC.sets) { L.ref.meshes.forEach(m => m.visible = !winter); if (!winter) { const pal = LILAC[season.s]; L.items.forEach((l, i) => { const a = L.ref.at[i]; a.m.setColorAt(a.j, col(pal[l[2]])); }); L.ref.meshes.forEach(m => { if (m.instanceColor) m.instanceColor.needsUpdate = true; }); } }
@@ -2250,17 +2278,17 @@ function applySeason() {
 
 // ---------- pedestrians
 const CROWD = CH ? await initCrowd(scene, 'assets/people/') : null;
-const walkers = [];
+const walkers = window.__walkList = [];
 {
-  const routes = D.roads.filter(r => r.k !== 2 && P(r.p).length >= 2).map(r => ({ p: P(r.p), w: r.w, car: r.k === 0 }));
-  const lens = routes.map(r => r.p.reduce((s, p, i) => i ? s + Math.hypot(p[0] - r.p[i - 1][0], p[1] - r.p[i - 1][1]) : 0, 0));
-  const total = lens.reduce((a, b) => a + b, 0), N = 700;
+  // people keep to the pavements, the park paths and the promenade by the water (lines from nivaer/filer.py), and cross at the zebra crossings
+  const routes = D.walk.map(w => { const p = []; for (let i = 0; i < w.p.length; i += 2) p.push([w.p[i], w.p[i + 1]]); return { p, c: cumOf(p), m: w.m, w: w.w, path: w.m.length < 2, x: [] }; });
+  for (const e of D.wx || []) { routes[e[0]].x.push([e[1], routes[e[2]], e[3]]); routes[e[2]].x.push([e[3], routes[e[0]], e[1]]); }
+  const lens = routes.map(r => r.c.at(-1)), wt = routes.map((r, i) => lens[i] * r.w), total = wt.reduce((a, b) => a + b, 0), N = 700;
   const COATS = ['#2f4a63', '#c8553d', '#3f6e4f', '#e3a63b', '#6b4f7a', '#1f2a33', '#8a9aa6', '#b5473a', '#d9c6a3', '#4f7f9a'].map(col);
   const HATS = ['#e3a63b', '#c8553d', '#f4f1ea', '#2f4a63', '#3f6e4f', '#d7b8e0'].map(col);
   for (let i = 0; i < N; i++) {
-    let x = hash(i * 17 + 3) * total, k = 0; while (k < routes.length - 1 && x > lens[k]) x -= lens[k++];
-    const r = routes[k]; if (lens[k] < 15) continue;
-    walkers.push({ r, L: lens[k], s: x, dir: hash(i * 5) < .5 ? 1 : -1, side: (hash(i * 9) < .5 ? 1 : -1) * (r.car ? r.w / 2 + 1.3 : (r.w / 2) * (hash(i * 23) - .5)), v: .9 + hash(i * 29) * .7, coat: COATS[i % COATS.length], hat: HATS[(i * 7) % HATS.length], ph: hash(i) * 6, night: hash(i * 31) < .25, x: 0, y: 0, a: 0 });
+    let x = hash(i * 17 + 3) * total, k = 0; while (k < routes.length - 1 && x > wt[k]) x -= wt[k++];
+    const r = routes[k]; walkers.push({ r, L: lens[k], s: x / r.w, dir: hash(i * 5) < .5 ? 1 : -1, side: hash(i * 9), v: .9 + hash(i * 29) * .7, coat: COATS[i % COATS.length], hat: HATS[(i * 7) % HATS.length], ph: hash(i) * 6, night: hash(i * 31) < .25, x: 0, y: 0, a: 0 });
   }
   const HS = TS ? 1.16 : 1, NG = npcGeos(HS), VC = () => new THREE.MeshLambertMaterial({ vertexColors: true });
   const body = new THREE.InstancedMesh(NG.body, VC(), walkers.length), legs = new THREE.InstancedMesh(NG.legs, VC(), walkers.length), shoes = new THREE.InstancedMesh(NG.shoes, VC(), walkers.length);
@@ -2268,20 +2296,21 @@ const walkers = [];
   walkers.forEach((w, i) => { w.beanie = hash(i * 41) < .3; body.setColorAt(i, w.coat); hat.setColorAt(i, w.hat); head.setColorAt(i, SKIN_T[Math.floor(hash(i * 43) * SKIN_T.length)]); hair.setColorAt(i, NPC_HAIR[Math.floor(hash(i * 47) * NPC_HAIR.length)]); legs.setColorAt(i, NPC_PANTS[Math.floor(hash(i * 53) * NPC_PANTS.length)]); });
   const parts4 = [body, legs, head, hat, hair, shoes];
   parts4.forEach(m => { m.castShadow = true; m.frustumCulled = false; scene.add(m); });
-  const at = (w) => { let s = w.s; const p = w.r.p; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (s <= l || i === p.length - 1) { const f = Math.min(1, s / (l || 1)), dx = (b[0] - a[0]) / (l || 1), dy = (b[1] - a[1]) / (l || 1); return [a[0] + (b[0] - a[0]) * f - dy * w.side, a[1] + (b[1] - a[1]) * f + dx * w.side, Math.atan2(dx, dy)]; } s -= l; } return [p[0][0], p[0][1], 0]; };
+  const at = w => { const r = w.r, q = pathAt(r.p, r.c, w.s); let o; if (r.path) o = (w.side * 2 - 1) * r.m[0]; else { const f = w.s / (r.c.at(-1) || 1) * (r.m.length - 1), i = Math.min(r.m.length - 2, Math.floor(f)), m = r.m[i] + (r.m[i + 1] - r.m[i]) * (f - i); o = m * (.15 + .8 * w.side); }
+    if (w.o === undefined || Math.abs(w.o - o) > 4) w.o = o; w.o += (o - w.o) * .06; return [q[0] - q[3] * w.o, q[1] + q[2] * w.o, Math.atan2(q[2], q[3])]; };
   const hide = new THREE.Matrix4().makeScale(0, 0, 0);
   // the people closest to you are full animated characters, drawn from a pool; the rest stay simple
   const POOL = CH ? (isTouch || QUALITY === 'låg' ? 12 : QUALITY === 'hög' ? 40 : 28) : 0, pool = [];
   for (let k = 0; k < POOL; k++) { const c = CH.make(npcLook(k * 7 + 3)); c.group.visible = false; scene.add(c.group); pool.push({ c, w: null }); }
   // people follow you around: those far away are moved to pavements just out of sight, most of them to the bigger streets
-  const spots = []; routes.forEach((r, k) => { if (!r.car || lens[k] < 25) return; for (let q = 6; q < lens[k] - 4; q += 12) { const c = at({ r, s: q, side: 0 }); spots.push([c[0], c[1], r, lens[k], q, r.w > 11 ? 1 : r.w > 7.5 ? .6 : .3]); } });
+  const spots = []; routes.forEach((r, k) => { for (let q = 6; q < lens[k] - 4; q += 12) { const c = pathAt(r.p, r.c, q); spots.push([c[0], c[1], r, lens[k], q, r.w >= 8 ? 1 : r.w === 2 ? .7 : .35]); } });
   let lastX = 1e9, lastY = 1e9;
   const flock = (px, py) => {
     const jump = Math.hypot(px - lastX, py - lastY) > 60; lastX = px; lastY = py; const want = nightF > .7 ? 12 : isTouch ? 26 : 44, far = []; let n = 0;
     for (const w of walkers) { const d = Math.hypot(w.x - px, w.y - py); if (d < 125) { if (nightF < .7 || w.night) n++; } else if (d > 270 && !w.char && (nightF < .7 || w.night)) far.push(w); }
     if (n >= want || !far.length) return; const near = spots.filter(q => { const d = Math.hypot(q[0] - px, q[1] - py); return d < 115 && d > (jump ? 4 : 55); }); if (!near.length) return;
     for (let k = 0, t = 0; k < (jump ? want - n : 3) && t < 400 && far.length; t++) { const q = near[Math.floor(Math.random() * near.length)]; if (Math.random() > q[5]) continue;
-      const w = far.pop(); w.r = q[2]; w.L = q[3]; w.s = q[4] + Math.random() * 6; w.side = (Math.random() < .5 ? 1 : -1) * (q[2].w / 2 + .9 + Math.random() * 1.5); let c = at(w); if (inBuildingQ(c[0], c[1])) { w.side = Math.sign(w.side) * (q[2].w / 2 + .8); c = at(w); } w.x = c[0]; w.y = c[1]; k++; }
+      const w = far.pop(); w.r = q[2]; w.L = q[3]; w.s = q[4] + Math.random() * 6; w.side = Math.random(); w.o = undefined; w.cr = null; const c = at(w); w.x = c[0]; w.y = c[1]; k++; }
   };
   let poolT = 0;
   const assign = (px, py) => { flock(px, py);
@@ -2295,10 +2324,11 @@ const walkers = [];
     if (POOL && (poolT -= dt) < 0) { poolT = .4; assign(px, py); }
     walkers.forEach((w, i) => {
       const show = Math.abs(w.x - px) < 260 && Math.abs(w.y - py) < 260 && (nightF < .7 || w.night);
-      w.s += w.dir * w.v * dt * (show ? 1 : 1);
+      if (w.cr) { const c = w.cr; c.t += w.v * dt; const f = Math.min(1, c.t / c.l); w.x = c.a[0] + (c.b[0] - c.a[0]) * f; w.y = c.a[1] + (c.b[1] - c.a[1]) * f; w.a = Math.atan2(c.b[0] - c.a[0], c.b[1] - c.a[1]); if (f >= 1) { w.r = c.r; w.L = c.r.c.at(-1); w.s = c.s; w.o = 0; w.dir = Math.random() < .5 ? 1 : -1; w.cr = null; w.rest = w.v * 20; } }
+      else { const s0 = w.s; w.s += w.dir * w.v * dt; if (show && w.r.x.length && !((w.rest = (w.rest || 0) - w.v * dt) > 0)) for (const x of w.r.x) if ((s0 - x[0]) * (w.s - x[0]) <= 0) { if (Math.random() < .4) { const b = pathAt(x[1].p, x[1].c, x[2]); w.cr = { a: [w.x, w.y], b: [b[0], b[1]], l: Math.hypot(b[0] - w.x, b[1] - w.y) || 1, t: 0, r: x[1], s: x[2] }; if (w.cr.l > 32) w.cr = null; } break; } }
       if (w.s > w.L) { w.s = w.L; w.dir = -1; } if (w.s < 0) { w.s = 0; w.dir = 1; }
       if (w.dodge) { w.dodge.t -= dt; w.dk = (w.dk || 0) + ((w.dodge.t > 0 ? w.dodge.o : 0) - (w.dk || 0)) * Math.min(1, dt * 4); if (w.dodge.t < -1.5) { w.dodge = null; w.dk = 0; } }
-      const q = at(w); if (w.dk) { q[0] += Math.cos(q[2]) * -w.dk * 0 + (Math.cos(w.dA ?? (w.dA = heading)) * -w.dk); q[1] += Math.sin(w.dA) * w.dk; } else w.dA = undefined; w.x = q[0]; w.y = q[1]; w.a = q[2] + (w.dir < 0 ? Math.PI : 0);
+      const q = w.cr ? [w.x, w.y, w.a] : at(w); if (w.dk) { q[0] += Math.cos(q[2]) * -w.dk * 0 + (Math.cos(w.dA ?? (w.dA = heading)) * -w.dk); q[1] += Math.sin(w.dA) * w.dk; } else w.dA = undefined; w.x = q[0]; w.y = q[1]; w.a = q[2] + (w.dir < 0 && !w.cr ? Math.PI : 0); if (w.char && !w.cr) { const c = w.cq || (w.cq = { x: 0, y: 0, lv: null, ox: 0, oy: 0 }); c.x = w.x; c.y = w.y; collide(c, .32); const k = Math.min(1, dt * 5); c.ox += (Math.max(-1.2, Math.min(1.2, c.x - w.x)) - c.ox) * k; c.oy += (Math.max(-1.2, Math.min(1.2, c.y - w.y)) - c.oy) * k; w.x += c.ox; w.y += c.oy; } // step round trunks, bins and signs
       if (Math.hypot(w.x - px, w.y - py) < .9) { w.dir = -w.dir; }
       if (!show) { parts4.forEach(m => m.setMatrixAt(i, hide)); return; }
       if (w.char) { parts4.forEach(m => m.setMatrixAt(i, hide)); const g = w.char.group; g.position.set(w.x, hGo(w.x, w.y, w.a), -w.y); g.rotation.y = Math.PI - w.a; animateChar(w.char, { dt, speed: w.v, npc: true }); return; }
@@ -2308,48 +2338,18 @@ const walkers = [];
       body.setMatrixAt(i, M4); head.setMatrixAt(i, M4); hair.setMatrixAt(i, M4); hat.setMatrixAt(i, w.beanie ? M4 : hide);
       M4.compose(V3.set(w.x, hAt(w.x, w.y), -w.y), Q4.setFromAxisAngle(Y_UP, Math.PI - w.a), S3.set(1, .9 + Math.sin(w.s * 2.6 + w.ph) * .1, 1)); legs.setMatrixAt(i, M4); shoes.setMatrixAt(i, M4);
     });
+    window.__crossing = walkers.filter(w => w.cr && Math.abs(w.x - px) < 260 && Math.abs(w.y - py) < 260).map(w => ({ x: w.x, y: w.y, len: .8 }));
     parts4.forEach(m => m.instanceMatrix.needsUpdate = true);
   };
 }
 
 // ---------- birds: gulls over the water, pigeons on squares, ducks by the shore
 const shoreDist = (x, y) => { let best = 1e9; for (let i = 0; i < shore.length; i += 1) { const a = shore[i], c = shore[(i + 1) % shore.length]; if (Math.abs(a[0] - x) > 300 && Math.abs(c[0] - x) > 300) continue; const ex = c[0] - a[0], ey = c[1] - a[1], l2 = ex * ex + ey * ey || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (y - a[1]) * ey) / l2)); best = Math.min(best, Math.hypot(x - a[0] - ex * t, y - a[1] - ey * t)); } return best; };
-const gulls = [], pigeons = [], ducks = [];
-{
-  const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -.3, 0, 0, .25, -1, .0, -.05, 0, 0, -.3, 1, 0, -.05, 0, 0, .25], 3)); wing.computeVertexNormals();
-  const gm = new THREE.InstancedMesh(wing, new THREE.MeshLambertMaterial({ color: 0xf7f7f2, side: THREE.DoubleSide }), 14);
-  gm.frustumCulled = false; scene.add(gm);
-  for (let i = 0; i < 14; i++) gulls.push({ r: 20 + hash(i) * 40, h: 14 + hash(i * 3) * 18, ph: hash(i * 7) * 6.28, sp: .25 + hash(i * 11) * .25, cx: 0, cy: 0, set: false });
-  const pg = merged([[new THREE.SphereGeometry(.17, 8, 6).scale(1, .85, 1.3).translate(0, .2, 0), () => col('#8f96a3')], [new THREE.SphereGeometry(.09, 8, 6).translate(0, .36, .17), () => col('#6f8590')], [new THREE.ConeGeometry(.025, .07, 4).rotateX(Math.PI / 2).translate(0, .35, .27), () => col('#e8b04a')]]);
-  const pm = new THREE.InstancedMesh(pg, new THREE.MeshLambertMaterial({ vertexColors: true }), 40); pm.frustumCulled = false; pm.castShadow = true; scene.add(pm);
-  const plazaPts = []; for (const a of D.plazas) { const r = P(a.p); let cx = 0, cy = 0; r.forEach(p => { cx += p[0]; cy += p[1]; }); plazaPts.push([cx / r.length, cy / r.length]); }
-  for (const p of D.places || []) plazaPts.push([p[1], p[2]]);
-  for (let i = 0; i < 40; i++) { const c = plazaPts[i % plazaPts.length]; const x = c[0] + (hash(i * 3) - .5) * 10, y = c[1] + (hash(i * 5) - .5) * 10; pigeons.push({ x, y, hx: x, hy: y, a: hash(i) * 6, fly: 0, ph: hash(i * 13) * 6 }); }
-  const dg = merged([[new THREE.SphereGeometry(.22, 10, 8).scale(1, .7, 1.45).translate(0, .08, 0), () => col('#8b6f52')], [new THREE.SphereGeometry(.12, 10, 8).translate(0, .3, .25), () => col('#2f6b4a')], [new THREE.BoxGeometry(.09, .04, .14).translate(0, .27, .4), () => col('#e3a63b')]]);
-  const dm = new THREE.InstancedMesh(dg, new THREE.MeshLambertMaterial({ vertexColors: true }), 24); dm.frustumCulled = false; scene.add(dm);
-  const bp = D.boatPath || [];
-  for (let i = 0; i < 24; i++) { const s = shore[Math.floor(hash(i * 41) * shore.length)], n = shore[(Math.floor(hash(i * 41) * shore.length) + 1) % shore.length]; const l = Math.hypot(n[0] - s[0], n[1] - s[1]) || 1; const ox = (n[1] - s[1]) / l, oy = -(n[0] - s[0]) / l; for (let k = 0; k < 3; k++) ducks.push({ x: s[0] + ox * (5 + k * 1.2) + k * .9, y: s[1] + oy * (5 + k * 1.2) - k * .6, ph: hash(i * 7 + k) * 6, a: hash(i + k) * 6 }); if (ducks.length >= 24) break; }
-  window.__birds = (dt, px, py, now) => {
-    const T = now / 1000;
-    gulls.forEach((g, i) => {
-      if (!g.set || Math.hypot(g.cx - px, g.cy - py) > 260) { // re-home over the nearest water
-        let best = null; for (let k = 0; k < 12; k++) { const a = k / 12 * 6.28 + i, x = px + Math.cos(a) * 110, y = py + Math.sin(a) * 110; if (!pip(shore, x, y)) { best = [x, y]; break; } }
-        if (best) { g.cx = best[0]; g.cy = best[1]; g.set = true; }
-      }
-      const a = T * g.sp + g.ph, x = g.cx + Math.cos(a) * g.r, y = g.cy + Math.sin(a) * g.r, flap = Math.sin(T * 7 + g.ph) * .35;
-      M4.compose(V3.set(x, g.h + Math.sin(T * .7 + g.ph) * 2, -y), Q4.setFromEuler(new THREE.Euler(0, -a, flap * .2)), S3.set(1.1, 1 + flap, 1.1)); gm.setMatrixAt(i, M4);
-    }); gm.instanceMatrix.needsUpdate = true; gm.visible = nightF < .8;
-    pigeons.forEach((p, i) => {
-      const d = Math.hypot(p.x - px, p.y - py);
-      if (d < 3 && p.fly <= 0) { p.fly = 1.6; p.vx = (p.x - px) / (d || 1) * 6; p.vy = (p.y - py) / (d || 1) * 6; }
-      let alt = 0;
-      if (p.fly > 0) { p.fly -= dt; p.x += p.vx * dt; p.y += p.vy * dt; alt = Math.sin(Math.min(1, (1.6 - p.fly) / 1.6) * Math.PI) * 3; }
-      else { p.x += (p.hx - p.x) * dt * .05; p.y += (p.hy - p.y) * dt * .05; p.a += Math.sin(T + p.ph) * dt; }
-      const peck = p.fly > 0 ? 0 : Math.max(0, Math.sin(T * 3 + p.ph)) * .5;
-      M4.compose(V3.set(p.x, hAt(p.x, p.y) + alt, -p.y), Q4.setFromEuler(new THREE.Euler(peck, p.a, 0)), S3.set(1, 1, 1)); pm.setMatrixAt(i, M4);
-    }); pm.instanceMatrix.needsUpdate = true;
-    ducks.forEach((dk, i) => { const x = dk.x + Math.sin(T * .2 + dk.ph) * 3, y = dk.y + Math.cos(T * .17 + dk.ph) * 3; M4.compose(V3.set(x, .02 + Math.sin(T * 2 + dk.ph) * .03, -y), Q4.setFromAxisAngle(Y_UP, T * .2 + dk.ph + Math.PI / 2), S3.set(1, 1, 1)); dm.setMatrixAt(i, M4); }); dm.instanceMatrix.needsUpdate = true;
-  };
+let gulls, pigeons, ducks;
+{ // the birds themselves live in birds.js
+  const B = (await import('./birds.js?v=66')).initBirds(THREE, { scene, D, shore, pip, hAt, asphAt, inBuildingQ, inPark, onDeck, P });
+  ({ gulls, pigeons, ducks } = B); window.__birdsys = B;
+  window.__birds = (dt, px, py, now) => B.update(dt, px, py, now, nightF);
 }
 
 // ---------- boats that travel around the island
@@ -2431,7 +2431,8 @@ function snapToLane(x, y, dx, dy) { // nearest car road aligned with travel dire
     if (d < 9 && score < bs) { bs = score; best = { r, cx, cy, ux: ex / l, uy: ey / l, fw: cs >= 0 }; }
   }
   if (!best) return null;
-  const o = laneOffset(best.r, best.fw);
+  let o = laneOffset(best.r, best.fw);
+  if (best.r.lo) { const q = best.r.lp || (best.r.lp = P(best.r.p)); let s = 0, bs2 = 1e9, at = 0; for (let i = 1; i < q.length; i++) { const a = q[i - 1], b = q[i], ex = b[0] - a[0], ey = b[1] - a[1], l = Math.hypot(ex, ey) || 1, t = Math.max(0, Math.min(1, ((best.cx - a[0]) * ex + (best.cy - a[1]) * ey) / (l * l))), d = Math.hypot(best.cx - a[0] - ex * t, best.cy - a[1] - ey * t); if (d < bs2) { bs2 = d; at = s + l * t; } s += l; } const L = best.r.lo[best.fw ? 1 : 2]; o = L[Math.max(0, Math.min(L.length - 1, Math.round(at / best.r.lo[0])))]; }
   return [best.cx - best.uy * o, best.cy + best.ux * o];
 }
 function resample(pts, step) {
@@ -2449,7 +2450,7 @@ function lanePath(route) {
   const lp = rs.map((q, i) => { const a = rs[Math.max(0, i - 1)], b = rs[Math.min(rs.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return snapToLane(q[0], q[1], (b[0] - a[0]) / l, (b[1] - a[1]) / l) || q; });
   return smoothPath(lp, 3, 3);
 }
-const cumOf = p => { const c = [0]; for (let i = 1; i < p.length; i++) c.push(c[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return c; };
+function cumOf(p) { const c = [0]; for (let i = 1; i < p.length; i++) c.push(c[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return c; }
 function pathAt(p, c, s) { // position and unit direction at distance s
   s = Math.max(0, Math.min(c[c.length - 1], s)); let lo = 1, hi = p.length - 1;
   while (lo < hi) { const m = (lo + hi) >> 1; if (c[m] < s) lo = m + 1; else hi = m; }
@@ -2786,6 +2787,8 @@ const CAR_TYPES = [ // mostly white, black, greys and dark blue, as on any Swedi
   { m: CARS.makeCar('suv'), w: 4, cols: ['#17191b', '#d9dbda', '#7c8388', '#2f3a44', '#1f2d40'] },
   { m: CARS.makeCar('sedan'), w: 3, cols: ['#17191b', '#9aa0a4', '#d9dbda', '#27333f', '#4b1518'] },
   { m: CARS.makeCar('sedan', 'taxi'), w: 1, cols: ['#17191b', '#d9dbda'] },
+  { m: CARS.makeCar('elbil'), w: 2.6, cols: ['#e6e7e6', '#22262b', '#5f6d78', '#8f1f24', '#274266', '#aeb3b5'] },
+  { m: CARS.makeCar('minibuss'), w: 1, cols: ['#d9dbda', '#2b2f33', '#5c6469', '#39506b'] },
   { m: CARS.makeCar('skap', 'skap'), w: 1.2, cols: ['#dcdddb', '#dcdddb', '#cfd1cf', '#1f3f77'] },
 ];
 const CAR_W = CAR_TYPES.reduce((s, t) => s + t.w, 0);
@@ -2910,7 +2913,10 @@ const traffic = { agents: [] };
   edges.forEach(e => {
     for (const dir of [1, -1]) {
       if ((e.ow === 1 && dir < 0) || (e.ow === -1 && dir > 0)) continue;
-      let pts = offsetLine(e.pts, laneOffset(e, dir > 0)); if (dir < 0) pts = pts.slice().reverse();
+      const own = dir > 0 ? e.lf : e.lb; // every lane has its own line, measured between the kerbs and the parked cars (nivaer/filer.py)
+      for (const q0 of own && own.length ? own : [null]) {
+      let pts; if (q0) { pts = []; for (let i = 0; i < q0.length; i += 2) pts.push([q0[i], q0[i + 1]]); } else { pts = offsetLine(e.pts, laneOffset(e, dir > 0)); if (dir < 0) pts = pts.slice().reverse(); }
+      if (pts.length < 2) continue;
       const from = dir > 0 ? e.a : e.b, to = dir > 0 ? e.b : e.a;
       const c = cumOf(pts), L = c.at(-1), s0 = Math.min(nodes[from].r, L * .4), s1 = Math.max(L - nodes[to].r, L * .6);
       const trimmed = []; for (let s = s0; s < s1; s += 2) trimmed.push(pathAt(pts, c, s).slice(0, 2)); trimmed.push(pathAt(pts, c, s1).slice(0, 2));
@@ -2920,7 +2926,7 @@ const traffic = { agents: [] };
       const st = pathAt(lane.p, lane.c, 0), en = pathAt(lane.p, lane.c, lane.L); lane.sd = [st[2], st[3]]; lane.ed = [en[2], en[3]];
       lane.mid = pathAt(lane.p, lane.c, lane.L / 2);
       lanes.push(lane); nodes[from].out.push(lane);
-    }
+      } }
   });
   traffic.lanes = lanes; traffic.nodes = nodes;
   const phaseOf = (node, dx, dy, now) => { const a = ((Math.atan2(dx, dy) % Math.PI) + Math.PI) % Math.PI, g = Math.round(a / (Math.PI / 2)) % 2, t = (now + node.off) % 34; if (g === 0) return t < 14 ? 'g' : t < 17 ? 'y' : 'r'; return t >= 17 && t < 31 ? 'g' : t >= 31 ? 'y' : 'r'; };
@@ -2933,7 +2939,7 @@ const traffic = { agents: [] };
   };
   const chooseNext = lane => {
     const opts = nodes[lane.to].out.filter(l => l.e !== lane.e); if (!opts.length) return null;
-    const w = opts.map(l => { const cs = l.sd[0] * lane.ed[0] + l.sd[1] * lane.ed[1]; return (l.out ? .25 : 1) * (cs > .7 ? 2.2 : cs > -.3 ? 1 : .15); });
+    const w = opts.map(l => { const cs = l.sd[0] * lane.ed[0] + l.sd[1] * lane.ed[1], q = lane.p.at(-1), side = Math.abs((l.p[0][0] - q[0]) * -lane.ed[1] + (l.p[0][1] - q[1]) * lane.ed[0]); return (l.out ? .25 : 1) * (cs > .7 ? 2.2 * (side > 2 ? .12 : 1) : cs > -.3 ? 1 : .05); }); // straight on stays in its lane
     let x = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < opts.length; i++) { x -= w[i]; if (x <= 0) return opts[i]; } return opts[0];
   };
   // meshes: one instanced pair per car type
@@ -2967,7 +2973,7 @@ const traffic = { agents: [] };
   };
   window.__traffic = (dt, px, py, now, busList) => {
     // rebuild the hash: cars, buses, the player
-    hgrid.clear(); traffic.agents.forEach(hadd); (busList || []).forEach(hadd);
+    hgrid.clear(); traffic.agents.forEach(hadd); (busList || []).forEach(hadd); for (const w of window.__crossing || []) hadd(w);
     if (!ride.bus) hadd(window.__playerObs ? window.__playerObs(px, py) : { x: px, y: py, len: 1, player: 1 });
     const target = Math.round(N * (nightF > .7 ? .35 : 1));
     if (traffic.agents.length < target * .7) for (let k = 0; k < 10; k++) spawnOne(px, py);
@@ -3394,8 +3400,8 @@ function frame(now) {
   if (snapCam || !playing) { camera.position.copy(camTarget); snapCam = false; } else camera.position.lerp(camTarget, 1 - Math.exp(-dt * 11));
   camera.lookAt(pos.x, pY + 1.4, -pos.y);
   { // while you choose a character the picture is shifted so the character stands in the middle of the free space beside the panel
-    const open = !!(window.__run && window.__run.setupOpen), w = innerWidth, h = innerHeight, pn = open && w > h && window.__run.setupWidth ? window.__run.setupWidth() : 0, key = pn ? w + 'x' + h + ':' + pn : '';
-    if (key !== viewKey) { viewKey = key; if (pn) camera.setViewOffset(w, h, -pn / 2, 0, w, h); else camera.clearViewOffset(); } }
+    const open = !!(window.__run && window.__run.setupOpen), w = innerWidth, h = innerHeight, pn = open && w > h && window.__run.setupWidth ? window.__run.setupWidth() : 0, pb = open && w <= h && w <= 700 ? Math.round(h * .56) : 0, key = pn || pb ? w + 'x' + h + ':' + pn + ':' + pb : '';
+    if (key !== viewKey) { viewKey = key; if (pn) camera.setViewOffset(w, h, -pn / 2, 0, w, h); else if (pb) camera.setViewOffset(w, h, 0, pb / 2, w, h); else camera.clearViewOffset(); } }
   if (window.__fpCam) { const c = window.__fpCam, g = (c.z !== undefined ? c.z : hAt(c.x, c.y)) + c.h; camera.position.set(c.x, g, -c.y); camera.lookAt(c.x + Math.sin(c.hd) * 10, g + Math.tan(c.p) * 10, -(c.y + Math.cos(c.hd) * 10)); if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); } player.visible = false; } // test hook: a street-level camera to compare with Street View
   if (window.__cine) { const c = window.__cine; camera.position.set(c.p[0], c.p[2], -c.p[1]); camera.lookAt(c.l[0], c.l[2], -c.l[1]); if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); } player.visible = false; } // intro drone camera
   { const sx = window.__cine ? window.__cine.l[0] : pos.x, sy = window.__cine ? window.__cine.l[1] : pos.y, sh = window.__cine ? hAt(sx, sy) : pY;
@@ -3430,8 +3436,8 @@ window.__ctx = { parkedCars, gBase, asphAt, THREE, scene, camera, renderer, D, B
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, getPitch: () => pitch, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, pushOutOfVehicles, traffic, segHit, streetAt, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=65'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
-try { const ow = await import('./openworld.js?v=65'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+try { const mod = await import('./missions.js?v=66'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const ow = await import('./openworld.js?v=66'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
 { // blades of grass near the camera, where the painted ground is lawn
   let gd = null, gs = ''; const c = groundCanvas, L = [0, 0, 0], roadHit = (x, y) => (CARG.get(Math.floor(x / CARC) + ',' + Math.floor(y / CARC)) || []).some(s => { const ex = s[2] - s[0], ey = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * ex + (y - s[1]) * ey) / (ex * ex + ey * ey || 1))); return Math.hypot(x - s[0] - ex * t, y - s[1] - ey * t) < s[4] + .2; });
   const lawnAt = (x, y) => { const px = Math.floor((x - W0) * GS), py = Math.floor((N1 - y) * GS); if (px < 2 || py < 2 || px >= c.width - 2 || py >= c.height - 2) return null; const o = (py * c.width + px) * 4, r = gd[o], g = gd[o + 1], b = gd[o + 2]; if (g - Math.max(r, b) < (season.s === 'host' ? 4 : 16) || g - b < 30) return null; if (roadHit(x, y) || pathNear(x, y)) return null; const f = v => Math.pow(v / 255, 2.2); L[0] = f(r) * .60; L[1] = f(g) * .54; L[2] = f(b) * .42; if (season.s === 'host') { L[0] *= 1.35; L[1] *= 1.3; } return L; };

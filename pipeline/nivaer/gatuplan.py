@@ -61,6 +61,7 @@ def build(D,A):
     for s in (22,52,82,112,143,170.5,218,242,267.5,297,327,357,378,408,440,467,497,526,551): pl['dl'].append([*map(lambda v:round(v,2),at(s,Kw(s)-.62)),round(ang(s),3)])
     for s in (608,637,664,684,709,733,756,782,833,857,882,906,930,956,979,1006,1030): pl['dl'].append([*map(lambda v:round(v,2),at(s,Re(s)-.1)),round(ang(s),3)])
     for s in list(range(824,962,11))+list(range(982,1044,11))+list(range(1062,1150,12)): pl['will'].append([*map(lambda v:round(v,2),at(s,-21.4 if s<1050 else -20.6)),round((s*.61)%6.28,2)])
+    pl['will']+=[[833.6,-539.2,1.2],[864.6,-546.4,3.1]] # between the houses 56, 54 and 52
     # crossings, one flight of bars per roadway
     xc=[c for c in D['xcross'] if not inz2.contains(Point(c[0],c[1]))]
     def zeb(s,o0,o1): x,y=at(s,(o0+o1)/2); xc.append([round(x,2),round(y,2),round(ang(s),3),round(abs(o0-o1)+.3,1),2,1])

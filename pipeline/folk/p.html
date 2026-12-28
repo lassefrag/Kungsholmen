@@ -1,0 +1,10 @@
+<body style="margin:0"><script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script><script type="module">
+import * as THREE from 'three'; import * as LOOK from './js/look.js?v=65';
+const q=new URLSearchParams(location.search), D=await(await fetch('kungsholmen.json')).json();
+const scene=new THREE.Scene(); scene.background=new THREE.Color('#9cc4dd'); const TICKS=[]; const pip=(r,x,y)=>{let i,j,c=false;for(i=0,j=r.length-1;i<r.length;j=i++)if((r[i][1]>y)!=(r[j][1]>y)&&x<(r[j][0]-r[i][0])*(y-r[i][1])/(r[j][1]-r[i][1])+r[i][0])c=!c;return c;};
+scene.add(new THREE.HemisphereLight('#dfefff','#8a8070',1.6)); const sun=new THREE.DirectionalLight('#fff0d8',3); sun.position.set(-60,90,120); scene.add(sun);
+const fl=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({color:'#8d9094'})); fl.position.y=3; scene.add(fl);
+const M=await import('./js/places/'+q.get('m')+'.js?x='+Math.random()); const t0=performance.now(); M.build({THREE,scene,gBase:()=>3,hAt:()=>3,D,LOOK,TICKS,season:()=>'sommar',col:c=>new THREE.Color(c),pip,solid(){},asphAt:()=>false,inB:()=>false}); console.log('build ms',performance.now()-t0);
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); r.setSize(innerWidth,innerHeight); r.toneMapping=THREE.ACESFilmicToneMapping; document.body.append(r.domElement); const pm=new THREE.PMREMGenerator(r); const es=new THREE.Scene(); es.background=new THREE.Color('#a8c8dc'); scene.environment=pm.fromScene(es).texture;
+window.cam=(x,y,h,hd,p,f,n=0)=>{ if(LOOK.U.night)LOOK.U.night.value=n; const c=new THREE.PerspectiveCamera(f,innerWidth/innerHeight,.1,3000); c.position.set(x,h,-y); c.lookAt(x+Math.sin(hd*Math.PI/180)*10,h+Math.tan(p)*10,-(y+Math.cos(hd*Math.PI/180)*10)); r.render(scene,c); r.render(scene,c); return r.info.render.triangles; }; window.ok=1;
+</script>

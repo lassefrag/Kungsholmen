@@ -55,3 +55,5 @@ Markhöjdmodell Nedladdning, grid 1+ och Laserdata Nedladdning, skog (skanning 2
 - `pipeline/nivaer/gatuplan.py` (anropas av `prep_kerb.py`) är gatornas uppdelning: Norr Mälarstrand uppmätt sektion för sektion, resten från OSM-taggar. Ritas av `site/js/places/gatuplan.js`.
 - `pipeline/folk/prep_masks.py` gör hår- och hudmaskerna till karaktärsvalet (`masks.png`, `mix.json`), `look.py thumbs` gör miniatyrerna (`choices.jpg`).
 - `site/js/places/`: `tunnelbana.js` (uppgångar och garage), `klarastrand.js` (led, spår, tåg), `gatan.js` (skåp, korgar, skyltar).
+- Sista stegen, i ordning efter `prep_rails.py`: `husen.py` (klipper ut handbyggda hus), `fasader.py` (färger och detaljer från Street View), `pipeline/tbana/prep_tbana.py`, `pipeline/gardar/prep_gardar.py`, `dump_cars.py` och `filer.py` (körfält, trottoarer och övergångar mätta mot kantsten och parkerade bilar).
+- `site/js/places/`: `nmsfem.js` (Norr Mälarstrand 52-60), `thorildsplan.js` (tunnelbanan i dagen), `gardar.js` (innergårdar), `vader.js` (snövallar, regn). `site/js/birds.js` fåglarna. `pipeline/folk/plats.py` visar en platsmodul för sig, snabbt.
