@@ -83,7 +83,7 @@ B = [ # name, type, walkable, axis, options
  ('Stadshusbron', 'stone', 1, lambda: way('Stadshusbron', 1976, -449), {'ext': 14, 'shut': [0]}),
  ('Klarabergsviadukten', 'conc', 1, lambda: [(1925, -186), (1858, -219), (1760, -266), (1690, -300)], {'half': 24, 'ext': 10, 'shut': [0]}),
  ('Ekelundsbron', 'conc', 1, lambda: way('Ekelundsbron', -535, 951), {'ext': 8, 'shut': [0]}),
- ('Sankt Eriksbron', 'erik', 1, lambda: way('Sankt Eriksbron', 679, 484), {'shut': [1], 'arch': 1, 'ext': 6}),
+ ('Sankt Eriksbron', 'erik', 1, lambda: way('Sankt Eriksbron', 679, 484), {'shut': [1], 'ext': 6}),
  ('Pålsundsbron', 'stone', 0, lambda: way('Pålsundsbron', 658, -1318), {}),
  ('Rörstrandsbron', 'thin', 0, lambda: way('Rörstrandsbron', 225, 903), {}),
  ('Alviksbron', 'alvik', 0, lambda: way('Alviksbron', -2240, -501), {}),
@@ -95,7 +95,7 @@ B = [ # name, type, walkable, axis, options
 def along(q, *pts): s = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; return [round(float(s[np.argmin(np.hypot(q[:, 0] - x, q[:, 1] - y))]), 1) for x, y in pts]
 def _v(q): a = along(q, (205, -815))[0]; return [[a - 168, a, 3.5], [a, a + 204, 3.5]]
 def _t(q): a, b = along(q, (-1475, 135), (-1656, 145)); return [[a, b, 2.5]]
-ARCH = {'Sankt Eriksbron': lambda q: [[30, 83, 4.5], [83, 136, 4.5]], 'Västerbron': _v, 'Tranebergsbron': _t, 'Tunnelbanan': _t}
+ARCH = {'Västerbron': _v, 'Tranebergsbron': _t, 'Tunnelbanan': _t}
 if __name__ == '__main__':
     out = []
     for n, t, k, ax, o in B:

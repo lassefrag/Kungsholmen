@@ -1,7 +1,7 @@
 """The layout of the streets. Norr Mälarstrand is measured line by line in straightened aerial strips and Street View; the rest of the island gets
 cycle lanes, turn arrows, bus lanes, refuges and stop lines from the OSM tags. Called by prep_kerb.py; the result is D['plan'], drawn by js/places/gatuplan.js."""
 import sys,json,math,numpy as np; sys.path.insert(0,'/home/claude/kgame/lm')
-import geo
+import geo,eriksgatan as EG
 from scipy.ndimage import gaussian_filter1d as gf
 from shapely.geometry import LineString,Point,Polygon,MultiPolygon; from shapely.ops import unary_union; from shapely.strtree import STRtree; from shapely.prepared import prep
 REF=[(542,-458),(572,-465),(593,-471),(669,-494),(723,-510),(1024,-599),(1080,-613),(1121,-615),(1188,-616),(1334,-618),(1375,-616),(1417,-614),(1497,-610),(1536,-608),(1579,-604),(1645,-593),(1736,-573)]
@@ -21,7 +21,7 @@ def _off(o,y0,y1,n=8): # points beside the middle of Scheelegatan, o metres to t
         k=0 if y<-212.7 else 1; (ax,ay),(bx,by)=Q[k],Q[k+1]; L=math.hypot(bx-ax,by-ay); x=ax+(bx-ax)*(y-ay)/(by-ay); out.append((x-(by-ay)/L*o,y+(bx-ax)/L*o))
     return out
 SCH=Polygon(_off(6,-194,-264)+_off(11.7,-262,-196)[::1]).buffer(0)
-EXTRA=SCH.buffer(1.2)
+EXTRA=unary_union([SCH.buffer(1.2),EG.ZONE.buffer(4)])
 ZW=[173,261.5,366.5,557.5]; ZE=[675.5,801.5,969.5,1048.5]; WHITE=0
 def build(D,A):
     """returns the new asphalt; edits parking, crossings, lamps, trees and cycle routes in D"""
@@ -33,7 +33,7 @@ def build(D,A):
     # the parking street opens to the carriageway at both ends of each stretch
     add+=[band(176,190,lambda s:Kw(s)+.2,Aw),band(-6,3,2.7,Aw)] if False else [band(178,190,lambda s:Kw(s)+.2,Aw)]
     A=A.difference(band(1077,1141,-4.7,-8.4)) # the paved island between the street and the bus lane
-    A=unary_union([A.difference(zone),*[a.intersection(zone.buffer(.3)) for a in add]]); A=unary_union([A,SCH]); A=A.buffer(.05).buffer(-.05)
+    A=unary_union([A.difference(zone),*[a.intersection(zone.buffer(.3)) for a in add]]); A=EG.asphalt(unary_union([A,SCH])); A=A.buffer(.05).buffer(-.05)
     inz=prep(zone); inz2=prep(zone.buffer(1.5)); inside=lambda x,y:inz.contains(Point(x,y))
     # cycle tracks: asphalt at pavement height with a dashed middle line and symbols
     pl['surf']+= [[0,2.0]+r1(run(0,562,Cw)),[0,1.5]+r1(run(600,1052,Ce))]
@@ -106,7 +106,7 @@ def build(D,A):
             l=LineString([(r['p'][i]/10,r['p'][i+1]/10) for i in range(0,len(r['p']),2)])
             if l.intersection(zone).length>.6*l.length: r['gone']=1
     D['roads']=[r for r in D['roads'] if not r.get('gone')]
-    general(D,A,pl,xc,zone); TR=prep(unary_union([LineString([(q[i],q[i+1]) for i in range(2,len(q),2)]).buffer(q[1]+1) for q in pl['surf']])); pl['arr']=[a for a in pl['arr'] if not TR.contains(Point(a[0],a[1]))]; D['plan']=pl; print({k:len(v) for k,v in pl.items()}); return A,xc
+    xc=EG.plan(D,A,pl,xc,line); general(D,A,pl,xc,unary_union([zone,EG.ZONE])); TR=prep(unary_union([LineString([(q[i],q[i+1]) for i in range(2,len(q),2)]).buffer(q[1]+1) for q in pl['surf']])); pl['arr']=[a for a in pl['arr'] if not TR.contains(Point(a[0],a[1]))]; D['plan']=pl; print({k:len(v) for k,v in pl.items()}); return A,xc
 def general(D,A,pl,xc,zone):
     R=[(LineString([(r['p'][i]/10,r['p'][i+1]/10) for i in range(0,len(r['p']),2)]),r) for r in D['roads'] if r['k']==0 and len(r['p'])>=4]; T=STRtree([l for l,_ in R]); AP=prep(A); nm=D['names']; zb=prep(zone.buffer(3)); I=prep(Polygon([(D['island']['p'][i]/10,D['island']['p'][i+1]/10) for i in range(0,len(D['island']['p']),2)]))
     PK=STRtree([Point(q['p'][i],q['p'][i+1]) for q in D['parking'] for i in range(0,len(q['p']),2)]) ; PL=STRtree([LineString([(q['p'][i],q['p'][i+1]) for i in range(0,len(q['p']),2)]) for q in D['parking'] if len(q['p'])>=4]); PLg=list(PL.geometries)

@@ -93,6 +93,15 @@ low = asph & ~BU & (ni.maximum_filter(h, 5) - ni.minimum_filter(h, 5) < 1.3) & (
 h = np.where(keep, h_, h)
 for (xa, ya, xb, yb, z) in [(-136, -81, -106, -58, 3.05), (106, -57, 115, -45, 17.0), (116, -57, 123, -45, 11.6)]: h[int(ya - y0):int(yb - y0) + 1, int(xa - x0):int(xb - x0) + 1] = z  # the mouths of the tunnel under Lindhagensplan
 s_ = (XX > 1832) & (XX < 1893) & (YY > -572) & (YY < -508); h[s_] = np.minimum(h[s_], 2.75); h = np.where(ni.binary_dilation(s_, iterations=4) & ~s_, np.minimum(h, 3.4), h)  # the courtyard of the City Hall is level
+# Kungsholms strand at S:t Eriksbron: the houses stand on the quay and the street runs level under the bridge; the old bank was the scan filling in under the deck
+from shapely import contains_xy; from shapely.geometry import Polygon as _P
+_q = [(602, 498.5), (621, 498.3), (662.6, 482.6), (663.8, 487.6), (685.8, 478.6), (686, 476), (732.4, 460.8), (746.2, 456), (752, 472), (735, 482), (700, 494), (660, 506), (622, 518), (603, 521)]
+s_ = contains_xy(_P(_q), XX, YY); print('quay levelled', s_.sum(), round(float(h[s_].max()), 1)); h[s_] = np.minimum(h[s_], 2.05)
+import eriksgatan as EG
+from shapely.geometry import Point as _Pt
+_a, _b = EG.KS.coords[0], EG.KS.coords[-1]; _L = EG.KS.length; _u = ((_b[0] - _a[0]) / _L, (_b[1] - _a[1]) / _L); T_ = (XX - _a[0]) * _u[0] + (YY - _a[1]) * _u[1]; O_ = -(XX - _a[0]) * _u[1] + (YY - _a[1]) * _u[0]  # the walk by the water lies level from the kerb to the edge of the quay
+_k = np.arange(0, int(_L) + 1); _pr = ni.gaussian_filter1d(np.array([h[int(round(_a[1] + _u[1] * t + _u[0] * 6 - y0)), int(round(_a[0] + _u[0] * t - _u[1] * 6 - x0))] for t in _k]), 6, mode='nearest')
+s_ = (T_ > 3) & (T_ < _L - 3) & (O_ > 5.4) & (O_ < 14.6); h[s_] = np.interp(T_[s_], _k, _pr)
 np.save('/tmp/h1.npy', h.astype('f4')); np.save('/tmp/asph1.npy', asph)
 # which tiles need it: the coarse surface is wrong by much on open ground
 err = np.abs(h - coarse) * (land & ~BU); q = T // 4

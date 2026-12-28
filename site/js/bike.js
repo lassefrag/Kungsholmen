@@ -20,7 +20,7 @@ export function makeBike(merged) {
   wb.position.set(0, Y, B); pivot.position.set(0, .64, .405); pivot.rotation.x = -.21; const inner = new THREE.Group(); inner.rotation.x = .21; const turn = new THREE.Group(); inner.position.set(0, 0, 0); st.position.set(0, -.64, -.405); wf.position.set(0, Y - .64, F - .405); inner.add(st, wf); turn.add(inner); pivot.add(turn); ck.position.set(0, bbY, bbZ); g.add(wb, fr, pivot, ck, pl, pr);
   const Bk = { g, mat, a: Math.random() * 6, steer: 0, roll: 0, lean: 0,
     update(dt, v, pedalling, turnRate) { Bk.roll += v * dt / .356; wb.rotation.x = wf.rotation.x = Bk.roll; const cad = pedalling ? Math.min(8.8, 2.6 + Math.abs(v) * .42) : 0; Bk.cad = (Bk.cad || 0) + (cad - (Bk.cad || 0)) * Math.min(1, dt * 5); Bk.a += Bk.cad * dt;
-      ck.rotation.x = Bk.a; const p = Bk.foot(1), q = Bk.foot(-1); pl.position.set(.14, p[0], p[1]); pr.position.set(-.14, q[0], q[1]); const s = Math.max(-.5, Math.min(.5, turnRate * 1.3 / Math.max(2.5, Math.abs(v)))); Bk.steer += (s - Bk.steer) * Math.min(1, dt * 8); turn.rotation.y = Bk.steer; const L = Math.max(-.42, Math.min(.42, Math.atan(turnRate * Math.min(8, Math.abs(v)) / 9.8))); Bk.lean += (L - Bk.lean) * Math.min(1, dt * 5); },
+      ck.rotation.x = Bk.a; const p = Bk.foot(1), q = Bk.foot(-1); pl.position.set(.14, p[0], p[1]); pr.position.set(-.14, q[0], q[1]); const s = Math.max(-.5, Math.min(.5, turnRate * 1.3 / Math.max(2.5, Math.abs(v)))); Bk.steer += (-s - Bk.steer) * Math.min(1, dt * 8); turn.rotation.y = Bk.steer; const L = Math.max(-.36, Math.min(.36, Math.atan(turnRate * Math.min(5, Math.abs(v)) / 9.8))); Bk.lean += (L - Bk.lean) * Math.min(1, dt * 5); },
     foot: s => [bbY - s * Math.cos(Bk.a) * CR, bbZ - s * Math.sin(Bk.a) * CR], turn };
   return Bk;
 }
