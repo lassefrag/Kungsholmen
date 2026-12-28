@@ -1,20 +1,22 @@
 // Bridges and tunnels: surfaces above (or below) the ground that you can walk, ride and drive on, measured from the laser scan (nivaer/prep_decks.py).
 import * as THREE from 'three';
-import * as LOOK from './look.js?v=67';
+import * as LOOK from './look.js?v=68';
 const col = c => new THREE.Color(c);
 // ---------- where the surfaces are
+// a floating pier: gangway, platform and the round end
+export const halfW = (d, l) => { const [a, r, c] = d.hw, e = l - c; return Math.max(l < a ? 1 : l < c ? 1.75 : 0, Math.abs(e) < r ? Math.sqrt(r * r - e * e) : 0); };
 export function lookup(list, gAt, inside) {
   const CELL = 24, G = new Map(), D = list.map((d, id) => { const p = d.p, s = [0]; for (let i = 1; i < p.length; i++) s.push(s[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); const K0 = LOOKS[d.t] || LOOKS.conc, w = d.w / 2, wk = Math.min(K0.walk, w * .3); return { ...d, id, s, L: s[s.length - 1], road: wk && d.t !== 'tunnel' ? w - wk - .25 : 1e9 }; });
   for (const d of D) for (let i = 0; i < d.p.length - 1; i++) { const a = d.p[i], b = d.p[i + 1], w = d.w / 2 + 1; for (let x = Math.floor((Math.min(a[0], b[0]) - w) / CELL); x <= Math.floor((Math.max(a[0], b[0]) + w) / CELL); x++) for (let y = Math.floor((Math.min(a[1], b[1]) - w) / CELL); y <= Math.floor((Math.max(a[1], b[1]) + w) / CELL); y++) { const k = x + ',' + y; (G.get(k) || G.set(k, []).get(k)).push([d, i]); } }
   // where the street meets the bridge: a plate from the end of the deck to the first solid ground, so there is no gap to fall into
-  const X = [], XG = new Map(); if (gAt) for (const d of D) { if (d.t === 'tunnel' || d.t === 'metro' || d.t === 'alvik') continue; const n = d.p.length; for (const e of [0, 1]) { if ((d.shut || []).includes(e)) continue; const a = d.p[e ? n - 1 : 0], b = d.p[e ? n - 2 : 1], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, ux = (a[0] - b[0]) / l, uy = (a[1] - b[1]) / l, sl = Math.max(-.08, Math.min(.08, (a[2] - b[2]) / l)); if (!inside(a[0] + ux * 5, a[1] + uy * 5)) continue;
+  const X = [], XG = new Map(); if (gAt) for (const d of D) { if (d.t === 'tunnel' || d.t === 'metro' || d.t === 'alvik' || d.t === 'pont') continue; const n = d.p.length; for (const e of [0, 1]) { if ((d.shut || []).includes(e)) continue; const a = d.p[e ? n - 1 : 0], b = d.p[e ? n - 2 : 1], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, ux = (a[0] - b[0]) / l, uy = (a[1] - b[1]) / l, sl = Math.max(-.08, Math.min(.08, (a[2] - b[2]) / l)); if (!inside(a[0] + ux * 5, a[1] + uy * 5)) continue;
       let best = null; for (let t = 1; t <= 18; t += .5) { const z = a[2] + sl * t; let bad = 0, sum = 0; const N = 5; for (let k = 0; k < N; k++) { const o = (k / (N - 1) - .5) * d.w * .8, g = gAt(a[0] + ux * t - uy * o, a[1] + uy * t + ux * o); bad += Math.min(1.5, Math.abs(g - z)) + (inside(a[0] + ux * (t + 1) - uy * o, a[1] + uy * (t + 1) + ux * o) ? 0 : 2); sum += Math.max(z - .4, Math.min(z + .4, g)); } if (!best || bad < best.bad - .12) best = { bad, t, z: sum / N }; if (bad < .5) break; }
       const hh = f => { let u = 0, k = 0; for (const o of f) { const g = gAt(a[0] + ux * (best.t + .3) - uy * o * d.w, a[1] + uy * (best.t + .3) + ux * o * d.w); if (Math.abs(g - best.z) < .7) { u += g; k++; } } return k ? u / k : best.z; }, zr = hh([-.2, -.1, 0, .1, .2]), zw = [hh([-.42, -.46]), hh([.42, .46])];
       const q = { zw, d, ax: a[0], ay: a[1], z0: a[2], ux, uy, len: best.t, z1: zr - .02, e }; X.push(q); const r = best.t + d.w / 2 + 2; for (let x = Math.floor((a[0] - r) / CELL); x <= Math.floor((a[0] + r) / CELL); x++) for (let y = Math.floor((a[1] - r) / CELL); y <= Math.floor((a[1] + r) / CELL); y++) { const k = x + ',' + y; (XG.get(k) || XG.set(k, []).get(k)).push(q); } } }
   // every surface over or under (x, y): [{ d, z, l along, o across, ux, uy }]
   const at = (x, y, pad = 0) => { const key = Math.floor(x / CELL) + ',' + Math.floor(y / CELL), c = G.get(key), xc = XG.get(key); if (!c && !xc) return null; let out = null;
     if (c) for (const [d, i] of c) { const a = d.p[i], b = d.p[i + 1], ex = b[0] - a[0], ey = b[1] - a[1], L = Math.hypot(ex, ey) || 1, ux = ex / L, uy = ey / L, t = (x - a[0]) * ux + (y - a[1]) * uy, o = (x - a[0]) * -uy + (y - a[1]) * ux, sl = i ? .8 : 0; if (t < -sl - pad || t > L + (i < d.p.length - 2 ? .8 : 0) + pad || Math.abs(o) > d.w / 2 + pad) continue;
-      if (out && out.some(q => q.d === d)) continue; const f = Math.max(0, Math.min(1, t / L)); (out = out || []).push({ d, z: a[2] + (b[2] - a[2]) * f, l: d.s[i] + t, o, ux, uy }); }
+      if (d.t === 'pont' && Math.abs(o) > halfW(d, d.s[i] + t)) continue; if (out && out.some(q => q.d === d)) continue; const f = Math.max(0, Math.min(1, t / L)); (out = out || []).push({ d, z: a[2] + (b[2] - a[2]) * f, l: d.s[i] + t, o, ux, uy }); }
     if (xc) for (const q of xc) { const t = (x - q.ax) * q.ux + (y - q.ay) * q.uy, o = (x - q.ax) * -q.uy + (y - q.ay) * q.ux; if (t < -.4 || t > q.len || Math.abs(o) > q.d.w / 2 || (out && out.some(k => k.d === q.d))) continue; (out = out || []).push({ d: q.d, z: q.z0 + (q.z1 - q.z0) * Math.max(0, t) / q.len, zw: q.z0 + .13 + (q.zw[o > 0 ? 1 : 0] - q.z0 - .13) * Math.max(0, t) / q.len, l: q.e ? q.d.L + t : -t, o, ux: q.ux, uy: q.uy }); }
     return out; };
   return { D, at, X };
@@ -22,7 +24,7 @@ export function lookup(list, gAt, inside) {
 // ---------- the surface you stand on, given how high up you are; and the one a vehicle travelling (dx, dy) is on
 export function levels(gAt, L) {
   const zs = q => Math.abs(q.o) > q.d.road ? (q.zw !== undefined ? q.zw + .02 : q.z + .13 + .02) : q.z + .03; // carriageway or raised pavement
-  const surf = (x, y, cur) => { const g = gAt(x, y), c = L.at(x, y); if (!c) return { z: g, d: null }; let z = g <= cur + 1.3 ? g : -1e9, d = null; for (const q of c) { const v = zs(q); if (v <= cur + 1.0 && v > z) { z = v; d = q.d; } } return z < -1e8 ? { z: g, d: null } : { z, d }; };
+  const surf = (x, y, cur) => { const g = gAt(x, y), c = L.at(x, y); if (!c) return { z: g, d: null }; let z = g <= cur + 1.3 ? g : -1e9, d = null; for (const q of c) { const v = zs(q); if (q.d.t === 'pont') { if (q.l > q.d.sea && Math.abs(v - cur) < 1.8) return { z: v, d: q.d }; continue; } if (v <= cur + 1.0 && v > z) { z = v; d = q.d; } } return z < -1e8 ? { z: g, d: null } : { z, d }; };
   const along = (x, y, dx, dy) => { const g = gAt(x, y), c = L.at(x, y); if (!c) return g; let z = g; for (const q of c) if (Math.abs(q.ux * dx + q.uy * dy) > .75) { if (q.d.t === 'tunnel') return q.z + .06; z = Math.max(z, q.z + .06); } return z; };
   const roof = (x, y, cur) => { let r = 1e9; const c = L.at(x, y); if (c) for (const q of c) { if (q.d.t === 'tunnel' && Math.abs(q.z - cur) < 2) r = Math.min(r, q.z + 5.2); else if (q.z > cur + 2.2) r = Math.min(r, q.z - (q.d.dep || 1.4)); } return r; };
   return { surf, along, roof };
@@ -44,12 +46,13 @@ const LOOKS = { // paint, underside, how the roadway is laid out: [pavement widt
   moto: { rail: '#9aa3ad', edge: '#cfcabf', under: '#a4adbd', walk: 0, lanes: 4, med: 1.4, dep: 1.9, piers: 'conc' },
   alvik: { rail: '#8d9296', edge: '#d8d4ca', under: '#c9c4b8', walk: 0, lanes: 0, med: 0, dep: 2.6, piers: 'conc' },
   erik: { rail: '#3f4d49', edge: '#c9c5ba', under: '#b3b0a6', steel: '#6d8c7d', walk: 4.2, lanes: 2, med: .3, dep: 2.9, slab: .75, piers: 'girder', at: [18.2, 53, 86, 136] },
+  pont: { rail: '#4a504c', edge: '#8a7458', under: '#6f5d48', walk: 0, lanes: 0, med: 0, dep: .5, piers: 'none' },
   thin: { rail: '#4a504c', edge: '#8a8f8c', under: '#7d827f', walk: 0, lanes: 0, med: 0, dep: .6, piers: 'conc' } };
 export function draw(scene, L, gAt, pip, shore) {
   const B = new G3(), top = new G3(), mk = new G3(), RP = [], RU = [], RC = [], glow = [], lampP = [], V = (x, y, z) => [x, z, -y];
   const asph = col('#6d737b'), walkC = col('#c9c5bc'), kerb = col('#a9a498'), line = col('#f4f1e8'), rock = col('#8d867b');
   const box = (x, y, z0, z1, ux, uy, l, w, c, l1 = l, w1 = w) => { const q = (hl, hw, z) => [[hl, hw], [hl, -hw], [-hl, -hw], [-hl, hw]].map(([a, b]) => V(x + ux * a - uy * b, y + uy * a + ux * b, z)), A = q(l / 2, w / 2, z0), T = q(l1 / 2, w1 / 2, z1); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; B.quad(A[j], A[i], T[i], T[j], c); } B.quad(T[3], T[2], T[1], T[0], c); B.quad(A[0], A[1], A[2], A[3], c); };
-  for (const d of L.D) { if (d.t === 'tunnel') continue; const S = LOOKS[d.t] || LOOKS.conc, n = d.p.length, w = d.w / 2, edge = col(S.edge), under = col(S.under), railC = col(S.rail); d.dep = S.dep;
+  for (const d of L.D) { if (d.t === 'tunnel' || d.t === 'pont') continue; const S = LOOKS[d.t] || LOOKS.conc, n = d.p.length, w = d.w / 2, edge = col(S.edge), under = col(S.under), railC = col(S.rail); d.dep = S.dep;
     const nr = d.p.map((p, i) => { const a = d.p[Math.max(0, i - 1)], b = d.p[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
     const at = (i, o, h) => V(d.p[i][0] - nr[i][1] * o, d.p[i][1] + nr[i][0] * o, d.p[i][2] + h), strip = (G, i, o0, o1, h, c) => G.quad(at(i, o1, h), at(i, o0, h), at(i + 1, o0, h), at(i + 1, o1, h), c);
     const wk = Math.min(S.walk, w * .3), road = w - wk - .25, noRail = d.nr || [];
@@ -108,7 +111,7 @@ export function draw(scene, L, gAt, pip, shore) {
   return { lamps: lampP };
 }
 // rails you cannot walk through: [x0, y0, x1, y1, deck]
-export function rails(L) { const out = []; for (const d of L.D) { if (!d.k) continue; const n = d.p.length, w = d.w / 2 - .3; const nr = d.p.map((p, i) => { const a = d.p[Math.max(0, i - 1)], b = d.p[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }), at = (i, o) => [d.p[i][0] - nr[i][1] * o, d.p[i][1] + nr[i][0] * o]; for (const s of [-1, 1]) for (let i = 0; i < n - 1; i++) { if ((d.nr || []).some(([s2, l0, l1]) => s2 === s && d.s[i] >= l0 && d.s[i] < l1)) continue; out.push([...at(i, s * w), ...at(i + 1, s * w), d]); } for (const e of d.shut || []) { const i = e ? n - 1 : 0; out.push([...at(i, -w), ...at(i, w), d]); } } return out; }
+export function rails(L) { const out = []; for (const d of L.D) { if (!d.k) continue; if (d.t === 'pont') { const a = d.p[0], b = d.p[d.p.length - 1], ux = (b[0] - a[0]) / d.L, uy = (b[1] - a[1]) / d.L, N = 44, P = (l, o) => [a[0] + ux * l - uy * o, a[1] + uy * l + ux * o]; for (const s of [-1, 1]) for (let i = 0; i < N; i++) { const l0 = d.sea + (d.L - d.sea) * i / N, l1 = d.sea + (d.L - d.sea) * (i + 1) / N; out.push([...P(l0, s * halfW(d, l0)), ...P(l1, s * halfW(d, l1)), d]); } continue; } const n = d.p.length, w = d.w / 2 - .3; const nr = d.p.map((p, i) => { const a = d.p[Math.max(0, i - 1)], b = d.p[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }), at = (i, o) => [d.p[i][0] - nr[i][1] * o, d.p[i][1] + nr[i][0] * o]; for (const s of [-1, 1]) for (let i = 0; i < n - 1; i++) { if ((d.nr || []).some(([s2, l0, l1]) => s2 === s && d.s[i] >= l0 && d.s[i] < l1)) continue; out.push([...at(i, s * w), ...at(i + 1, s * w), d]); } for (const e of d.shut || []) { const i = e ? n - 1 : 0; out.push([...at(i, -w), ...at(i, w), d]); } } return out; }
 
 // ---------- railings on top of drops, and low stone parapets
 export function barriers(scene, R, gAt) {

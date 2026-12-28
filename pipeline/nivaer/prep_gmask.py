@@ -15,5 +15,6 @@ for k,mn in (('grass',90),('hard',70)):
         for _ in range(2): b=np.roll(q,-1,0); L=np.hypot(*(b-q).T)[:,None]+1e-6; t=np.minimum(.25,2.2/L); q=np.stack([q+(b-q)*t,b-(b-q)*t],1).reshape(-1,2)
         keep.append(np.round(q*(1<<sh)).astype('i4')[:,None]); n+=1
     cv2.fillPoly(o,keep,255,cv2.LINE_AA,sh)
+    import strand; Z_=np.round(np.array([((x-GM['x0'])/GM['res'],(GM['y1']-y)/GM['res']) for x,y in strand.zone(.3,3).exterior.coords])*(1<<sh)).astype('i4'); cv2.fillPoly(o,[Z_],255 if k=='grass' else 0,cv2.LINE_AA,sh)
     for q,hw in TR: cv2.polylines(o,[np.round(np.c_[(q[:,0]-GM['x0'])/GM['res'],(GM['y1']-q[:,1])/GM['res']]*(1<<sh)).astype('i4')],False,0,int(round(2*hw/GM['res'])),cv2.LINE_AA,sh)
     out=np.zeros_like(a); out[:,:,:3]=255; out[:,:,3]=o; cv2.imwrite(f'/home/claude/kreal/site/gmask_{k}.png',out,[cv2.IMWRITE_PNG_COMPRESSION,9]); print(k,n,'cover',(a[:,:,3]>110).mean().round(4),(o>127).mean().round(4))

@@ -1,4 +1,4 @@
-import * as TREES from './trees.js?v=67';
+import * as TREES from './trees.js?v=68';
 // Kungsholmen-rundan: a party speedrun through Lasse's years on Kungsholmen.
 // Loaded by index.html with a context object holding the pieces of the world it needs.
 export async function init(K) {
@@ -87,6 +87,18 @@ export async function init(K) {
   #rbox tr.me td{background:#fff3d6}
   #rsetup{position:fixed;left:14px;top:max(14px,env(safe-area-inset-top));bottom:14px;width:min(380px,calc(100vw - 28px));z-index:25;display:none;flex-direction:column;padding:16px;overflow:auto}
   #rsetup.on{display:flex}
+  body.khr-setup #mini,body.khr-setup #sign,body.khr-setup #chips,body.khr-setup .rh,body.khr-setup #owwal,body.khr-setup #owhud,body.khr-setup #owact,body.khr-setup #owjob,body.khr-setup #bbtn,body.khr-setup #bikebtn,body.khr-setup .hb,body.khr-setup #stick{display:none!important}
+  #rsetup .head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  #rsetup .head .btn{background:#fff;color:#1f2a33;border:2px solid rgba(31,42,51,.14);min-height:36px;padding:4px 12px;font-size:14px}
+  #rsetup .body{flex:1;min-height:0;overflow:auto;margin:0 -8px;padding:0 8px 6px}
+  #rsetup label b{font-weight:500;color:#1f2a33;margin-left:8px}
+  #rsetup .seg.pics{display:grid;grid-template-columns:repeat(5,1fr)}
+  #rsetup .seg button.pic{aspect-ratio:1;min-height:0;width:100%;padding:0;border-radius:12px;border:3px solid transparent;transition:transform .12s}
+  #rsetup .seg button.pic.on{border-color:#e0a030}
+  #rsetup .seg.two button{flex:1}
+  #rsetup .seg button.sw{height:36px}
+  #rsetup #rstart{background:#c8553d;flex:1.6}
+  #rsetup details summary{cursor:pointer;font-weight:600;padding:4px 0}
   #rsetup h2{margin:0;font-size:26px}
   #rsetup p{margin:2px 0 10px;color:#4a5560;font-size:14px}
   #rsetup label{display:block;font-size:13px;color:#5b6670;margin:8px 0 4px}
@@ -97,14 +109,14 @@ export async function init(K) {
   #rsetup .seg button.on{border-color:#1f2a33;background:#1f2a33;color:#fbf6ea}
   #rsetup .seg button.sw{width:36px;padding:0}
   #rsetup .seg button.sw.on{outline:3px solid #e3a63b;outline-offset:1px;border-color:#fff}
-  #rsetup .row2{display:flex;gap:8px;margin-top:14px}
+  #rsetup .row2{display:flex;gap:8px;margin-top:10px}
   #rsetup .row2 .btn{flex:1}
   #rsetup .top{font-size:13px;margin-top:12px}
   #rsetup .top td{padding:2px 4px}
   #rcount{position:fixed;inset:0;z-index:28;display:none;align-items:center;justify-content:center;font:600 120px Fredoka,sans-serif;color:#fbf6ea;text-shadow:0 6px 30px rgba(31,42,51,.45);pointer-events:none}
   #runbtn{width:100%;margin-top:8px;font-size:17px;font-weight:600;padding:12px 22px;min-height:48px;background:#c8553d}
   `;
-  css.textContent += '@media (orientation:portrait) and (max-width:700px){#rsetup{top:auto;opacity:.999;max-height:58vh;bottom:max(8px,env(safe-area-inset-bottom));padding:12px 14px}#rsetup h2{font-size:20px}#rsetup>p:first-of-type{display:none}#rsetup label{margin:5px 0 3px}}';
+  css.textContent += '@media (orientation:portrait) and (max-width:700px){#rsetup{top:auto;opacity:.999;max-height:52vh;bottom:max(8px,env(safe-area-inset-bottom));padding:12px 14px}#rsetup h2{font-size:20px}#rsetup .head{margin-bottom:6px}#rsetup .row2{margin-top:8px}#rsetup label{margin:5px 0 3px}}';
   document.head.appendChild(css);
   const el = (tag, id, cls, html) => { const e = document.createElement(tag); if (id) e.id = id; if (cls) e.className = cls; if (html != null) e.innerHTML = html; document.body.appendChild(e); return e; };
   const hTime = el('div', 'rtime', 'rh chip'), hList = el('div', 'rlist', 'rh chip'), hKeys = el('div', 'rkeys', 'rh chip'), hStam = el('div', 'rstam', 'rh', '<i></i>'), hSpill = el('div', 'rspill', 'rh chip', 'Kaffet<b><i></i></b>');
@@ -213,7 +225,7 @@ export async function init(K) {
   const voiMesh = new THREE.Mesh(VOI_GEO, voiMat); voiMesh.visible = false; voiMesh.position.y = -.17; player.add(voiMesh);
 
   // run: four big gates along the quay, numbered, the next one glowing
-  const RUNCPS = M.runCps.slice(0, 4).reverse(); // österut-in, slutar vid bron
+  const RUNCPS = M.runCps.slice(0, 3).reverse(); // österut-in, slutar vid bron
   const gateTex = n => { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#c8553d'; x.beginPath(); x.roundRect(0, 0, 256, 96, 18); x.fill(); x.fillStyle = '#fbf6ea'; x.font = '700 60px Fredoka, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n < RUNCPS.length ? `${n + 1}/${RUNCPS.length}` : 'MÅL', 128, 52); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
   const gateGeo = merged([
     [new THREE.CylinderGeometry(.22, .26, 4.6, 10).translate(-3.2, 2.3, 0), () => col('#fbf6ea')], [new THREE.CylinderGeometry(.22, .26, 4.6, 10).translate(3.2, 2.3, 0), () => col('#fbf6ea')],
@@ -277,17 +289,15 @@ export async function init(K) {
     food: 'Veckohandlingen. Oftast på ICA Kvantum vid Scheelegatan.',
     mamma: 'Söndagsmiddag hos Mamma Fia. Alltid efterrätt, alltid för mycket mat.',
     run: 'Löprundan runt ön. Sista biten längs Kungsholms Strand är alltid tyngst.',
-    preem: 'Söndagspromenad längs Norr Mälarstrand med en kaffe från Preem.',
     box: 'Sista lådan. Tack för alla år, Kungsholmen.',
     bridge: 'Över bron. Nästa kapitel: Vasastan.',
   };
-  const FIVE = ['food', 'mamma', 'run', 'preem'];
+  const FIVE = ['food', 'mamma', 'run'];
   const DEF = [
     { id: 'flowers', icon: '💐', title: 'Blommor från torghandeln', p: () => M.targets.flowers.p, r: 6.5 },
     { id: 'food', icon: '🛒', title: 'Handla mat (valfri butik)', p: () => nearestStore(pos.x, pos.y).p, r: 10, multi: true },
     { id: 'mamma', icon: '🍲', title: 'Söndagsmiddag hos Mamma Fia', p: () => M.targets.mamma.p, r: 7, sub: () => (!S.have.flowers || !S.have.food) ? 'ta med blommor och mat' : (S.cream && !S.have.cream ? 'glöm inte grädden' : '') },
     { id: 'run', icon: '🏃', title: 'Löprundan, Kungsholms Strand', p: () => S.cp > 0 && S.cp < RUNCPS.length ? RUNCPS[S.cp] : RUNCPS[0], r: 7, sub: () => S.cp > 0 ? `${S.cp}/${RUNCPS.length}` : '' },
-    { id: 'preem', icon: '☕', title: 'Promenadkaffe från Preem', p: () => S.have.cup ? M.bench : M.targets.preem.p, r: 9, sub: () => S.have.cup ? 'gå till bänken' : '' },
     { id: 'box', icon: '📦', title: 'Sista flyttlådan ur flyttbilen', p: () => VAN.back, r: 8, lock: () => !FIVE.every(k => S.done[k]) },
     { id: 'bridge', icon: '🌉', title: 'Över S:t Eriksbron', p: () => [bridge.x + bdx * bridge.finishL, bridge.y + bdy * bridge.finishL], r: 0, lock: () => !S.done.box },
   ];
@@ -340,6 +350,10 @@ export async function init(K) {
 
   // ---------------------------------------------------------------- the interactions
   const PRODUCTS = [['🥛', 'Mjölk'], ['🥐', 'Kanelbullar'], ['🥒', 'Gurka'], ['☕', 'Kaffe'], ['🌭', 'Falukorv'], ['🥚', 'Ägg'], ['🧈', 'Smör'], ['🍌', 'Bananer'], ['🍝', 'Pasta'], ['🍞', 'Knäckebröd'], ['🧀', 'Ost'], ['🍓', 'Sylt'], ['🍎', 'Äpplen'], ['🐟', 'Lax'], ['🥔', 'Potatis'], ['🍅', 'Tomater'], ['🥕', 'Morötter'], ['🧃', 'Juice']];
+  // Mamma Fia lends you her bike for the long way north
+  const mammaBike = () => { const L = window.__bikes && window.__bikes.list; if (!L || !L.length) return; const m = M.targets.mamma.p, near_ = L.filter(b => !b.hidden && Math.hypot(b.x - m[0], b.y - m[1]) < 14); let b = near_[0];
+    if (!b) { b = L.filter(q => !q.hidden).sort((p, q) => Math.hypot(p.x - m[0], p.y - m[1]) - Math.hypot(q.x - m[0], q.y - m[1]))[0]; if (!b) return; const f = findFree(m[0] + 2.5, m[1] + 1.5); b.x = f[0]; b.y = f[1]; b.a = K.getHeading(); window.__bikes.refresh(); }
+    setTimeout(() => { if (RUN.active) toast(`🚲 Ta cykeln utanför porten upp till löprundan (${keyName('F')})`); }, 2600); };
   const ACT = {
     flowers() {
       const B = [['🌷', 'Tulpaner', 79, '#f39bb0'], ['🌼', 'Ranunkler', 99, '#f2c230'], ['🌹', 'Rosor', 129, '#c8553d']];
@@ -381,19 +395,10 @@ export async function init(K) {
       if (S.cream && !S.have.cream) { openModal({ title: '🍲 Mamma Fia', text: '”Och grädden då?” Köp grädde i en matbutik först.', opts: [{ label: 'Jag springer!', pick: closeModal }] }); return; }
       // dessert: whisk the cream, alternate left and right
       let n = 0, last = null; const need = 18;
-      const step = side => { if (side === last) return; last = side; n++; sfx.tick(); const b = box.querySelector('.bar i'); if (b) b.style.width = Math.min(100, n / need * 100) + '%'; const w = box.querySelector('.whisk'); if (w) w.style.transform = `rotate(${side === 'L' ? -25 : 25}deg)`; if (n >= need) { closeModal(); ride.carry.flowers = ride.carry.bag = false; S.money += 50; toast('”Gud vad gott!” Mamma Fia stoppar en femtiolapp i fickan: +50 kr'); complete('mamma'); } };
+      const step = side => { if (side === last) return; last = side; n++; sfx.tick(); const b = box.querySelector('.bar i'); if (b) b.style.width = Math.min(100, n / need * 100) + '%'; const w = box.querySelector('.whisk'); if (w) w.style.transform = `rotate(${side === 'L' ? -25 : 25}deg)`; if (n >= need) { closeModal(); ride.carry.flowers = ride.carry.bag = false; S.money += 50; toast('”Gud vad gott!” Mamma Fia stoppar en femtiolapp i fickan: +50 kr'); complete('mamma'); mammaBike(); } };
       openModal({ title: '🍲 Söndagsmiddag hos Mamma Fia', text: 'Mamma Fia blir glad för blommorna. Nu ska grädden vispas till efterrätten!', html: `<div class="list"><span class="whisk" style="display:inline-block;transition:transform .08s">🥣</span></div><div class="bar"><i style="left:0;width:0%"></i></div>`, hint: pad.on ? 'Växla vänster och höger på styrkorset' : 'Växla ← och → så snabbt du kan',
         opts: [{ label: '⬅️ Vispa', pick: () => step('L') }, { label: 'Vispa ➡️', pick: () => step('R') }], cols: 2, grid: true,
         key: c => { if (c === 'ArrowLeft' || c === 'KeyA') step('L'); else if (c === 'ArrowRight' || c === 'KeyD') step('R'); return true; } });
-    },
-    preem() {
-      if (S.have.cup) { // at the bench
-        S.frozen = true; RUN.frozen = true; toast('Du sätter dig en stund vid vattnet…'); if (M.benchA != null) { pos.x = M.bench[0]; pos.y = M.bench[1]; K.setHeading(M.benchA); }
-        setTimeout(() => { S.frozen = RUN.frozen = false; S.have.cup = false; ride.carry.cup = false; hSpill.style.display = 'none'; complete('preem'); }, 1500); return;
-      }
-      openModal({ title: '☕ Preem', text: 'En kaffe att ta med på söndagspromenaden. Gå sen till bänken vid kajen utan att spilla. Spring inte!', opts: [
-        { label: '☕ Bryggkaffe', sub: kr(29), pick: () => { closeModal(); pay(29, 'Kaffe', () => { S.have.cup = true; S.spill = 0; ride.carry.cup = true; toast('Gå lugnt till bänken 🪑'); renderList(); }); } },
-        { label: 'Inte nu', pick: closeModal }] });
     },
     box() { S.have.box = true; ride.carry.box = true; if (ride.on) window.__dropBike(); toast('Bär lådan över S:t Eriksbron! Ingen cykel eller Voi med lådan.'); complete('box'); },
   };
@@ -618,70 +623,60 @@ export async function init(K) {
     { k: 'kl', label: 'Kläder', pic: 2, names: [['Skjorta', 'Kofta', 'Träningsjacka', 'Jeansjacka', 'Kavaj'], ['Stickat', 'Kavaj', 'Blus och kjol', 'Skjorta', 'Skinnjacka']] }], optN = o => o.pic != null ? 5 : (o.vals || o.sw).length;
   let look = { kon: 0, fris: 0, harf: 1, hud: 1, kl: 0, ...store.get('khr_look4', {}) }, focusRow = 0, nameDraft = store.get('khr_last', '');
   const homeSpot = () => { const d = M.home.door, nr = nearestRoad(d[0], d[1], [0]); const ux = nr ? (nr.cx - d[0]) / (nr.d || 1) : 0, uy = nr ? (nr.cy - d[1]) / (nr.d || 1) : -1; return { p: findFree(d[0] + ux * 2.2, d[1] + uy * 2.2), face: Math.atan2(ux, uy) }; };
+  // the camera of the chooser: whole figure, jacket or face, and you can turn the character round
+  const VIEW = { full: [4.1, .92, 34], body: [2.35, 1.22, 34], face: [1.35, 1.58, 34] }, view = { k: 'full', d: 4.1, h: .92, rot: 0, want: 0, base: 0, drag: null, dir: 0 };
+  const viewFor = k => view.k = k === 'kl' ? 'body' : k === 'fris' || k === 'harf' || k === 'hud' ? 'face' : 'full';
+  const setupTick = dt => { for (const w of window.__walkList || []) if (!w.cr && Math.hypot(w.x - pos.x, w.y - pos.y) < 13) w.s = w.s > w.L / 2 ? 0 : w.L; // nobody walks into the picture
+    const [d, h, fov] = VIEW[view.k], f = Math.min(1, dt * 5); view.d += (d - view.d) * f; view.h += (h - view.h) * f; view.rot += (view.want - view.rot) * Math.min(1, dt * 9); K.setHeading(view.base + view.rot);
+    const g = hAt(pos.x, pos.y), c = view.dir, x = pos.x + Math.sin(c) * view.d, y = pos.y + Math.cos(c) * view.d; window.__cine = { p: [x, y, g + view.h + view.d * .07], l: [pos.x, pos.y, g + view.h], fov: innerWidth < innerHeight ? fov * 1.25 : fov, keep: 1 }; };
+  { const cv = K.renderer.domElement; cv.addEventListener('pointerdown', e => { if (RUN.setupOpen) view.drag = e.clientX; }); addEventListener('pointermove', e => { if (view.drag === null || !RUN.setupOpen) return; view.want += (e.clientX - view.drag) * -.012; view.drag = e.clientX; }); addEventListener('pointerup', () => { view.drag = null; }); }
+  const setLookAll = () => { setLook(look); store.set('khr_look4', look); };
+  const randomLook = () => { for (const o of OPTS) look[o.k] = Math.floor(Math.random() * optN(o)); view.k = 'full'; view.want += Math.PI * 2; setLookAll(); };
   function renderSetup() {
-    const pc = store.get('khr_count', 0) + 1;
-    setup.innerHTML = `<h2>Kungsholmen-rundan 🎉</h2><p>Ta dig igenom Lasses år på Kungsholmen så snabbt du kan. Fem stopp, en plånbok och sist en flyttlåda över S:t Eriksbron.</p>
-      <label>Ditt namn</label><input id="rname" maxlength="18" placeholder="Spelare ${pc}" value="${esc(nameDraft)}">
-      ${OPTS.map((o, i) => { const v = look[o.k], nm = j => o.pic != null ? o.names[look.kon][j] : o.vals ? o.vals[j] : o.names[j]; return `<label>${o.label}${o.vals ? '' : `<span style="font-weight:400;opacity:.7"> · ${nm(v)}</span>`}</label><div class="seg${i + 1 === focusRow ? ' f' : ''}" data-k="${o.k}"${o.pic != null ? ' style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px"' : ''}>${Array.from({ length: optN(o) }, (_, j) => o.pic != null ? `<button data-v="${j}" title="${nm(j)}" aria-label="${o.label}: ${nm(j)}" aria-pressed="${v === j}" style="aspect-ratio:1;min-height:0;width:100%;padding:0;border-radius:10px;border:3px solid ${v === j ? '#e0a030' : 'transparent'};background:url(assets/people/choices.jpg) ${j * 25}% ${(o.pic + look.kon) / 3 * 100}% / 500% 400% border-box"></button>` : o.sw ? `<button class="sw${v === j ? ' on' : ''}" data-v="${j}" style="background:${o.sw[j]}" title="${nm(j)}" aria-label="${o.label}: ${nm(j)}" aria-pressed="${v === j}"></button>` : `<button class="${v === j ? 'on' : ''}" data-v="${j}" aria-pressed="${v === j}">${nm(j)}</button>`).join('')}</div>`; }).join('')}
-      <label>Spöke (bästa rundan springer bredvid)</label><div class="seg${focusRow === OPTS.length + 1 ? ' f' : ''}" data-k="ghost"><button class="${ghostOn() ? 'on' : ''}" data-v="1">På</button><button class="${ghostOn() ? '' : 'on'}" data-v="0">Av</button></div>
-      <div class="row2"><button class="btn" id="rback">Tillbaka</button><button class="btn" id="rstart" style="background:#c8553d">Starta rundan</button></div>
-      <div class="top"><b>Topplista</b>${topTable(null, 5)}<button class="btn" id="rclear" style="background:#8d98a1;min-height:34px;font-size:13px;padding:4px 10px">Rensa topplistan</button></div>
-      <p class="hint" style="margin-top:10px;font-size:12px">Handkontroll (PS4 eller Xbox): vänster spak går, ✕/A gör saker, ○/B cykel och Voi, □/X taxi, △/Y karta, R2 springer. Styrkors och ✕ fungerar här också.</p>`;
-    setup.querySelectorAll('.seg').forEach(sg => sg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { const k = sg.dataset.k, v = +b.dataset.v; if (k === 'ghost') store.set('khr_ghost_on', !!v); else { look[k] = v; setLook(look); store.set('khr_look4', look); } renderSetup(); })));
+    const pc = store.get('khr_count', 0) + 1, keep = setup.querySelector('.body') ? setup.querySelector('.body').scrollTop : 0;
+    setup.innerHTML = `<div class="head"><h2>Vem springer?</h2><button class="btn" id="rrand" title="Slumpa utseende">🎲 Slumpa</button></div>
+      <div class="body"><input id="rname" maxlength="18" placeholder="Ditt namn (Spelare ${pc})" aria-label="Ditt namn" value="${esc(nameDraft)}">
+      ${OPTS.map((o, i) => { const v = look[o.k], nm = j => o.pic != null ? o.names[look.kon][j] : o.vals ? o.vals[j] : o.names[j]; return `<label>${o.label}${o.vals ? '' : `<b>${nm(v)}</b>`}</label><div class="seg${o.pic != null ? ' pics' : ''}${o.vals ? ' two' : ''}${view.kb && i + 1 === focusRow ? ' f' : ''}" data-k="${o.k}">${Array.from({ length: optN(o) }, (_, j) => o.pic != null ? `<button class="pic${v === j ? ' on' : ''}" data-v="${j}" title="${nm(j)}" aria-label="${o.label}: ${nm(j)}" aria-pressed="${v === j}" style="background:url(assets/people/choices.jpg) ${j * 25}% ${(o.pic + look.kon) / 3 * 100}% / 500% 400% border-box"></button>` : o.sw ? `<button class="sw${v === j ? ' on' : ''}" data-v="${j}" style="background:${o.sw[j]}" title="${nm(j)}" aria-label="${o.label}: ${nm(j)}" aria-pressed="${v === j}"></button>` : `<button class="${v === j ? 'on' : ''}" data-v="${j}" aria-pressed="${v === j}">${nm(j)}</button>`).join('')}</div>`; }).join('')}
+      <label>Spöke<b>din bästa runda springer bredvid</b></label><div class="seg two${view.kb && focusRow === OPTS.length + 1 ? ' f' : ''}" data-k="ghost"><button class="${ghostOn() ? 'on' : ''}" data-v="1">På</button><button class="${ghostOn() ? '' : 'on'}" data-v="0">Av</button></div>
+      <details class="top"><summary>🏆 Topplista</summary>${topTable(null, 5)}<button class="btn" id="rclear" style="background:#8d98a1;min-height:34px;font-size:13px;padding:4px 10px">Rensa topplistan</button></details>
+      <details class="top"><summary>🎮 Handkontroll</summary>Vänster spak går, ✕/A gör saker, ○/B cykel och Voi, □/X taxi, △/Y karta, R2 springer. Styrkors och ✕ fungerar här också.</details></div>
+      <div class="row2"><button class="btn" id="rback">Tillbaka</button><button class="btn" id="rstart">Starta rundan</button></div>`;
+    setup.querySelector('.body').scrollTop = keep;
+    setup.querySelectorAll('.seg').forEach(sg => sg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { const k = sg.dataset.k, v = +b.dataset.v; if (k === 'ghost') store.set('khr_ghost_on', !!v); else { look[k] = v; viewFor(k); setLookAll(); } focusRow = k === 'ghost' ? OPTS.length + 1 : OPTS.findIndex(o => o.k === k) + 1; view.kb = false; renderSetup(); })));
+    setup.querySelector('#rrand').addEventListener('click', () => { randomLook(); focusRow = 1; view.kb = false; renderSetup(); });
     setup.querySelector('#rstart').addEventListener('click', startRun);
-    setup.querySelector('#rback').addEventListener('click', () => { setup.classList.remove('on'); RUN.setupOpen = false; $('title').style.display = ''; });
+    setup.querySelector('#rback').addEventListener('click', () => { closeSetup(); if (RUN.season != null) { K.setSeason(RUN.season); RUN.season = null; } $('title').style.display = ''; });
     const cl = setup.querySelector('#rclear'); cl.addEventListener('click', () => { if (cl.dataset.c) { store.set('khr_top', []); store.set('khr_ghost', null); renderSetup(); } else { cl.dataset.c = 1; cl.textContent = 'Säker? Klicka igen'; } });
-    const nm = setup.querySelector('#rname'); nm.addEventListener('input', () => { nameDraft = nm.value; }); nm.addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Enter') startRun(); if (e.code === 'ArrowDown') { nm.blur(); focusRow = 1; renderSetup(); } }); nm.addEventListener('keyup', e => e.stopPropagation());
+    const nm = setup.querySelector('#rname'); nm.addEventListener('focus', () => { view.k = 'full'; }); nm.addEventListener('input', () => { nameDraft = nm.value; }); nm.addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Enter') startRun(); if (e.code === 'ArrowDown') { nm.blur(); focusRow = 1; renderSetup(); } }); nm.addEventListener('keyup', e => e.stopPropagation());
     if (focusRow === 0 && !isTouch) setTimeout(() => { nm.focus(); nm.setSelectionRange(nm.value.length, nm.value.length); }, 0);
+    else if (focusRow > 0) { const f = setup.querySelector('.seg.f'); f && f.scrollIntoView && f.scrollIntoView({ block: 'nearest' }); }
   }
+  const closeSetup = () => { setup.classList.remove('on'); RUN.setupOpen = false; document.body.classList.remove('khr-setup'); window.__cine = null; const c = K.camera; c.fov = innerWidth < innerHeight ? 68 : 55; c.updateProjectionMatrix(); };
   addEventListener('keydown', e => {
     if (!RUN.setupOpen || MOD) return;
-    const rows = OPTS.length + 2; // 0 name, 1..5 looks, 6 ghost
+    if (/^Arrow/.test(e.code)) view.kb = true; const rows = OPTS.length + 2; // 0 name, 1..5 looks, 6 ghost
     if (e.code === 'ArrowDown') focusRow = Math.min(rows, focusRow + 1); else if (e.code === 'ArrowUp') focusRow = Math.max(0, focusRow - 1);
-    else if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && focusRow >= 1 && focusRow <= OPTS.length) { const o = OPTS[focusRow - 1], n = optN(o); look[o.k] = (look[o.k] + (e.code === 'ArrowRight' ? 1 : n - 1)) % n; setLook(look); store.set('khr_look4', look); }
+    else if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && focusRow >= 1 && focusRow <= OPTS.length) { const o = OPTS[focusRow - 1], n = optN(o); look[o.k] = (look[o.k] + (e.code === 'ArrowRight' ? 1 : n - 1)) % n; viewFor(o.k); setLookAll(); }
     else if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && focusRow === OPTS.length + 1) store.set('khr_ghost_on', !ghostOn());
     else if ((e.code === 'Space' || e.code === 'Enter') && focusRow > 0) { e.preventDefault(); startRun(); return; }
     else return;
     e.preventDefault(); if (focusRow === rows) focusRow = rows - 1; renderSetup();
   });
-  // a camera angle with nothing (parked car, building, bus shelter) between the lens and the character
-  function clearYaw(p, want, cd, cp) {
-    const blocked = (yw, m) => { for (const sd of m ? [0, -1, 1] : [0]) if (blocked1(yw, sd * m)) return true; return false; };
-    const blocked1 = (yw, off) => { const hx = Math.sin(yw) * Math.cos(cp) * cd, hy = -Math.cos(yw) * Math.cos(cp) * cd, nx = -hy / cd, ny = hx / cd;
-      const ax = p[0] + hx * .12 + nx * off * .35, ay = p[1] + hy * .12 + ny * off * .35, bx = p[0] + hx + nx * off, by = p[1] + hy + ny * off, seen = new Set(); // every edge counts here, parked cars and trunks too
-      for (let t = 0; t <= 1.001; t += .1) for (const e of near(grid, ax + (bx - ax) * t, ay + (by - ay) * t)) { if (seen.has(e) || e.gap) continue; seen.add(e);
-        const rx = bx - ax, ry = by - ay, sx = e[2] - e[0], sy = e[3] - e[1], den = rx * sy - ry * sx; if (Math.abs(den) < 1e-9) continue;
-        const u = ((e[0] - ax) * sy - (e[1] - ay) * sx) / den, v = ((e[0] - ax) * ry - (e[1] - ay) * rx) / den; if (u >= 0 && u <= 1 && v >= 0 && v <= 1) return true; }
-      for (let t = .12; t <= 1.001; t += .08) { const q = { x: p[0] + hx * t, y: p[1] + hy * t }; try { K.pushOutOfVehicles(q, .45); } catch (e) { return false; } if (Math.hypot(q.x - p[0] - hx * t, q.y - p[1] - hy * t) > .01) return true; }
-      for (const l of D.lamps || []) { const vx = l[0] - ax, vy = l[1] - ay, L2 = (bx - ax) ** 2 + (by - ay) ** 2, t = Math.max(0, Math.min(1, (vx * (bx - ax) + vy * (by - ay)) / L2)); if (Math.hypot(l[0] - ax - (bx - ax) * t, l[1] - ay - (by - ay) * t) < .55) return true; }
-      return false; };
-    for (const [m, pen] of [[1.1, 0], [.5, 4], [0, 9]]) for (let k = 0; k <= 24; k++) for (const sg of k ? [1, -1] : [1]) { const yw = want + sg * k * Math.PI / 24; if (!blocked(yw, m)) return { yw, k: k + pen }; }
-    return null;
-  }
-  // try the home spot first, then a few steps along the pavement, until the camera sees the character's face with nothing in between
-  function setupView(hs) {
-    const want = Math.PI - hs.face - .45, ux = Math.cos(hs.face), uy = -Math.sin(hs.face);
-    let best = null;
-    for (const o of [0, 3, -3, 6, -6, 9, -9]) {
-      const p = o ? findFree(hs.p[0] + ux * o, hs.p[1] + uy * o, { sidewalk: true }) : hs.p;
-      const r = clearYaw(p, want, 4.6, .22); if (!r) continue;
-      const sc = r.k + Math.abs(o) * .6; if (!best || sc < best.sc) best = { p, yaw: r.yw, sc };
-      if (sc < 2) break;
-    }
-    return best || { p: hs.p, yaw: want };
-  }
+  // the chooser stands on the quay of Norr Mälarstrand in the evening sun, with the City Hall behind
+  const STAGE = [1563, -631.8], STAGE_CAM = -1.52;
   function openSetup() {
-    RUN.setupOpen = true; RUN.setupWidth = () => { const r = (setup.querySelector('.box, .card, .panel') || setup.firstElementChild || setup).getBoundingClientRect(); return r.width < innerWidth * .75 ? Math.round(r.right) : 0; }; $('title').style.display = 'none';
-    K.enterWorld(false); $('help').style.display = 'none';
-    const hs = homeSpot(); pos.x = hs.p[0]; pos.y = hs.p[1]; const sv = setupView(hs); pos.x = sv.p[0]; pos.y = sv.p[1]; K.setHeading(Math.PI - sv.yaw - .45); K.setYaw(sv.yaw); K.setPitch(.22); K.setDist(4.6); K.snap();
-    setLook(look); focusRow = 0; renderSetup(); setup.classList.add('on'); RUN.frozen = true;
+    RUN.setupOpen = true; RUN.setupWidth = () => { const r = setup.getBoundingClientRect(); return r.width < innerWidth * .75 ? Math.round(r.right) : 0; }; $('title').style.display = 'none';
+    K.enterWorld(false); $('help').style.display = 'none'; document.body.classList.add('khr-setup');
+    if (RUN.season == null) RUN.season = K.getSeason(); K.setSeason('sommar'); clock.t = 16.5; K.applyTime();
+    pos.x = STAGE[0]; pos.y = STAGE[1]; K.resetLvl && K.resetLvl(); view.dir = STAGE_CAM; view.base = STAGE_CAM + .32; view.rot = view.want = 0; view.k = 'full'; view.d = 4.6; view.h = .92; K.snap();
+    setLook(look); focusRow = 0; renderSetup(); setup.classList.add('on'); RUN.frozen = true; setupTick(.016);
   }
   const runBtn = document.createElement('button'); runBtn.className = 'btn'; runBtn.id = 'runbtn'; runBtn.textContent = '🎉 Spela Kungsholmen-rundan';
   $('go').after(runBtn); runBtn.addEventListener('click', () => { if (!$('go').disabled) openIntro(); });
   let introOn = false;
   async function openIntro() {
     if (introOn) return; introOn = true; $('title').style.display = 'none'; runBtn.blur();
-    try { const { playIntro } = await import('./intro.js?v=67'); playIntro(K, () => { introOn = false; openSetup(); }); }
+    try { const { playIntro } = await import('./intro.js?v=68'); playIntro(K, () => { introOn = false; openSetup(); }); }
     catch (e) { introOn = false; openSetup(); }
   }
   addEventListener('keydown', e => { if ($('title').style.display === 'none') return; if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { (document.activeElement === runBtn ? $('go') : runBtn).focus(); e.preventDefault(); } });
@@ -690,7 +685,7 @@ export async function init(K) {
   function startRun() {
     const nmEl = setup.querySelector('#rname'), pc = store.get('khr_count', 0) + 1, name = ((nmEl && nmEl.value) || nameDraft || '').trim() || `Spelare ${pc}`; nameDraft = name;
     store.set('khr_last', name); store.set('khr_count', pc);
-    setup.classList.remove('on'); RUN.setupOpen = false;
+    closeSetup();
     S = freshState(name, { ...look });
     for (const k in ride.carry) delete ride.carry[k]; if (ride.on) window.__dropBike(); if (ride.voi) window.__voiKey(); ride.stamina = 1;
     placeScooters(); placeCoins(); taxi.state = null; taxiG.visible = false;
@@ -720,7 +715,7 @@ export async function init(K) {
     if (RUN.season != null && toFree) { K.setSeason(RUN.season); RUN.season = null; }
     if (toFree) { if (!isTouch) $('help').style.display = 'block'; hMenu.style.display = 'block'; } else openSetup();
   }
-  const MEDALS = [[210, '🥇', 'Guld'], [270, '🥈', 'Silver'], [330, '🥉', 'Brons']];
+  const MEDALS = [[180, '🥇', 'Guld'], [225, '🥈', 'Silver'], [285, '🥉', 'Brons']];
   const fmtM = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
   const medalLine = MEDALS.map(m => `${m[2]} under ${fmtM(m[0])}`).join(' · ');
   const medalOf = t => MEDALS.find(m => t < m[0]) || null;
@@ -852,6 +847,7 @@ export async function init(K) {
   let uiT = 0, lastHead = 0;
   RUN.pre = dt => taxiTick(dt); // before the camera, so riding in the taxi is smooth
   RUN.tick = (dt, now) => {
+    if (RUN.setupOpen) setupTick(dt);
     confTick(dt); voiUI(dt); peopleTick(dt);
     if (S && RUN.active && !S.finished && !ride.taxi && !ride.bus) { const g = nextGoal(); if (g) { const dx = g[0] - pos.x, dy = g[1] - pos.y, d = Math.hypot(dx, dy); arrow.visible = d > 14; arrow.position.set(pos.x + dx / d * 1.6, hAt(pos.x, pos.y) + .08, -(pos.y + dy / d * 1.6)); arrow.rotation.y = Math.atan2(dx, dy) * -1; arrow.material.opacity = .65 + Math.sin(now * 5) * .2; } else arrow.visible = false; } else arrow.visible = false;
     if (ride.voi) { voiMesh.rotation.y = 0; }
@@ -895,11 +891,10 @@ export async function init(K) {
     const t2 = now * 3;
     for (const d of DEF) {
       const on = avail(d) && d.id !== 'run' || (d.id === 'run' && !S.done.run && S.cp === 0);
-      const show = on && !(d.id === 'preem' && false);
+      const show = on;
       d.beacon.visible = show; d.ring.visible = show && d.r > 0;
       if (show) { const [x, y] = d.p(); const g = K.hTop(x, y); d.beacon.position.set(x, g + 7 + Math.sin(t2 + x) * .3, -y); d.ring.position.set(x, g + .06, -y); d.ring.scale.setScalar(1 + Math.sin(t2) * .06); }
     }
-    byId.preem.beacon.material.map = iconOf(S.have.cup ? '🪑' : '☕');
     // store beacons: the few nearest stores when food or cream is needed
     const sw = storeWanted(), ranked = sw ? STORES.map((st, i) => [Math.hypot(st.p[0] - pos.x, st.p[1] - pos.y), i]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(q => q[1]) : [];
     STORES.forEach((st, i) => { const b = storeBeacons[i], on = ranked.includes(i); b.visible = on; if (on) { b.material.map = iconOf(needCream() ? '🥛' : '🛒'); b.position.set(st.p[0], hAt(st.p[0], st.p[1]) + 7 + Math.sin(t2 + i) * .3, -st.p[1]); } });

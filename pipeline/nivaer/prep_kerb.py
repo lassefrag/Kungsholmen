@@ -83,6 +83,7 @@ D['walls'] = [w for w in D['walls'] if not LineString([(w['p'][i], w['p'][i + 1]
 def bld(pts, abs_top, gb, l, c, **k):
     if Polygon(pts).exterior.is_ccw != True: pts = pts[::-1]
     return {'p': [int(round(v * 10)) for q in pts for v in q], 'o': [], 'h': round(abs_top - gb, 1), 'l': l, 'k': 0, 'c': c, 'rc': '#4d5257', 'rs': 'flat', 'rr': 0.4, 'pe': [], 'w': 14, 'st': 0, 'gb': gb, 'svc': 2, 'up': 'funkis', 'pl': 0, 'fr': 'white', 'bal': 0, 'mod': 0, 's': k.pop('s', 611), **k}
+import strand; strand.houses(D, bld)
 D['buildings'] = [b for b in D['buildings'] if b.get('n') not in ('Sportpalatset', 'Sankt Erikspalatset')]; CA, CB = '#d8c7a2', '#cdbd9d'
 D['buildings'] += [
  bld([(618.8, 495.6), (662.5, 482.2), (650.6, 457.1), (638.6, 461.9), (643.8, 474.4), (626.6, 480), (622, 468.3), (611, 472.2)], 38.6, 15.6, 7, CA, n='Sankt Erikspalatset', gf='shops', pl=1, pc='#8f867a', rs='gabled', rr=2.6, s=612),

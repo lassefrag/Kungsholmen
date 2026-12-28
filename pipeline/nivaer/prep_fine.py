@@ -102,6 +102,7 @@ from shapely.geometry import Point as _Pt
 _a, _b = EG.KS.coords[0], EG.KS.coords[-1]; _L = EG.KS.length; _u = ((_b[0] - _a[0]) / _L, (_b[1] - _a[1]) / _L); T_ = (XX - _a[0]) * _u[0] + (YY - _a[1]) * _u[1]; O_ = -(XX - _a[0]) * _u[1] + (YY - _a[1]) * _u[0]  # the walk by the water lies level from the kerb to the edge of the quay
 _k = np.arange(0, int(_L) + 1); _pr = ni.gaussian_filter1d(np.array([h[int(round(_a[1] + _u[1] * t + _u[0] * 6 - y0)), int(round(_a[0] + _u[0] * t - _u[1] * 6 - x0))] for t in _k]), 6, mode='nearest')
 s_ = (T_ > 3) & (T_ < _L - 3) & (O_ > 5.4) & (O_ < 14.6); h[s_] = np.interp(T_[s_], _k, _pr)
+import strand; strand.level(h, x0, y0)
 np.save('/tmp/h1.npy', h.astype('f4')); np.save('/tmp/asph1.npy', asph)
 # which tiles need it: the coarse surface is wrong by much on open ground
 err = np.abs(h - coarse) * (land & ~BU); q = T // 4

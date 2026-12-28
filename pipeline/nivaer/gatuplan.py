@@ -106,7 +106,7 @@ def build(D,A):
             l=LineString([(r['p'][i]/10,r['p'][i+1]/10) for i in range(0,len(r['p']),2)])
             if l.intersection(zone).length>.6*l.length: r['gone']=1
     D['roads']=[r for r in D['roads'] if not r.get('gone')]
-    xc=EG.plan(D,A,pl,xc,line); general(D,A,pl,xc,unary_union([zone,EG.ZONE])); TR=prep(unary_union([LineString([(q[i],q[i+1]) for i in range(2,len(q),2)]).buffer(q[1]+1) for q in pl['surf']])); pl['arr']=[a for a in pl['arr'] if not TR.contains(Point(a[0],a[1]))]; D['plan']=pl; print({k:len(v) for k,v in pl.items()}); return A,xc
+    xc=EG.plan(D,A,pl,xc,line); import strand; strand.plan(D,pl,line); general(D,A,pl,xc,unary_union([zone,EG.ZONE])); TR=prep(unary_union([LineString([(q[i],q[i+1]) for i in range(2,len(q),2)]).buffer(q[1]+1) for q in pl['surf']])); pl['arr']=[a for a in pl['arr'] if not TR.contains(Point(a[0],a[1]))]; D['plan']=pl; print({k:len(v) for k,v in pl.items()}); return A,xc
 def general(D,A,pl,xc,zone):
     R=[(LineString([(r['p'][i]/10,r['p'][i+1]/10) for i in range(0,len(r['p']),2)]),r) for r in D['roads'] if r['k']==0 and len(r['p'])>=4]; T=STRtree([l for l,_ in R]); AP=prep(A); nm=D['names']; zb=prep(zone.buffer(3)); I=prep(Polygon([(D['island']['p'][i]/10,D['island']['p'][i+1]/10) for i in range(0,len(D['island']['p']),2)]))
     PK=STRtree([Point(q['p'][i],q['p'][i+1]) for q in D['parking'] for i in range(0,len(q['p']),2)]) ; PL=STRtree([LineString([(q['p'][i],q['p'][i+1]) for i in range(0,len(q['p']),2)]) for q in D['parking'] if len(q['p'])>=4]); PLg=list(PL.geometries)

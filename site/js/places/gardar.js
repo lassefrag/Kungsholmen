@@ -1,7 +1,7 @@
 // The courtyards and backyards between the houses: lawns, gravel and paver paths, beds, hedges and small trees, the bin shed,
 // bikes by the doors, benches, a table, a play corner, the carpet-beating frame. Laid out beforehand by prep_gardar.py (gardar.json).
 // Only the yards near the camera exist: one set of merged meshes per 200 m tile, made the first time you come close.
-const DATA = await fetch('gardar.json?v=67').then(r => r.json()).catch(() => ({ yards: [] }));
+const DATA = await fetch('gardar.json?v=68').then(r => r.json()).catch(() => ({ yards: [] }));
 
 export function build(K) {
   const { THREE, scene, gBase, merged, col, LOOK, TREES, solid } = K, t0 = performance.now();
