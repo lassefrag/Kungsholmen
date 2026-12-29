@@ -5,6 +5,16 @@ from shapely.geometry import LineString,Polygon,Point; from shapely.ops import u
 F='/home/claude/kreal/site/kungsholmen.json'; D=json.load(open(F)); rg=lambda p:[(p[i]/10,p[i+1]/10) for i in range(0,len(p),2)]
 BIG={'Drottningholmsvägen','Fleminggatan','Lindhagensgatan','Rålambshovsleden','Gjörwellsgatan','Lilla Västerbron','Västerbron','Västerbroplan','Västerbronedfarten','Norr Mälarstrand','Tranebergsbron','Sankt Eriksgatan','Scheelegatan','Hantverkargatan','Lindhagensplan','Hundra Knutars Backe','Kungsbroplan','Kungsgatan','Fridhemsplan','Essingeleden','Barnhusbron','Stadshusbron','Klarabergsviadukten','Ragnar Östbergs Plan','Kungsholms Strand','Kristinebergs Slottsväg','Sankt Eriksbron','Mariebergsbron','Ekelundsbron','Kungsbron'}
 D['parking']=[q for q in D['parking'] if not q.get('auto')]
+# two zebras never lie on top of each other: the shorter one goes, unless they only meet at a corner
+from shapely import affinity as _af
+from shapely.geometry import box as _bx
+_z=lambda c:_af.translate(_af.rotate(_bx(-(c[3] or 8)/2,-1.6,(c[3] or 8)/2,1.6),-c[2],origin=(0,0),use_radians=True),c[0],c[1])
+_o=[]
+for c in sorted(D['xcross'],key=lambda c:-(c[3] or 8)):
+    z=_z(c)
+    if any(math.dist(c[:2],e[0][:2])<30 and z.intersection(e[1]).area>.12*z.area for e in _o): print('zebra dropped',c[:4]); continue
+    _o.append((c,z))
+D['xcross']=[c for c in D['xcross'] if any(c is e[0] for e in _o)]
 A=unary_union([Polygon(rg(a['p']),[rg(h) for h in a['o']]).buffer(0) for a in D['asph']]); I=prep(Polygon(rg(D['island']['p'])))
 R=[(LineString(rg(r['p'])),r) for r in D['roads'] if r['k']==0 and len(r['p'])>=4]
 ends=defaultdict(int)

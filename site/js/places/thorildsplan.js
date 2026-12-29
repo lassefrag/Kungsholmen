@@ -1,6 +1,6 @@
 // The green line in the open: out of the tunnel at Lindhagensplan, through Thorildsplan station, under the Essingeleden
 // interchange, past Kristineberg and on to the bridge to Alvik. Lines, heights, portals and fences from prep_tbana.py (tbana.json).
-const TB = await fetch(new URL('../../tbana.json?v=69', import.meta.url)).then(r => r.ok ? r.json() : null).catch(() => null);
+const TB = await fetch(new URL('../../tbana.json?v=70', import.meta.url)).then(r => r.ok ? r.json() : null).catch(() => null);
 
 export function build(K) {
   const { THREE, scene, col, LOOK, TICKS, solid, D } = K; if (!TB) return;

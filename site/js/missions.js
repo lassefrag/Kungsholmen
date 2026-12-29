@@ -1,4 +1,4 @@
-import * as TREES from './trees.js?v=69';
+import * as TREES from './trees.js?v=70';
 // Kungsholmen-rundan: a party speedrun through Lasse's years on Kungsholmen.
 // Loaded by index.html with a context object holding the pieces of the world it needs.
 export async function init(K) {
@@ -213,12 +213,14 @@ export async function init(K) {
 
   // Voi parking zones next to junctions, and the scooters standing in them
   const zones = [];
+  const laneP = []; for (const l of (D.plan && D.plan.surf) || []) for (let i = 2; i < l.length; i += 2) laneP.push([l[i], l[i + 1], l[1] / 2 + 1.4]);
+  const onLane = (x, y) => laneP.some(q => Math.abs(q[0] - x) < 4 && Math.hypot(q[0] - x, q[1] - y) < q[2] + .6); // not on the cycle track
   {
     const J = (D.junctions || []).slice().sort((a, b) => hash(Math.round(a[0] * 3 + a[1] * 7)) - hash(Math.round(b[0] * 3 + b[1] * 7)));
     for (const j of J) {
       if (zones.some(z => Math.hypot(z.x - j[0], z.y - j[1]) < 70)) continue;
       const nr = nearestRoad(j[0] + 12, j[1] + 9, [0]); if (!nr) continue;
-      const ux = (j[0] + 12 - nr.cx) / (nr.d || 1), uy = (j[1] + 9 - nr.cy) / (nr.d || 1), clear = (x, y) => { const el = Math.hypot(nr.ex, nr.ey) || 1, ex = nr.ex / el, ey = nr.ey / el; for (const u of [-2, 0, 2]) for (const v of [-1, 0, 1]) { const px = x + ex * u - ey * v, py = y + ey * u + ex * v; if (K.asphAt(px, py) || inBuildingQ(px, py) || !K.pip(K.shore, px, py)) return false; } return true; };
+      const ux = (j[0] + 12 - nr.cx) / (nr.d || 1), uy = (j[1] + 9 - nr.cy) / (nr.d || 1), clear = (x, y) => { const el = Math.hypot(nr.ex, nr.ey) || 1, ex = nr.ex / el, ey = nr.ey / el; for (const u of [-2, 0, 2]) for (const v of [-1, 0, 1]) { const px = x + ex * u - ey * v, py = y + ey * u + ex * v; if (K.asphAt(px, py) || inBuildingQ(px, py) || !K.pip(K.shore, px, py)) return false; } if (onLane(x, y)) return false; let lo = 1e9, hi = -1e9; for (const u of [-2.2, 0, 2.2]) for (const v of [-1.1, 1.1]) { const g = hAt(x + ex * u - ey * v, y + ey * u + ex * v); lo = Math.min(lo, g); hi = Math.max(hi, g); } if (hi - lo > .22) return false; return true; };
       let x, y, ok = false; for (const along of [0, 6, -6, 12, -12, 18, -18]) { const el = Math.hypot(nr.ex, nr.ey) || 1; for (const s of [1, -1]) for (let o = nr.w / 2 - 1; o < nr.w / 2 + 9 && !ok; o += .5) { x = nr.cx + ux * o * s + nr.ex / el * along; y = nr.cy + uy * o * s + nr.ey / el * along; ok = clear(x, y); } if (ok) break; } // on the pavement, never in the street
       if (!ok) continue;
       zones.push({ x, y, a: Math.atan2(nr.ex, -nr.ey) });
@@ -706,7 +708,7 @@ export async function init(K) {
   let introOn = false;
   async function openIntro() {
     if (introOn) return; introOn = true; $('title').style.display = 'none'; runBtn.blur();
-    try { const { playIntro } = await import('./intro.js?v=69'); playIntro(K, () => { introOn = false; openSetup(); }); }
+    try { const { playIntro } = await import('./intro.js?v=70'); playIntro(K, () => { introOn = false; openSetup(); }); }
     catch (e) { introOn = false; openSetup(); }
   }
   addEventListener('keydown', e => { if ($('title').style.display === 'none') return; if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { (document.activeElement === runBtn ? $('go') : runBtn).focus(); e.preventDefault(); } });

@@ -120,6 +120,8 @@ import strand; strand.level(h, x0, y0)
 # the corner where the park walk ends and the quay under the bridge begins: paved level out to the water's edge
 s_ = (XX > 546) & (XX < 592) & (YY > 526) & (YY < 562) & land & ~asph; s_ &= (XX - 546) * .3 + (YY - 526) > 0; e_ = np.clip((XX - 546) / 6, 0, 1); h = np.where(s_, h + (np.maximum(h, 2.12) - h) * e_, h)
 np.save('/tmp/h1.npy', h.astype('f4')); np.save('/tmp/asph1.npy', asph)
+# the top of a quay is straight: the ground keeps its height a few metres out past the shoreline, where the wall cuts it off
+_in = ras([shore.buffer(-.25)]); _d, _ix = ni.distance_transform_edt(~_in, return_indices=True); h = np.where(~_in & (_d < 4), h[tuple(_ix)], h)
 # which tiles need it: the coarse surface is wrong by much on open ground
 err = np.abs(h - coarse) * (land & ~BU); q = T // 4
 tx, ty = (H['nx'] - 1) // q, (H['ny'] - 1) // q; need = np.zeros((ty, tx), bool)

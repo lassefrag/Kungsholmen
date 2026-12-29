@@ -1,6 +1,6 @@
 // Bridges and tunnels: surfaces above (or below) the ground that you can walk, ride and drive on, measured from the laser scan (nivaer/prep_decks.py).
 import * as THREE from 'three';
-import * as LOOK from './look.js?v=69';
+import * as LOOK from './look.js?v=70';
 const col = c => new THREE.Color(c);
 // ---------- where the surfaces are
 // a floating pier: gangway, platform and the round end
