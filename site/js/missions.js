@@ -1,4 +1,4 @@
-import * as TREES from './trees.js?v=70';
+import * as TREES from './trees.js?v=71';
 // Kungsholmen-rundan: a party speedrun through Lasse's years on Kungsholmen.
 // Loaded by index.html with a context object holding the pieces of the world it needs.
 export async function init(K) {
@@ -334,12 +334,12 @@ export async function init(K) {
   // every gate in a row gives a burst of speed that grows; standing still or walking loses it
   const boost = i => { S.combo = (S.combo || 0) + 1; S.boost = 1.5 + S.combo * .5; S.boostK = 1.28 + Math.min(3, S.combo) * .1; [0, 1, 2].forEach(k => tone(660 * Math.pow(1.19, S.combo) * (1 + k * .25), k * .06, .22, 'triangle', .07)); if (i > 0) toast(`💨 ${S.combo} i rad! Fart!`); };
   const boostTick = dt => { if (!S || !S.boost) { ride.boost = 1; hBoost.style.display = 'none'; return; } S.boost -= dt; if (K.getSpeed() < 3 && S.boost < 1.2) S.combo = 0; if (S.boost <= 0 || !onFootFree()) S.boost = 0; const k = Math.min(1, S.boost * 1.5); ride.boost = 1 + (S.boostK - 1) * k; hBoost.style.display = 'block'; hBoost.style.opacity = k; };
-  const freshState = (name, look) => ({ name, look, t: 0, money: 350, done: {}, have: {}, cp: 0, cpT: 0, spill: 0, ticket: false, voiPass: false, cream: false, track: [], trackT: 0, penalty: 0, splits: [], events: { mamma: 12, granne: 95 }, finished: false });
+  const freshState = (name, look) => ({ name, look, t: 0, money: 160, swish: false, done: {}, have: {}, cp: 0, cpT: 0, spill: 0, ticket: false, voiPass: false, cream: false, track: [], trackT: 0, penalty: 0, splits: [], events: { mamma: 12, granne: 95 }, finished: false });
   const avail = d => !S.done[d.id] && !(d.lock && d.lock());
   const onFootFree = () => !ride.on && !ride.voi && !ride.taxi && !ride.bus;
   const memo = (id, extra) => { const d = byId[id] || { icon: '🏠', title: 'Hemma' }; hMemo.innerHTML = `<div class="ic">${d.icon}</div><b>${extra || d.title}</b><span>${LINES[id] || ''}</span>`; hMemo.style.display = 'block'; clearTimeout(memo.t); memo.t = setTimeout(() => hMemo.style.display = 'none', 3600); };
   // plus or minus against the record: the same stop, whatever order it was done in, is compared as "stops done so far"
-  const recSplits = () => { const g = store.get('khr_ghost2', null); return g && g.sp && g.sp.length ? g.sp : null; };
+  const recSplits = () => { const g = store.get('khr_ghost3', null); return g && g.sp && g.sp.length ? g.sp : null; };
   const showDelta = () => { const sp = recSplits(), n = S.splits.length; if (!sp || !sp[n - 1]) return; const d = S.t - sp[n - 1][1], ok = d <= 0; hDelta.textContent = `${ok ? '−' : '+'}${Math.abs(d).toFixed(1).replace('.', ',')} s`; hDelta.className = 'rh ' + (ok ? 'good' : 'bad'); hDelta.style.display = 'block'; void hDelta.offsetWidth; hDelta.classList.add('in'); clearTimeout(showDelta.t); showDelta.t = setTimeout(() => { hDelta.style.display = 'none'; }, 4200); S.delta = d; };
   const complete = id => { S.done[id] = true; S.splits.push([id, S.t]); showDelta(); sfx.ok(); memo(id); renderList(); K.drawMini(); if (charOf()) charOf().smile && (charOf().smile(true), setTimeout(() => charOf() && charOf().smile(false), 2500)); };
   const charOf = () => K.parts && K.parts.char;
@@ -348,8 +348,8 @@ export async function init(K) {
   // money: pay, or get a swish from mamma (costs time)
   const pay = (amount, what, then) => {
     if (S.money >= amount) { S.money -= amount; sfx.pay(); toast(`${what}: −${kr(amount)}`); renderList(); then && then(); return true; }
-    openModal({ title: 'Pengarna räcker inte', text: `${what} kostar ${kr(amount)}, du har ${kr(S.money)}.`, opts: [
-      { label: '📱 Få en swish av Mamma Fia (150 kr)', sub: '+15 s', pick: () => { S.money += 150; penalty(15, 'Mamma Fia swishade'); closeModal(); pay(amount, what, then); } },
+    openModal({ title: 'Pengarna räcker inte', text: `${what} kostar ${kr(amount)}, du har ${kr(S.money)}.${S.swish ? ' Leta mynt på trottoarerna, de är värda 20 kr styck.' : ''}`, opts: S.swish ? [{ label: 'Okej', pick: closeModal }] : [
+      { label: '📱 Få en swish av Mamma Fia (150 kr)', sub: '+15 s, bara en gång', pick: () => { S.swish = true; S.money += 150; penalty(15, 'Mamma Fia swishade'); closeModal(); pay(amount, what, then); } },
       { label: 'Avbryt', pick: closeModal }] });
     return false;
   };
@@ -480,6 +480,7 @@ export async function init(K) {
   let voiUiT = 0;
   const voiUI = dt => { if ((voiUiT -= dt) > 0) return; voiUiT = .25; const can = K.isPlaying() && !ride.on && !ride.bus && !ride.taxi && !MOD && (ride.voi || (!ride.carry.box && nearScooter())); hVoi.style.display = can ? 'block' : 'none'; if (can) hVoi.textContent = ride.voi ? '🛴 Parkera Voi (F)' : `🛴 Ta Voi${RUN.active && S && !S.voiPass ? ' (dagspass 49 kr)' : ''} (F)`; };
   window.__voiKey = () => {
+    if (ride.taxi) { exitTaxi(); return true; }
     if (MOD || (RUN.active && S && S.frozen)) return true;
     if (ride.voi) { // park
       const z = zones.find(z => Math.hypot(z.x - pos.x, z.y - pos.y) < 7);
@@ -541,8 +542,11 @@ export async function init(K) {
   const taxi = { state: null };
   const setTaxiPath = pts => { const p = lanePath(pts); taxi.p = p.length > 1 ? p : pts; taxi.c = cumOf(taxi.p); taxi.s = 0; taxi.v = taxi.v || 0; };
   function callTaxi() {
+    if (ride.taxi) { exitTaxi(); return; }
+    if (taxi.state === 'waiting' && !MOD) { if (Math.hypot(taxi.x - pos.x, taxi.y - pos.y) < 7) enterTaxi(); else toast('🚕 Gå fram till taxin'); return; }
     if (!RUN.active || taxi.state || ride.bus || MOD) return;
-    if (S.money < 60) { toast('Du har inte råd med taxi just nu'); return; }
+    if (ride.carry.box) { toast('📦 Flyttlådan får inte plats i taxin. Bär den över bron!'); sfx.bad(); return; }
+    if (S.money < 50) { toast(`Du har inte råd med taxi (från 45 kr). Leta mynt på trottoarerna!`); return; }
     const A = snapG(pos.x, pos.y); if (!A) return;
     taxi.pick = A; taxi.state = 'called'; taxi.wait = 4; taxi.x = null; toast('🚕 Taxi beställd. Den är på väg!'); sfx.tick();
   }
@@ -566,8 +570,8 @@ export async function init(K) {
       taxi.v += Math.max(-14 * dt, Math.min(9 * dt, vt - taxi.v)); taxi.s = Math.min(taxi.c[taxi.c.length - 1], taxi.s + taxi.v * dt);
       const f = pathAt(taxi.p, taxi.c, taxi.s + 1.6), r = pathAt(taxi.p, taxi.c, taxi.s - 1.6), x = (f[0] + r[0]) / 2, y = (f[1] + r[1]) / 2, hx = f[0] - r[0], hy = f[1] - r[1];
       taxi.x = x; taxi.y = y; taxi.hx = hx; taxi.hy = hy;
-      taxiG.position.set(x, hAt(x, y), -y); taxiG.rotation.y = Math.PI - Math.atan2(hx, hy); taxiG.visible = true;
-      if (taxi.state === 'driving') { pos.x = x; pos.y = y; K.setHeading(Math.atan2(hx, hy)); }
+      taxi.z = K.hGo(x, y, Math.atan2(hx, hy)); taxiG.position.set(x, taxi.z, -y); taxiG.rotation.y = Math.PI - Math.atan2(hx, hy); taxiG.visible = true;
+      if (taxi.state === 'driving') { pos.x = x; pos.y = y; { const q = K.LV.surf(x, y, taxi.z + .3); K.setLvl(q.d, q.z); } K.setHeading(Math.atan2(hx, hy)); }
       if (rem < .3) {
         if (taxi.state === 'arriving') { taxi.state = 'waiting'; taxi.v = 0; toast('🚕 Taxin är här!'); sfx.tick(); }
         else if (taxi.state === 'driving') { arriveTaxi(); }
@@ -576,21 +580,27 @@ export async function init(K) {
     }
   }
   function enterTaxi() {
+    if (taxi.state !== 'waiting' || ride.taxi || MOD) return;
+    if (ride.carry.box) { toast('📦 Flyttlådan får inte plats i taxin. Bär den över bron!'); return; }
     const opts = [];
     const dests = DEF.filter(d => avail(d) && !d.multi).map(d => ({ d, p: d.p() }));
     if (storeWanted()) { const st = nearestStore(pos.x, pos.y); dests.push({ d: { icon: needCream() ? '🥛' : '🛒', title: `${st.name} (närmaste matbutik)` }, p: st.p }); }
     for (const { d, p } of dests) {
       const B = snapG(p[0], p[1]); if (!B) continue;
       const r = route(taxi.pick, B); if (!r) continue; const f = fare(routeLen(r));
-      opts.push({ label: `${d.icon} ${d.title}`, sub: kr(f), disabled: f > S.money, pick: () => { closeModal(); taxi.f = f; setTaxiPath(r); taxi.state = 'driving'; taxi.v = 0; ride.taxi = taxi; player.visible = false; if (ride.on) window.__dropBike(); taxi.camWas = [K.getDist()]; K.setDist(34); K.setPitch(.85); } });
+      opts.push({ label: `${d.icon} ${d.title}`, sub: f > S.money ? `${kr(f)} · saknas ${kr(f - S.money)}` : kr(f), disabled: f > S.money, pick: () => { closeModal(); prompt = null; hAct.style.display = 'none'; hAct.blur(); taxi.f = f; setTaxiPath(r); taxi.state = 'driving'; taxi.v = 0; ride.taxi = taxi; player.visible = false; if (ride.on) window.__dropBike(); taxi.camWas = [K.getDist()]; K.setDist(34); K.setPitch(.85); toast(`🚕 Kliv ur när du vill: ${keyName('F')}`, 3200); } });
     }
     opts.sort((a, b) => parseInt(a.sub) - parseInt(b.sub));
     opts.push({ label: 'Avbryt, jag går', pick: () => { closeModal(); taxi.state = 'leaving'; const A = snapG(taxi.x, taxi.y); const n = G.n[Math.floor(rnd() * G.n.length)]; const r = route(A, snapG(n[0], n[1])); setTaxiPath(r && routeLen(r) > 60 ? r.slice(0, 40) : [[taxi.x, taxi.y], [taxi.x + taxi.hx * 30, taxi.y + taxi.hy * 30]]); } });
     openModal({ title: '🚕 Vart ska vi?', text: `Startavgift 45 kr + 20 kr/km. Du har ${kr(S.money)}.`, opts });
   }
+  function exitTaxi() { // out before the end: you pay for the way you have come
+    if (!ride.taxi || taxi.state !== 'driving') return; if (taxi.s < 12) { toast('Vänta tills taxin kommit i väg'); return; }
+    taxi.f = Math.min(taxi.f, fare(taxi.s)); arriveTaxi();
+  }
   function arriveTaxi() {
     ride.taxi = null; player.visible = true; K.setDist(taxi.camWas ? taxi.camWas[0] : 8.5); K.setPitch(.32);
-    const nx = taxi.hy, ny = -taxi.hx, l = Math.hypot(nx, ny) || 1; const [fx, fy] = findFree(taxi.x + nx / l * 4, taxi.y + ny / l * 4, { sidewalk: true }); pos.x = fx; pos.y = fy; K.snap();
+    const nx = taxi.hy, ny = -taxi.hx, l = Math.hypot(nx, ny) || 1; K.putAt(taxi.x + nx / l * 4, taxi.y + ny / l * 4, taxi.z, { sidewalk: true }); K.snap();
     S.money -= taxi.f; sfx.pay(); toast(`Taxi: −${kr(taxi.f)}`); renderList();
     const n = G.n[Math.floor(rnd() * G.n.length)]; const A = snapG(taxi.x, taxi.y), r = A && route(A, snapG(n[0], n[1]));
     taxi.state = 'leaving'; setTaxiPath(r && r.length > 2 ? r.slice(0, 30) : [[taxi.x, taxi.y], [taxi.x + taxi.hx * 25, taxi.y + taxi.hy * 25]]); taxi.v = 3;
@@ -628,7 +638,7 @@ export async function init(K) {
   const ghostOn = () => store.get('khr_ghost_on', true);
   function startGhost() {
     if (ghost) { scene.remove(ghost.av.g); ghost = null; }
-    const g = store.get('khr_ghost2', null); if (!g || !ghostOn() || !g.tr || g.tr.length < 8) return;
+    const g = store.get('khr_ghost3', null); if (!g || !ghostOn() || !g.tr || g.tr.length < 8) return;
     const av = buildAvatar(g.look, true); scene.add(av.g);
     const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.fillStyle = 'rgba(31,42,51,.55)'; x.beginPath(); x.roundRect(0, 8, 256, 48, 24); x.fill(); x.fillStyle = '#fbf6ea'; x.font = '600 30px Fredoka, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('👻 ' + (g.name || 'Rekord'), 128, 33);
     const t = new THREE.CanvasTexture(c); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); sp.scale.set(2.6, .65, 1); sp.position.y = 2.7; sp.renderOrder = 998; av.g.add(sp);
@@ -645,30 +655,33 @@ export async function init(K) {
   }
 
   // ---------------------------------------------------------------- leaderboard
-  const top = () => store.get('khr_top2', []);
+  const top = () => store.get('khr_top3', []);
   const topTable = (hl, n = 10) => { const t = top(); if (!t.length) return '<p>Ingen har sprungit rundan än. Bli först!</p>'; return '<table>' + t.slice(0, n).map((r, i) => `<tr class="${r.id === hl ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.n)}</td><td class="t">${fmt(r.t)}</td></tr>`).join('') + '</table>'; };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // ---------------------------------------------------------------- setup screen: name + look (live preview in the world)
-  const OPTS = [{ k: 'kon', label: 'Kön', vals: ['Man', 'Kvinna'] }, { k: 'fris', label: 'Frisyr', pic: 0, names: [['Kort', 'Halvlångt', 'Lugg', 'Snaggat', 'Skägg'], ['Kort', 'Page', 'Långt', 'Hästsvans', 'Uppsatt']] },
-    { k: 'harf', label: 'Hårfärg', sw: ['#1f1b19', '#5a3b26', '#d8b878', '#b5522a', '#a9a7a3'], names: ['Svart', 'Brunt', 'Blont', 'Rött', 'Grått'] }, { k: 'hud', label: 'Hudton', sw: ['#efd0b4', '#dcae8c', '#b98862', '#8a5c3f', '#5e3d2b'], names: ['Ljusast', 'Ljus', 'Mellan', 'Mörk', 'Mörkast'] },
-    { k: 'kl', label: 'Kläder', pic: 2, names: [['Skjorta', 'Kofta', 'Träningsjacka', 'Jeansjacka', 'Kavaj'], ['Stickat', 'Kavaj', 'Blus och kjol', 'Skjorta', 'Skinnjacka']] }], optN = o => o.pic != null ? 5 : (o.vals || o.sw).length;
-  let look = { kon: 0, fris: 0, harf: 1, hud: 1, kl: 0, ...store.get('khr_look4', {}) }, focusRow = 0, nameDraft = store.get('khr_last', '');
+  const OPTA = [{ k: 'kon', label: 'Kön', vals: ['Man', 'Kvinna'] }, { k: 'ans', label: 'Ansikte', pic: 4, n: [5, 4], names: [['Ansikte 1', 'Ansikte 2', 'Ansikte 3', 'Ansikte 4', 'Ansikte 5'], ['Ansikte 1', 'Ansikte 2', 'Ansikte 3', 'Ansikte 4']] }, { k: 'hud', label: 'Hudton', sw: ['#efd0b4', '#dcae8c', '#b98862', '#8a5c3f', '#5e3d2b'], names: ['Ljusast', 'Ljus', 'Mellan', 'Mörk', 'Mörkast'] },
+    { k: 'fris', label: 'Frisyr', pic: 0, names: [['Kort', 'Halvlångt', 'Lugg', 'Snaggat', 'Bakåtkammat'], ['Kort', 'Page', 'Långt', 'Hästsvans', 'Uppsatt']] }, { k: 'harf', label: 'Hårfärg', sw: ['#1f1b19', '#5a3b26', '#d8b878', '#b5522a', '#a9a7a3'], names: ['Svart', 'Brunt', 'Blont', 'Rött', 'Grått'] }, { k: 'skagg', label: 'Skägg', vals: ['Nej', 'Ja'], men: 1 },
+    { k: 'kl', label: 'Kläder', pic: 2, names: [['Skjorta', 'Kofta', 'Träningsjacka', 'Jeansjacka', 'Kavaj'], ['Stickat', 'Kavaj', 'Blus och kjol', 'Skjorta', 'Skinnjacka']] }], optN = o => o.n ? o.n[look.kon] : o.pic != null ? 5 : (o.vals || o.sw).length;
+  let OPTS = OPTA; const setOpts = () => { OPTS = OPTA.filter(o => !o.men || !look.kon); for (const o of OPTA) look[o.k] = Math.max(0, Math.min(optN(o) - 1, look[o.k] | 0)); }; // every row changes its own thing and nothing else
+  let look = { kon: 0, ans: 0, skagg: 0, fris: 0, harf: 1, hud: 1, kl: 0, ...store.get('khr_look5', {}) }, focusRow = 0, nameDraft = store.get('khr_last', '');
   const homeSpot = () => { const d = M.home.door, nr = nearestRoad(d[0], d[1], [0]); const ux = nr ? (nr.cx - d[0]) / (nr.d || 1) : 0, uy = nr ? (nr.cy - d[1]) / (nr.d || 1) : -1; return { p: findFree(d[0] + ux * 2.2, d[1] + uy * 2.2), face: Math.atan2(ux, uy) }; };
   // the camera of the chooser: whole figure, jacket or face, and you can turn the character round
   const VIEW = { full: [4.1, .92, 34], body: [2.35, 1.22, 34], face: [1.35, 1.58, 34] }, view = { k: 'full', d: 4.1, h: .92, rot: 0, want: 0, base: 0, drag: null, dir: 0 };
-  const viewFor = k => view.k = k === 'kl' ? 'body' : k === 'fris' || k === 'harf' || k === 'hud' ? 'face' : 'full';
+  const viewFor = k => view.k = k === 'kl' ? 'body' : /^(fris|harf|hud|ans|skagg)$/.test(k) ? 'face' : 'full';
   const setupTick = dt => { for (const w of window.__walkList || []) if (!w.cr && Math.hypot(w.x - pos.x, w.y - pos.y) < 13) w.s = w.s > w.L / 2 ? 0 : w.L; // nobody walks into the picture
-    const [d, h, fov] = VIEW[view.k], f = Math.min(1, dt * 5); view.d += (d - view.d) * f; view.h += (h - view.h) * f; view.rot += (view.want - view.rot) * Math.min(1, dt * 9); K.setHeading(view.base + view.rot);
+    const [d0, h, fov] = VIEW[view.k], d = d0 * (innerWidth < innerHeight ? { full: 1.62, body: 1.4, face: 1.35 }[view.k] : 1), // on a phone the panel takes the lower half: step back so head and feet both show
+      f = Math.min(1, dt * 5); view.d += (d - view.d) * f; view.h += (h - view.h) * f; view.rot += (view.want - view.rot) * Math.min(1, dt * 9); K.setHeading(view.base + view.rot);
     const g = hAt(pos.x, pos.y), c = view.dir, x = pos.x + Math.sin(c) * view.d, y = pos.y + Math.cos(c) * view.d; window.__cine = { p: [x, y, g + view.h + view.d * .07], l: [pos.x, pos.y, g + view.h], fov: innerWidth < innerHeight ? fov * 1.25 : fov, keep: 1 }; };
   { const cv = K.renderer.domElement; cv.addEventListener('pointerdown', e => { if (RUN.setupOpen) view.drag = e.clientX; }); addEventListener('pointermove', e => { if (view.drag === null || !RUN.setupOpen) return; view.want += (e.clientX - view.drag) * -.012; view.drag = e.clientX; }); addEventListener('pointerup', () => { view.drag = null; }); }
-  const setLookAll = () => { setLook(look); store.set('khr_look4', look); };
-  const randomLook = () => { for (const o of OPTS) look[o.k] = Math.floor(Math.random() * optN(o)); view.k = 'full'; view.want += Math.PI * 2; setLookAll(); };
+  const setLookAll = () => { setOpts(); setLook(look); store.set('khr_look5', look); };
+  const randomLook = () => { look.kon = Math.random() < .5 ? 0 : 1; for (const o of OPTA.slice(1)) look[o.k] = Math.floor(Math.random() * optN(o)); view.k = 'full'; view.want += Math.PI * 2; setLookAll(); };
   function renderSetup() {
     const pc = store.get('khr_count', 0) + 1, keep = setup.querySelector('.body') ? setup.querySelector('.body').scrollTop : 0;
+    setOpts();
     setup.innerHTML = `<div class="head"><h2>Vem springer?</h2><button class="btn" id="rrand" title="Slumpa utseende">🎲 Slumpa</button></div>
       <div class="body"><input id="rname" maxlength="18" placeholder="Ditt namn (Spelare ${pc})" aria-label="Ditt namn" value="${esc(nameDraft)}">
-      ${OPTS.map((o, i) => { const v = look[o.k], nm = j => o.pic != null ? o.names[look.kon][j] : o.vals ? o.vals[j] : o.names[j]; return `<label>${o.label}${o.vals ? '' : `<b>${nm(v)}</b>`}</label><div class="seg${o.pic != null ? ' pics' : ''}${o.vals ? ' two' : ''}${view.kb && i + 1 === focusRow ? ' f' : ''}" data-k="${o.k}">${Array.from({ length: optN(o) }, (_, j) => o.pic != null ? `<button class="pic${v === j ? ' on' : ''}" data-v="${j}" title="${nm(j)}" aria-label="${o.label}: ${nm(j)}" aria-pressed="${v === j}" style="background:url(assets/people/choices.jpg) ${j * 25}% ${(o.pic + look.kon) / 3 * 100}% / 500% 400% border-box"></button>` : o.sw ? `<button class="sw${v === j ? ' on' : ''}" data-v="${j}" style="background:${o.sw[j]}" title="${nm(j)}" aria-label="${o.label}: ${nm(j)}" aria-pressed="${v === j}"></button>` : `<button class="${v === j ? 'on' : ''}" data-v="${j}" aria-pressed="${v === j}">${nm(j)}</button>`).join('')}</div>`; }).join('')}
+      ${OPTS.map((o, i) => { const v = look[o.k], nm = j => o.pic != null ? o.names[look.kon][j] : o.vals ? o.vals[j] : o.names[j]; return `<label>${o.label}${o.vals ? '' : `<b>${nm(v)}</b>`}</label><div class="seg${o.pic != null ? ' pics' : ''}${o.vals ? ' two' : ''}${view.kb && i + 1 === focusRow ? ' f' : ''}" data-k="${o.k}">${Array.from({ length: optN(o) }, (_, j) => o.pic != null ? `<button class="pic${v === j ? ' on' : ''}" data-v="${j}" title="${nm(j)}" aria-label="${o.label}: ${nm(j)}" aria-pressed="${v === j}" style="background:url(assets/people/choices.jpg) ${j * 25}% ${(o.pic + look.kon) / 5 * 100}% / 500% 600% border-box"></button>` : o.sw ? `<button class="sw${v === j ? ' on' : ''}" data-v="${j}" style="background:${o.sw[j]}" title="${nm(j)}" aria-label="${o.label}: ${nm(j)}" aria-pressed="${v === j}"></button>` : `<button class="${v === j ? 'on' : ''}" data-v="${j}" aria-pressed="${v === j}">${nm(j)}</button>`).join('')}</div>`; }).join('')}
       <label>Spöke<b>din bästa runda springer bredvid</b></label><div class="seg two${view.kb && focusRow === OPTS.length + 1 ? ' f' : ''}" data-k="ghost"><button class="${ghostOn() ? 'on' : ''}" data-v="1">På</button><button class="${ghostOn() ? '' : 'on'}" data-v="0">Av</button></div>
       <details class="top"><summary>🏆 Topplista</summary>${topTable(null, 5)}<button class="btn" id="rclear" style="background:#8d98a1;min-height:34px;font-size:13px;padding:4px 10px">Rensa topplistan</button></details>
       <details class="top"><summary>🎮 Handkontroll</summary>Vänster spak går, ✕/A gör saker, ○/B cykel och Voi, □/X taxi, △/Y karta, R2 springer. Styrkors och ✕ fungerar här också.</details></div>
@@ -678,7 +691,7 @@ export async function init(K) {
     setup.querySelector('#rrand').addEventListener('click', () => { randomLook(); focusRow = 1; view.kb = false; renderSetup(); });
     setup.querySelector('#rstart').addEventListener('click', startRun);
     setup.querySelector('#rback').addEventListener('click', () => { closeSetup(); if (RUN.season != null) { K.setSeason(RUN.season); RUN.season = null; } $('title').style.display = ''; });
-    const cl = setup.querySelector('#rclear'); cl.addEventListener('click', () => { if (cl.dataset.c) { store.set('khr_top2', []); store.set('khr_ghost2', null); renderSetup(); } else { cl.dataset.c = 1; cl.textContent = 'Säker? Klicka igen'; } });
+    const cl = setup.querySelector('#rclear'); cl.addEventListener('click', () => { if (cl.dataset.c) { store.set('khr_top3', []); store.set('khr_ghost3', null); renderSetup(); } else { cl.dataset.c = 1; cl.textContent = 'Säker? Klicka igen'; } });
     const nm = setup.querySelector('#rname'); nm.addEventListener('focus', () => { view.k = 'full'; }); nm.addEventListener('input', () => { nameDraft = nm.value; }); nm.addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Enter') startRun(); if (e.code === 'ArrowDown') { nm.blur(); focusRow = 1; renderSetup(); } }); nm.addEventListener('keyup', e => e.stopPropagation());
     if (focusRow === 0 && !isTouch) setTimeout(() => { nm.focus(); nm.setSelectionRange(nm.value.length, nm.value.length); }, 0);
     else if (focusRow > 0) { const f = setup.querySelector('.seg.f'); f && f.scrollIntoView && f.scrollIntoView({ block: 'nearest' }); }
@@ -701,14 +714,14 @@ export async function init(K) {
     K.enterWorld(false); $('help').style.display = 'none'; document.body.classList.add('khr-setup');
     if (RUN.season == null) RUN.season = K.getSeason(); K.setSeason('sommar'); clock.t = 16.5; K.applyTime();
     pos.x = STAGE[0]; pos.y = STAGE[1]; K.resetLvl && K.resetLvl(); view.dir = STAGE_CAM; view.base = STAGE_CAM + .32; view.rot = view.want = 0; view.k = 'full'; view.d = 4.6; view.h = .92; K.snap();
-    setLook(look); focusRow = 0; renderSetup(); setup.classList.add('on'); RUN.frozen = true; setupTick(.016);
+    setOpts(); setLook(look); focusRow = 0; renderSetup(); setup.classList.add('on'); RUN.frozen = true; setupTick(.016);
   }
   const runBtn = document.createElement('button'); runBtn.className = 'btn'; runBtn.id = 'runbtn'; runBtn.textContent = '🎉 Spela Kungsholmen-rundan';
   $('go').after(runBtn); runBtn.addEventListener('click', () => { if (!$('go').disabled) openIntro(); });
   let introOn = false;
   async function openIntro() {
     if (introOn) return; introOn = true; $('title').style.display = 'none'; runBtn.blur();
-    try { const { playIntro } = await import('./intro.js?v=70'); playIntro(K, () => { introOn = false; openSetup(); }); }
+    try { const { playIntro } = await import('./intro.js?v=71'); playIntro(K, () => { introOn = false; openSetup(); }); }
     catch (e) { introOn = false; openSetup(); }
   }
   addEventListener('keydown', e => { if ($('title').style.display === 'none') return; if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { (document.activeElement === runBtn ? $('go') : runBtn).focus(); e.preventDefault(); } });
@@ -748,7 +761,7 @@ export async function init(K) {
     if (RUN.season != null && toFree) { K.setSeason(RUN.season); RUN.season = null; }
     if (toFree) { if (!isTouch) $('help').style.display = 'block'; hMenu.style.display = 'block'; } else openSetup();
   }
-  const MEDALS = [[210, '🥇', 'Guld'], [255, '🥈', 'Silver'], [300, '🥉', 'Brons']];
+  const MEDALS = [[200, '🥇', 'Guld'], [240, '🥈', 'Silver'], [285, '🥉', 'Brons']];
   const fmtM = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
   const medalLine = MEDALS.map(m => `${m[2]} under ${fmtM(m[0])}`).join(' · ');
   const medalOf = t => MEDALS.find(m => t < m[0]) || null;
@@ -756,9 +769,9 @@ export async function init(K) {
   function finishRun() {
     S.finished = true; RUN.frozen = true; sfx.win(); confetti(); K.setDist(11); K.setPitch(.35); K.setYaw(Math.PI - K.getHeading()); window.__cheer = true; crowd.cheer = true;
     const id = Date.now(), rec = { id, n: S.name, t: S.t, kr: S.money, d: new Date().toISOString().slice(0, 16) };
-    const rs = recSplits(); const list = top().concat([rec]).sort((a, b) => a.t - b.t).slice(0, 50); store.set('khr_top2', list);
+    const rs = recSplits(); const list = top().concat([rec]).sort((a, b) => a.t - b.t).slice(0, 50); store.set('khr_top3', list);
     const place = list.findIndex(r => r.id === id) + 1, best = place === 1;
-    if (best) store.set('khr_ghost2', { name: S.name, look: S.look, t: S.t, tr: S.track, sp: S.splits });
+    if (best) store.set('khr_ghost3', { name: S.name, look: S.look, t: S.t, tr: S.track, sp: S.splits });
     const md = medalOf(S.t);
     let lost = null, won = null; const leg = (a, i) => a[i][1] - (i ? a[i - 1][1] : 0);
     const rows = S.splits.map(([k, t], i) => { const mine = leg(S.splits, i), d = rs && rs[i] ? t - rs[i][1] : null, dl = rs && rs[i] && rs[i][0] === k ? mine - leg(rs, i) : null; if (dl !== null) { if (!lost || dl > lost[1]) lost = [k, dl]; if (!won || dl < won[1]) won = [k, dl]; }
@@ -797,7 +810,7 @@ export async function init(K) {
     const t = top();
     openModal({ title: '🏆 Topplista', html: t.length ? '<table class="toptab">' + t.slice(0, 15).map((r, i) => { const md = medalOf(r.t); return `<tr><td>${i + 1}</td><td>${md ? md[1] : ''}</td><td>${esc(r.n)}</td><td class="t">${fmt(r.t)}</td></tr>`; }).join('') + '</table>' : '<p>Ingen har sprungit rundan än.</p>', opts: [
       { label: '↩️ Tillbaka', pick: () => { closeModal(); back && back(); } },
-      { label: '🗑️ Rensa topplistan', pick: (b) => { if (b.dataset.c) { store.set('khr_top2', []); store.set('khr_ghost2', null); closeModal(); showTop(back); } else { b.dataset.c = 1; b.innerHTML = 'Säker? Tryck igen för att rensa'; } } }] });
+      { label: '🗑️ Rensa topplistan', pick: (b) => { if (b.dataset.c) { store.set('khr_top3', []); store.set('khr_ghost3', null); closeModal(); showTop(back); } else { b.dataset.c = 1; b.innerHTML = 'Säker? Tryck igen för att rensa'; } } }] });
   }
   function settingsMenu(back) {
     const Q = ['låg', 'mellan', 'hög'];
@@ -915,7 +928,7 @@ export async function init(K) {
       const cps = RUNCPS, i = S.cp, p = cps[Math.min(i, cps.length - 1)];
       if (Math.hypot(pos.x - p[0], pos.y - p[1]) < 7.5) {
         if (ride.on || ride.voi || ride.bus || ride.taxi) { if (!S.cpWarn || now - S.cpWarn > 3) { S.cpWarn = now; toast('Löprundan ska springas! Kliv av.'); } }
-        else { if (i === 0) { S.cpT = S.t; toast('🏃 Löprundan! Spring genom portarna längs kajen.'); } S.cp++; boost(i); if (S.cp >= cps.length) { complete('run'); mammaBike(); toast(`Löprundan: ${fmt(S.t - S.cpT)}`); } renderList(); }
+        else { if (i === 0) { S.cpT = S.t; ride.stamina = 1; ride.tired = false; toast('🏃 Löprundan! Spring genom portarna längs kajen.'); } S.cp++; boost(i); if (S.cp >= cps.length) { complete('run'); mammaBike(); toast(`Löprundan: ${fmt(S.t - S.cpT)}`); } renderList(); }
       }
       cpMeshes.forEach((m, k) => { m.visible = k >= S.cp; m.userData.mat.emissive.setHex(k === S.cp ? 0x5a3a00 : 0); m.scale.setScalar(k === S.cp ? 1 + Math.sin(now * 5) * .03 : 1); });
       const np = cps[Math.min(S.cp, cps.length - 1)]; gateBeacon.visible = S.cp > 0; gateBeacon.position.set(np[0], hAt(np[0], np[1]) + 8.5, -np[1]);
@@ -948,7 +961,7 @@ export async function init(K) {
     else prompt = null;
     window.__runPrompt = !!prompt;
     if (prompt) { hAct.textContent = prompt.text; hAct.style.display = 'block'; } else hAct.style.display = 'none';
-    hTaxi.style.display = ride.bus || ride.taxi || taxi.state === 'leaving' ? 'none' : 'block';
-    hTaxi.textContent = taxi.state === 'called' || taxi.state === 'arriving' ? `🚕 Taxin är här om ${Math.max(1, Math.ceil(taxiEta()))} s` : taxi.state === 'waiting' ? '🚕 Taxin väntar på dig' : `🚕 Taxi (${keyName('X')})`;
+    hTaxi.style.display = ride.bus || ride.carry.box || (!ride.taxi && taxi.state === 'leaving') ? 'none' : 'block';
+    hTaxi.textContent = ride.taxi ? `🚪 Kliv ur, ${kr(Math.min(taxi.f, fare(taxi.s)))} (${keyName('F')})` : taxi.state === 'called' || taxi.state === 'arriving' ? `🚕 Taxin är här om ${Math.max(1, Math.ceil(taxiEta()))} s` : taxi.state === 'waiting' ? '🚕 Taxin väntar på dig' : `🚕 Taxi (${keyName('X')})`;
   };
 }

@@ -1,6 +1,6 @@
 // Bridges and tunnels: surfaces above (or below) the ground that you can walk, ride and drive on, measured from the laser scan (nivaer/prep_decks.py).
 import * as THREE from 'three';
-import * as LOOK from './look.js?v=70';
+import * as LOOK from './look.js?v=71';
 const col = c => new THREE.Color(c);
 // ---------- where the surfaces are
 // a floating pier: gangway, platform and the round end
@@ -15,7 +15,7 @@ export function lookup(list, gAt, inside) {
       const q = { zw, d, ax: a[0], ay: a[1], z0: a[2], ux, uy, len: best.t, z1: zr - .02, e }; X.push(q); const r = best.t + d.w / 2 + 2; for (let x = Math.floor((a[0] - r) / CELL); x <= Math.floor((a[0] + r) / CELL); x++) for (let y = Math.floor((a[1] - r) / CELL); y <= Math.floor((a[1] + r) / CELL); y++) { const k = x + ',' + y; (XG.get(k) || XG.set(k, []).get(k)).push(q); } } }
   // every surface over or under (x, y): [{ d, z, l along, o across, ux, uy }]
   const at = (x, y, pad = 0) => { const key = Math.floor(x / CELL) + ',' + Math.floor(y / CELL), c = G.get(key), xc = XG.get(key); if (!c && !xc) return null; let out = null;
-    if (c) for (const [d, i] of c) { const a = d.p[i], b = d.p[i + 1], ex = b[0] - a[0], ey = b[1] - a[1], L = Math.hypot(ex, ey) || 1, ux = ex / L, uy = ey / L, t = (x - a[0]) * ux + (y - a[1]) * uy, o = (x - a[0]) * -uy + (y - a[1]) * ux, sl = i ? .8 : 0; if (t < -sl - pad || t > L + (i < d.p.length - 2 ? .8 : 0) + pad || Math.abs(o) > d.w / 2 + pad) continue;
+    if (c) for (const [d, i] of c) { const a = d.p[i], b = d.p[i + 1], ex = b[0] - a[0], ey = b[1] - a[1], L = Math.hypot(ex, ey) || 1, ux = ex / L, uy = ey / L, t = (x - a[0]) * ux + (y - a[1]) * uy, o = (x - a[0]) * -uy + (y - a[1]) * ux, wd = .8 + Math.abs(o) * .3, sl = i ? wd : 0; if (t < -sl - pad || t > L + (i < d.p.length - 2 ? wd : 0) + pad || Math.abs(o) > d.w / 2 + pad) continue;
       if (d.t === 'pont' && Math.abs(o) > halfW(d, d.s[i] + t)) continue; if (out && out.some(q => q.d === d)) continue; const f = Math.max(0, Math.min(1, t / L)); (out = out || []).push({ d, z: a[2] + (b[2] - a[2]) * f, l: d.s[i] + t, o, ux, uy }); }
     if (xc) for (const q of xc) { const t = (x - q.ax) * q.ux + (y - q.ay) * q.uy, o = (x - q.ax) * -q.uy + (y - q.ay) * q.ux; if (t < -.4 || t > q.len || Math.abs(o) > q.d.w / 2 || (out && out.some(k => k.d === q.d))) continue; (out = out || []).push({ d: q.d, z: q.z0 + (q.z1 - q.z0) * Math.max(0, t) / q.len, zw: q.z0 + .13 + (q.zw[o > 0 ? 1 : 0] - q.z0 - .13) * Math.max(0, t) / q.len, l: q.e ? q.d.L + t : -t, o, ux: q.ux, uy: q.uy }); }
     return out; };

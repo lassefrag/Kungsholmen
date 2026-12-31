@@ -1,17 +1,17 @@
 // Kungsholmen: the world (city, people, traffic, buses, time of day, seasons, input, camera).
 // Loaded by index.html; the party run lives in missions.js, characters in characters.js, music in music.js.
 import * as THREE from 'three';
-import * as LOOK from './look.js?v=70';
-import * as POST from './post.js?v=70';
-import { initCrowd } from './crowd.js?v=70';
-import * as FAR from './far.js?v=70';
-import * as DECKS from './decks.js?v=70';
-import * as BIKES from './bike.js?v=70';
-import * as CARS from './cars.js?v=70';
-import * as TREES from './trees.js?v=70';
-import * as PERF from './perf.js?v=70';
+import * as LOOK from './look.js?v=71';
+import * as POST from './post.js?v=71';
+import { initCrowd } from './crowd.js?v=71';
+import * as FAR from './far.js?v=71';
+import * as DECKS from './decks.js?v=71';
+import * as BIKES from './bike.js?v=71';
+import * as CARS from './cars.js?v=71';
+import * as TREES from './trees.js?v=71';
+import * as PERF from './perf.js?v=71';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initPeople } from './people.js?v=70';
+import { initPeople } from './people.js?v=71';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -24,7 +24,7 @@ async function loadJSON(url) {
   for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; go.textContent = `Laddar kartan… ${(got / 1e6).toFixed(1)} MB`; }
   return JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
 }
-let D; const TICKS = [], klaraP = fetch('klara.json?v=70').then(r => r.json()).catch(() => null), groundP = fetch('ground.json?v=70').then(r => r.json()).catch(() => null), decksP = fetch('decks.json?v=70').then(r => r.json()).catch(() => null), railsP = fetch('rails.json?v=70').then(r => r.json()).catch(() => null);
+let D; const TICKS = [], klaraP = fetch('klara.json?v=71').then(r => r.json()).catch(() => null), groundP = fetch('ground.json?v=71').then(r => r.json()).catch(() => null), decksP = fetch('decks.json?v=71').then(r => r.json()).catch(() => null), railsP = fetch('rails.json?v=71').then(r => r.json()).catch(() => null);
 try { D = await loadJSON('kungsholmen.json'); } catch (e) { go.textContent = 'Kunde inte ladda kartan'; throw e; }
 go.textContent = 'Bygger staden…';
 // people: KayKit's CC0 skeleton and animations with our own clothes, faces and hair (loads while the city is built)
@@ -188,7 +188,7 @@ const GROUND_PAL = {
 const groundCanvas = document.createElement('canvas'); groundCanvas.width = Math.ceil((W1 - W0) * GS); groundCanvas.height = Math.ceil((N1 - N0) * GS);
 const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = aniso;
 const GMASK = {}; // aerial-photo ground cover masks, loaded after the first paint
-if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=70'; } }
+if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=71'; } }
 function drawGround() {
   const c = groundCanvas, x = c.getContext('2d'), pal = GROUND_PAL[season.s];
   x.clearRect(0, 0, c.width, c.height);
@@ -1016,7 +1016,7 @@ for (const r of DECKS.rails(DK)) { const e = [r[0], r[1], r[2], r[3]]; e.tree = 
 // Sankt Eriksbron ends the walk a little past the gate: crowd barriers across, Vasastan is only a view
 { const d = DK.D.find(q => q.n === 'Sankt Eriksbron'); if (d) { const L = 121, i = Math.max(1, d.s.findIndex(v => v >= L)), a = d.p[i - 1], b = d.p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, w = d.w / 2 - .3, z = b[2], e = [b[0] - uy * w, b[1] + ux * w, b[0] + uy * w, b[1] - ux * w]; e.tree = 1; e.lv = d; edges.push(e); gridAdd(grid, ...e, e);
     const parts = [], st = () => col('#b9bfc2'), n = Math.floor(w * 2 / 2.35), add = (g, x, y, h) => parts.push([g.translate(0, 0, 0).rotateY(Math.atan2(ux, uy) * -1 + Math.PI).translate(x, h, -y), st]);
-    for (let k = 0; k < n; k++) { const o = -w + 1.2 + k * 2.35, cx = b[0] - uy * o, cy = b[1] + ux * o, h0 = z + (Math.abs(o) > (d.road || 1e9) ? .13 : 0); for (const h of [.2, 1.08]) add(new THREE.BoxGeometry(2.2, .04, .04), cx, cy, h0 + h); for (let q = 0; q <= 14; q++) { const oo = o - 1.1 + q * 2.2 / 14; add(new THREE.BoxGeometry(q % 14 ? .016 : .04, .9, q % 14 ? .016 : .04), b[0] - uy * oo, b[1] + ux * oo, h0 + .64); } for (const f of [-.8, .8]) add(new THREE.BoxGeometry(.05, .04, .7), b[0] - uy * (o + f), b[1] + ux * (o + f), h0 + .03); }
+    for (let k = 0; k < n; k++) { const o = -w + 1.2 + k * 2.35, cx = b[0] - uy * o, cy = b[1] + ux * o; if (Math.abs(o) > 1.2 && Math.abs(o) < (d.road || 0) - .6) continue; const h0 = z + (Math.abs(o) > (d.road || 1e9) ? .13 : 0); for (const h of [.2, 1.08]) add(new THREE.BoxGeometry(2.2, .04, .04), cx, cy, h0 + h); for (let q = 0; q <= 14; q++) { const oo = o - 1.1 + q * 2.2 / 14; add(new THREE.BoxGeometry(q % 14 ? .016 : .04, .9, q % 14 ? .016 : .04), b[0] - uy * oo, b[1] + ux * oo, h0 + .64); } for (const f of [-.8, .8]) add(new THREE.BoxGeometry(.05, .04, .7), b[0] - uy * (o + f), b[1] + ux * (o + f), h0 + .03); }
     const m = new THREE.Mesh(merged(parts), new THREE.MeshLambertMaterial({ vertexColors: true })); m.castShadow = m.receiveShadow = true; scene.add(m); } }
 const RLS = await railsP;
 { const RL = RLS; if (RL) { DECKS.barriers(scene, RL, gAt); for (const k of ['r', 'm']) for (const q of RL[k]) for (let i = 0; i < q.length - 2; i += 2) { const e = [q[i] / 10, q[i + 1] / 10, q[i + 2] / 10, q[i + 3] / 10]; e.tree = 1; edges.push(e); gridAdd(grid, e[0], e[1], e[2], e[3], e); } } }
@@ -1034,7 +1034,7 @@ const inBuildingQ = (x, y) => near(bgrid, x, y).some(q => x >= q[0] && x <= q[2]
 // landmarks modelled by hand, one file each
 const treeG = new Map(); for (let i = 0; i < D.trees.length; i += 2) gridAdd(treeG, D.trees[i] / 10, D.trees[i + 1] / 10, D.trees[i] / 10, D.trees[i + 1] / 10, [D.trees[i] / 10, D.trees[i + 1] / 10]);
 const treeAt = (x, y, r) => near(treeG, x, y).some(t => Math.hypot(t[0] - x, t[1] - y) < r);
-for (const nm of ['stadshuset', 'landsting', 'boulebar', 'utsikt', 'malarstrand', 'tunnelbana', 'klarastrand', 'gatan', 'gatuplan', 'gardar', 'thorildsplan', 'nmsfem', 'strand', 'vader']) try { const M = await import('./places/' + nm + '.js?v=70'); M.build({ season: () => season.s, gBase, D, DK, asphAt, camera, CARS, TICKS, klara: await klaraP, THREE, scene, hAt, merged, col, LOOK, TREES, shore, pip, inB: (x, y) => inBuildingQ(x, y), trees: treeAt, bays: (D.parking || []).filter(q => q.nm), solid: (x0, y0, x1, y1) => { const e = [x0, y0, x1, y1]; edges.push(e); gridAdd(grid, x0, y0, x1, y1, e); } }); } catch (e) { console.error('place', nm, e); }
+for (const nm of ['stadshuset', 'landsting', 'boulebar', 'utsikt', 'malarstrand', 'tunnelbana', 'klarastrand', 'gatan', 'gatuplan', 'gardar', 'thorildsplan', 'nmsfem', 'strand', 'vader']) try { const M = await import('./places/' + nm + '.js?v=71'); M.build({ season: () => season.s, gBase, D, DK, asphAt, camera, CARS, TICKS, klara: await klaraP, THREE, scene, hAt, merged, col, LOOK, TREES, shore, pip, inB: (x, y) => inBuildingQ(x, y), trees: treeAt, bays: (D.parking || []).filter(q => q.nm), solid: (x0, y0, x1, y1) => { const e = [x0, y0, x1, y1]; edges.push(e); gridAdd(grid, x0, y0, x1, y1, e); } }); } catch (e) { console.error('place', nm, e); }
 // ---------- stairs (trappor) drawn as stone treads with handrails, so the shortcuts are easy to spot
 {
   const treads = [], rails = [];
@@ -1392,6 +1392,8 @@ const streetTrees = [], SPRUCE_M = TREES.needleMaterial(), SPRUCE_W = new THREE.
       treeSets.stand.push({ k: f.k, ref: oneRef(ST.geo(v), ST.mat, f.L, f.place, green, [125, 3000]), list: f.L }); }
   }
 }
+await farData.then(J => { if (!J) return; for (const d of DK.D) { if (!d.k || d.t === 'pont' || d.t === 'tunnel') continue; const n = d.p.length; for (const e of [0, 1]) { const a = d.p[e ? n - 1 : 0], b = d.p[e ? n - 2 : 1], l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, ux = (a[0] - b[0]) / l, uy = (a[1] - b[1]) / l; if (pip(shore, a[0] + ux * 6, a[1] + uy * 6)) continue; // the street over there starts level with the bridge
+    for (const r of J.road) if (!r[0]) for (let i = 2; i < r.length; i += 3) { const x = r[i] - a[0], y = r[i + 1] - a[1], t = x * ux + y * uy, o = Math.abs(-x * uy + y * ux); if (t < -6 || t > 34 || o > d.w / 2 + 2 || Math.abs(r[i + 2] - a[2]) > 3.4) continue; const k = Math.max(0, Math.min(1, t / 34)); r[i + 2] += (a[2] - .3 - r[i + 2]) * (1 - k * k); } } } window.__farRoads = J.road; });
 const FARC = await farData.then(J => J && FAR.build(J, scene, window.__stands));
 { // street lamps: mapped poles and bent masts, plus Stockholm's wire-hung lamps over narrow streets
   const poles = [], masts = [], hung = [], wires = [];
@@ -1692,7 +1694,7 @@ const FARC = await farData.then(J => J && FAR.build(J, scene, window.__stands));
 const player = new THREE.Group(); const parts = {};
 // look: { kon: 0 man / 1 kvinna / 2 man med skägg, har: 0 kort / 1 lockigt / 2 långt / 3 hästsvans / 4 page, harf: 0..4, mossa: 0 ingen / 1 toppluva / 2 keps / 3 bucket, jacka: 0..5 (hoodie) }
 const HAIR_C = ['#e9c77b', '#8a5a34', '#2b2420', '#b8582f', '#b9b4ab'], COAT_C = ['#25282d', '#2f4a63', '#c8553d', '#3f6e4f', '#e3a63b', '#efe9dc'];
-const DEFAULT_LOOK = { kon: 0, fris: 0, harf: 1, hud: 1, kl: 0 };
+const DEFAULT_LOOK = { ans: 0, skagg: 0, kon: 0, fris: 0, harf: 1, hud: 1, kl: 0 };
 // chibi style: big round head with ears, brows, a little nose and a smile; hoodie, chinos and white sneakers
 function buildAvatar(look, ghost) {
   look = { ...DEFAULT_LOOK, ...(look || {}) };
@@ -1817,10 +1819,11 @@ const CH = await CHP;
 // setup look (kon, har, harf, mossa, jacka) -> character look
 const HAT_C = ['#e3a63b', '#2f4a63', '#e8dcc0'];
 const MIX_HEAD = [['Male_Adult_08', 'Male_Adult_02', 'Male_Adult_10', 'Male_Adult_12', 'Male_Adult_05'], ['Female_Adult_13', 'Female_Adult_05', 'Female_Adult_15', 'Female_Adult_01', 'Female_Adult_04']];
+const MIX_FACE = [['Male_Adult_08', 'Male_Adult_02', 'Male_Adult_10', 'Male_Adult_12', 'Male_Adult_07'], ['Female_Adult_15', 'Female_Adult_04', 'Female_Adult_01', 'Female_Adult_09']];
 const MIX_BODY = [['Male_Adult_08', 'Male_Adult_13', 'Male_Adult_10', 'Male_Adult_12', 'Male_Adult_07'], ['Female_Adult_14', 'Female_Adult_05', 'Female_Adult_15', 'Female_Adult_01', 'Female_Adult_04']];
 const MIX_HAIR = [[.007, .006, .006], [.052, .027, .015], [.40, .255, .115], [.20, .05, .016], [.30, .29, .28]], MIX_SKIN = [[.70, .39, .27], [.62, .30, .185], [.46, .215, .115], [.27, .12, .062], [.15, .066, .035]];
 function charLook(l) {
-  if (!l || l.fig == null) { l = { ...DEFAULT_LOOK, ...(l || {}) }; const k = l.kon === 1 ? 1 : 0, P = (a, i) => a[(i || 0) % a.length]; return { fem: !!k, beard: false, trousers: '#3d5a80', skin: '#f0b088', top: '#8a9aa6', mix: { head: P(MIX_HEAD[k], l.fris), body: P(MIX_BODY[k], l.kl), hair: P(MIX_HAIR, l.harf), skin: P(MIX_SKIN, l.hud) } }; }
+  if (!l || l.fig == null) { l = { ...DEFAULT_LOOK, ...(l || {}) }; const k = l.kon === 1 ? 1 : 0, P = (a, i) => a[(i || 0) % a.length]; return { fem: !!k, beard: false, trousers: '#3d5a80', skin: '#f0b088', top: '#8a9aa6', mix: { face: P(MIX_FACE[k], l.ans), beard: !k && !!l.skagg, head: P(MIX_HEAD[k], l.fris), body: P(MIX_BODY[k], l.kl), hair: P(MIX_HAIR, l.harf), skin: P(MIX_SKIN, l.hud) } }; }
   l = { ...DEFAULT_LOOK, ...(l || {}) }; if (l.fig != null) l.kon = l.fig >= 8 ? 1 : 0; const fem = l.kon === 1;
   const AVM = ['Male_Adult_08', 'Male_Adult_13', 'Male_Adult_10', 'Male_Adult_02', 'Male_Adult_05', 'Male_Adult_12', 'Male_Adult_07', 'Male_Adult_03'], AVW = ['Female_Adult_14', 'Female_Adult_13', 'Female_Adult_05', 'Female_Adult_09', 'Female_Adult_15', 'Female_Adult_01', 'Female_Adult_04']; return { avatar: l.fig != null ? [...AVM, ...AVW][l.fig % 15] : fem ? AVW[(l.har || 0) % 7] : AVM[((l.har || 0) + (l.kon === 2 ? 0 : 4)) % 8], fem, beard: l.kon === 2, jacket: l.plagg === 1, hair: l.har, hairColour: HAIR_C[l.harf] || HAIR_C[1], hat: l.mossa, hatColour: l.mossa === 1 ? (l.jacka === 4 ? '#c8553d' : '#e3a63b') : l.mossa === 2 ? '#2f4a63' : '#e8dcc0', top: COAT_C[l.jacka] || COAT_C[0], trousers: fem ? '#3d5a80' : '#c9ab80', skin: l.skin || '#f0b088' };
 }
@@ -1914,10 +1917,23 @@ function findFree(x, y, opts = {}) {
   for (let r = 1; r < 200; r += 1) for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (ok(px, py)) return [px, py]; }
   return opts.sidewalk ? findFree(x, y) : spawn;
 }
+// a free spot on the same level as you were: on the bridge if you were on the bridge, never down on the quay below it
+function findLevel(x, y, z, opts = {}) {
+  const was = lvl; let any = null;
+  const test = (px, py) => { const q = LV.surf(px, py, z + .3); if (Math.abs(q.z - z) > 1.3 || inBuildingQ(px, py)) return null; lvl = q.d;
+    let ok = q.d ? !!(DK.at(px, py) || []).some(e => e.d === q.d && Math.abs(e.o) < q.d.w / 2 - .9) && clearOfEdges(px, py, .5) : pip(shore, px, py) && clearOfEdges(px, py, .5) && clearOfVehicles(px, py) && !inParked(px, py) && wayOut(px, py);
+    if (ok && !q.d) for (const [a, b] of [[1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]]) if (Math.abs(LV.surf(px + a, py + b, z + .3).z - q.z) > 1.3) ok = false; // not on the brink
+    lvl = was; return ok ? q : null; };
+  for (let r = 0; r < 45; r += r < 8 ? .7 : 1.5) for (let k = 0; k < (r ? 20 : 1); k++) { const a = k / 20 * Math.PI * 2, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r, q = test(px, py); if (!q) continue;
+    const road = q.d ? (DK.at(px, py) || []).some(e => e.d === q.d && Math.abs(e.o) < q.d.road) : asphAt(px, py); if (!opts.sidewalk || !road) return [px, py, q]; if (!any) any = [px, py, q]; if (any && r > 16) return any; }
+  return any;
+}
+function putAt(x, y, z, opts) { const f = Number.isFinite(z) ? findLevel(x, y, z, opts) : null; if (f) { pos.x = f[0]; pos.y = f[1]; lvl = f[2].d; hNow = f[2].z; } else { const [fx, fy] = findFree(x, y, opts); pos.x = fx; pos.y = fy; lvl = null; hNow = null; } }
 // one small step: follow the surface, stay out of walls you cannot climb and off ledges
 function settle() { const s = LV.surf(pos.x, pos.y, hNow === null ? gAt(pos.x, pos.y) : hNow); hNow = s.z; lvl = s.d; return s.z; }
 function tryStep(x0, y0, veh) { // after a move from (x0, y0): slide along steep walls instead of walking up them
-  if (hNow === null) settle(); const s = LV.surf(pos.x, pos.y, hNow), L = Math.hypot(pos.x - x0, pos.y - y0), up = s.z - hNow, seam = s.d !== lvl, lim = Math.max(seam ? .45 : .2, L * 1.7); // a joint between a bridge and the street may be a little uneven
+  if (hNow === null) settle(); const s = LV.surf(pos.x, pos.y, hNow), L = Math.hypot(pos.x - x0, pos.y - y0), up = s.z - hNow, seam = s.d !== lvl, lim = Math.max(seam ? .45 : veh ? .24 : .42, L * 1.7); // a joint between a bridge and the street may be a little uneven
+  if (lvl && lvl.t !== 'pont' && !s.d && up < -1.6) { pos.x = x0; pos.y = y0; return false; } // nobody falls off or through a bridge
   if (up > lim || (veh && up < -Math.max(seam ? .55 : .3, L * 2.4))) { const ex = pos.x, ey = pos.y; for (const [ax, ay] of [[ex, y0], [x0, ey]]) { const q = LV.surf(ax, ay, hNow), d = q.z - hNow; if (d <= lim && !(veh && d < -Math.max(.3, L * 2.4))) { pos.x = ax; pos.y = ay; hNow = q.z; lvl = q.d; return false; } } pos.x = x0; pos.y = y0; return false; }
   hNow = s.z; lvl = s.d; return true; }
 function teleport(x, y) { lvl = null; hNow = null; const [fx, fy] = findFree(x, y); pos.set(fx, fy); snapCam = true; updateSign(); drawMini(); }
@@ -2242,7 +2258,7 @@ const xmas = [];
   const tp = []; for (let k = 0; k < 260; k++) { const h = hash(k * 3) , a = k * 2.4, r = (1 - h) * 4.6 + .3; tp.push(tx + Math.cos(a) * r, tg + 1.5 + h * 14.5, -(ty + Math.sin(a) * r)); }
   const tgm = new THREE.BufferGeometry(); tgm.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3));
   const tl = new THREE.Points(tgm, pm); tl.frustumCulled = false; scene.add(tl); xmas.push(tl);
-  const e = [tx - 2.2, ty, tx + 2.2, ty]; e.tree = 1; edges.push(e); gridAdd(grid, e[0], e[1], e[2], e[3], e);
+  const e = [tx - 2.2, ty, tx + 2.2, ty]; e.tree = 1; e.gap = 1; window.__xmasEdge = e; edges.push(e); gridAdd(grid, e[0], e[1], e[2], e[3], e);
   window.__xmasMat = pm;
 }
 // falling snow and leaves around the camera
@@ -2280,7 +2296,7 @@ function applySeason() {
   for (const b of treeSets.bare) b.meshes.forEach(m => m.visible = winter);
   for (const L of POLL.sets) { L.meshes.forEach(m => { m.visible = !winter; if (!winter) m.material.color.set(POLL[season.s]); }); }
   for (const L of LILAC.sets) { L.ref.meshes.forEach(m => m.visible = !winter); if (!winter) { const pal = LILAC[season.s]; L.items.forEach((l, i) => { const a = L.ref.at[i]; a.m.setColorAt(a.j, col(pal[l[2]])); }); L.ref.meshes.forEach(m => { if (m.instanceColor) m.instanceColor.needsUpdate = true; }); } }
-  for (const o of xmas) o.visible = winter;
+  for (const o of xmas) o.visible = winter; if (window.__xmasEdge) window.__xmasEdge.gap = winter ? 0 : 1; // no tree, nothing to walk into
   for (const m of nightWin) if (m.userData.glow) { m.emissiveMap = m.userData.glow[winter ? 1 : 0]; m.needsUpdate = true; }
   applyTime();
   const b = document.getElementById('sea'); if (b) b.textContent = SEASON_NAMES[season.s];
@@ -2357,7 +2373,7 @@ const walkers = window.__walkList = [];
 const shoreDist = (x, y) => { let best = 1e9; for (let i = 0; i < shore.length; i += 1) { const a = shore[i], c = shore[(i + 1) % shore.length]; if (Math.abs(a[0] - x) > 300 && Math.abs(c[0] - x) > 300) continue; const ex = c[0] - a[0], ey = c[1] - a[1], l2 = ex * ex + ey * ey || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (y - a[1]) * ey) / l2)); best = Math.min(best, Math.hypot(x - a[0] - ex * t, y - a[1] - ey * t)); } return best; };
 let gulls, pigeons, ducks;
 { // the birds themselves live in birds.js
-  const B = (await import('./birds.js?v=70')).initBirds(THREE, { scene, D, shore, pip, hAt, asphAt, inBuildingQ, inPark, onDeck, P });
+  const B = (await import('./birds.js?v=71')).initBirds(THREE, { scene, D, shore, pip, hAt, asphAt, inBuildingQ, inPark, onDeck, P });
   ({ gulls, pigeons, ducks } = B); window.__birdsys = B;
   window.__birds = (dt, px, py, now) => B.update(dt, px, py, now, nightF);
 }
@@ -2416,7 +2432,7 @@ let freeT = 0, carT = 0, carV = 0, carP = 0;
 function moveSound(dt, set) { // tyres and freewheel of the bike, and the cars that drive past, left or right of you
   const c = audio.ctx, t = c.currentTime, sp = Math.abs(speedNow); set(audio.bike, ride.on ? Math.min(.05, sp * .0035) : 0); audio.bike.fl.frequency.setTargetAtTime(500 + sp * 60, t, .2);
   if (ride.on && sp > 1.5 && !(keys.KeyW || keys.ArrowUp || joy.id !== null || pad.on && Math.abs(pad.y) > .1) && (freeT -= dt) < 0) { freeT = Math.max(.028, .34 / sp); const o = c.createOscillator(), g = c.createGain(); o.type = 'square'; o.frequency.value = 2900; g.gain.setValueAtTime(.018, t); g.gain.exponentialRampToValueAtTime(.0001, t + .012); o.connect(g).connect(audio.master); o.start(t); o.stop(t + .015); }
-  if ((carT -= dt) < 0) { carT = .1; let v = 0, p = 0, k = 0; const rx = Math.cos(yaw), ry = Math.sin(yaw); for (const a of traffic.agents.concat(window.__busList || [])) { const dx = a.x - pos.x, dy = a.y - pos.y, d = Math.hypot(dx, dy); if (d > 45) continue; const q = (1 / (1 + d * d / 60)) * (.25 + Math.min(1, (a.v || 4) / 9)); v += q; p += q * (dx * rx + dy * ry) / Math.max(4, d); k++; } carV = Math.min(1, v); carP = k && v ? p / v : 0; audio.car.gain.setTargetAtTime(carV * .2, t, .15); audio.car.pan && audio.car.pan.pan.setTargetAtTime(Math.max(-.8, Math.min(.8, carP)), t, .15); audio.car.fl.frequency.setTargetAtTime(380 + carV * 900, t, .2); }
+  if ((carT -= dt) < 0) { carT = .1; let v = 0, p = 0, k = 0; const rx = Math.cos(yaw), ry = Math.sin(yaw); for (const a of traffic.agents.concat(window.__busList || [])) { const dx = a.x - pos.x, dy = a.y - pos.y, d = Math.hypot(dx, dy); if (!(d <= 45)) continue; const q = (1 / (1 + d * d / 60)) * (.25 + Math.min(1, (a.v || 4) / 9)); v += q; p += q * (dx * rx + dy * ry) / Math.max(4, d); k++; } carV = Number.isFinite(v) ? Math.min(1, v) : 0; carP = k && v && Number.isFinite(p) ? p / v : 0; audio.car.gain.setTargetAtTime(carV * .2, t, .15); audio.car.pan && audio.car.pan.pan.setTargetAtTime(Math.max(-.8, Math.min(.8, carP)), t, .15); audio.car.fl.frequency.setTargetAtTime(380 + carV * 900, t, .2); }
 }
 let birdT = 2, gullT = 6, lastStepPhase = 0, envT = 0, env = { park: false, carD: 99, shoreD: 99 };
 function audioTick(dt) {
@@ -2948,7 +2964,21 @@ const traffic = { agents: [] };
       lanes.push(lane); nodes[from].out.push(lane);
       } }
   });
+  // the streets on the other side, from the far city's road list: a lane that ends on the far shore goes on there, and cars come in the same way
+  const FR = ((window.__farRoads) || []).filter(r => !r[0]).map(r => { const p = []; for (let i = 2; i < r.length; i += 3) p.push([r[i], r[i + 1], r[i + 2]]); return p; });
+  const onward = (x, y, dx, dy, need) => { const out = [], used = new Set(); let L = 0; while (L < need) { let best = null; FR.forEach((p, i) => { if (used.has(i) || p.length < 2) return; for (const rev of [0, 1]) { const q = rev ? p.slice().reverse() : p, a = q[0], b = q[Math.min(q.length - 1, 2)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = Math.hypot(a[0] - x, a[1] - y), cs = ((b[0] - a[0]) * dx + (b[1] - a[1]) * dy) / l, ah = (a[0] - x) * dx + (a[1] - y) * dy; if (d > (out.length ? 7 : 17) || cs < .55 || ah < -4) continue; const sc = d * .12 - cs * 2; if (!best || sc < best.sc) best = { sc, i, q }; } });
+      if (!best) break; used.add(best.i); for (const v of best.q) { const e = out[out.length - 1]; if (e && Math.hypot(v[0] - e[0], v[1] - e[1]) < 1.5) continue; if (e) L += Math.hypot(v[0] - e[0], v[1] - e[1]); out.push(v); } const a = out[out.length - 2], b = out[out.length - 1]; if (!a) break; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; x = b[0]; y = b[1]; dx = (b[0] - a[0]) / l; dy = (b[1] - a[1]) / l; }
+    return L > 60 ? out : null; };
+  const extLane = (pts, side) => { const xy = offsetLine(pts, side), c = cumOf(xy), l = { e: { ext: 1 }, dir: 1, p: xy, c, L: c.at(-1), vmax: 11, z: [], ext: 1, h: pts.map(q => q[2] + .3) }, a = pathAt(xy, c, 0), b = pathAt(xy, c, l.L); l.sd = [a[2], a[3]]; l.ed = [b[2], b[3]]; l.mid = pathAt(xy, c, l.L / 2); return l; };
+  traffic.inlets = [];
+  for (const l of lanes.slice()) { if (!l.out) continue; const en = l.p.at(-1), st = l.p[0];
+    if (!nodes[l.to].out.some(o => o.e !== l.e) && !pip(shore, en[0], en[1])) { const w = onward(en[0], en[1], l.ed[0], l.ed[1], 240); if (w) { const x = extLane(w, -2.7); nodes.push({ x: x.p.at(-1)[0], y: x.p.at(-1)[1], out: [], r: 0, off: 0 }); x.to = nodes.length - 1; x.from = l.to; l.exit = x; } }
+    if (!lanes.some(o => o.to === l.from && o.e !== l.e) && !pip(shore, st[0], st[1])) { const w = onward(st[0], st[1], -l.sd[0], -l.sd[1], 240); if (w) { const x = extLane(w.slice().reverse(), -2.7); x.to = l.from; x.from = -1; x.into = l; traffic.inlets.push(x); } } }
   traffic.lanes = lanes; traffic.nodes = nodes;
+  const farZ = new Map(); for (const p of FR) for (let i = 0; i < p.length - 1; i++) { const a = p[i], b = p[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4)); for (let k = 0; k <= n; k++) { const t = k / n, q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; gridAdd(farZ, q[0], q[1], q[0], q[1], q); } }
+  const beyondZ = (a, x, y) => { // height of a car that has left the island and its bridges
+    const L = a.path; if (L.h) { let i = 0; while (i < L.c.length - 2 && L.c[i + 1] < a.s) i++; const f = Math.max(0, Math.min(1, (a.s - L.c[i]) / ((L.c[i + 1] - L.c[i]) || 1))); return L.h[i] + (L.h[i + 1] - L.h[i]) * f; }
+    if (!(a.lane.ext || a.lane.out || (a.next && a.next.ext)) || pip(shore, x, y) || onDeck(x, y, .5)) return null; let b = null, bd = 900; for (const q of near(farZ, x, y)) { const d = (q[0] - x) ** 2 + (q[1] - y) ** 2 + (a.z == null ? 0 : (q[2] + .3 - a.z) ** 2 * 40); if (d < bd) { bd = d; b = q; } } return b ? b[2] + .3 : a.z ?? null; };
   const phaseOf = (node, dx, dy, now) => { const a = ((Math.atan2(dx, dy) % Math.PI) + Math.PI) % Math.PI, g = Math.round(a / (Math.PI / 2)) % 2, t = (now + node.off) % 34; if (g === 0) return t < 14 ? 'g' : t < 17 ? 'y' : 'r'; return t >= 17 && t < 31 ? 'g' : t >= 31 ? 'y' : 'r'; };
   traffic.phaseOf = phaseOf;
   const turnPath = (a, b, node) => { // quadratic bezier from the end of lane a to the start of lane b
@@ -2958,7 +2988,7 @@ const traffic = { agents: [] };
     return { p: pts, c: cumOf(pts) };
   };
   const chooseNext = lane => {
-    const opts = nodes[lane.to].out.filter(l => l.e !== lane.e); if (!opts.length) return null;
+    if (lane.into) return lane.into; if (lane.exit) return lane.exit; const opts = nodes[lane.to].out.filter(l => l.e !== lane.e); if (!opts.length) return null;
     const w = opts.map(l => { const cs = l.sd[0] * lane.ed[0] + l.sd[1] * lane.ed[1], q = lane.p.at(-1), side = Math.abs((l.p[0][0] - q[0]) * -lane.ed[1] + (l.p[0][1] - q[1]) * lane.ed[0]); return (l.out ? .25 : 1) * (cs > .7 ? 2.2 * (side > 2 ? .12 : 1) : cs > -.3 ? 1 : .05); }); // straight on stays in its lane
     let x = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < opts.length; i++) { x -= w[i]; if (x <= 0) return opts[i]; } return opts[0];
   };
@@ -2985,6 +3015,7 @@ const traffic = { agents: [] };
   const zebraTick = (px, py, now) => { const mark = (x, y, pad) => { for (const z of near(zg, x, y)) { const ex = x - z.x, ey = y - z.y, u = Math.abs(ex * z.dx + ey * z.dy), v = Math.abs(-ex * z.dy + ey * z.dx); if (u < 2.2 && v < z.w + pad) z.t = now + .5; } }; for (const w of window.__crossing || []) mark(w.x, w.y, .3); if (playing && !ride.bus && !ride.taxi && !(window.__ow && window.__ow.mode)) mark(px, py, 1.5); };
   let spawnT = 0;
   const spawnOne = (px, py) => {
+    if (traffic.inlets.length && Math.random() < .3) { const l = traffic.inlets[Math.floor(Math.random() * traffic.inlets.length)], q = pathAt(l.p, l.c, 1), e = l.p.at(-1); if (Math.hypot(e[0] - px, e[1] - py) < 420 && !hnear(q[0], q[1]).some(o => Math.hypot(o.x - q[0], o.y - q[1]) < 16)) { const t = pickCarType(Math.random()), tc = CAR_TYPES[t].cols, a = { lane: l, path: l, phase: 'lane', s: 1, v: 10, t, c: col(tc[Math.floor(Math.random() * tc.length)]), x: q[0], y: q[1], hx: q[2], hy: q[3], len: CAR_TYPES[t].m.L, next: null, wait: 0, z: l.h[0] }; traffic.agents.push(a); hadd(a); return; } }
     for (let tries = 0; tries < 12; tries++) {
       const l = lanes[Math.floor(Math.random() * lanes.length)]; if (l.out) continue;
       const d = Math.hypot(l.mid[0] - px, l.mid[1] - py); if (d < 50 || d > 300) continue;
@@ -3005,7 +3036,7 @@ const traffic = { agents: [] };
     else if ((spawnT -= dt) < 0 && traffic.agents.length < target) { spawnT = .15; spawnOne(px, py); }
     for (let i = traffic.agents.length - 1; i >= 0; i--) {
       const a = traffic.agents[i];
-      if (Math.hypot(a.x - px, a.y - py) > 380) { traffic.agents.splice(i, 1); continue; }
+      if (Math.hypot(a.x - px, a.y - py) > (a.lane.ext || a.lane.out ? 720 : 380)) { traffic.agents.splice(i, 1); continue; }
       let tv = a.phase === 'turn' ? 4.5 : a.lane.vmax;
       const rem = a.path.c.at(-1) - a.s;
       if (a.phase === 'lane') {
@@ -3027,7 +3058,6 @@ const traffic = { agents: [] };
           const tp = turnPath(a.lane, a.next, nodes[a.lane.to]); a.path = tp; a.phase = 'turn'; a.s = over;
           nodes[a.lane.to].busy = { a, until: now + tp.c.at(-1) / 4 + .8 };
         } else {
-          if (a.next.out) { traffic.agents.splice(i, 1); continue; }
           a.lane = a.next; a.path = a.next; a.next = null; a.phase = 'lane'; a.s = over;
         }
       }
@@ -3037,7 +3067,7 @@ const traffic = { agents: [] };
     }
     meshes.forEach(m => m.b.count = m.d.count = 0); farT.count = 0;
     for (const a of traffic.agents) {
-      carM(a.x, a.y, ang(a.hx, a.hy));
+      carM(a.x, a.y, ang(a.hx, a.hy)); { const z = beyondZ(a, a.x, a.y); if (z !== null) { a.z = a.z == null ? z : a.z + (z - a.z) * .25; M4.compose(V3.set(a.x, a.z, -a.y), Q4.setFromAxisAngle(Y_UP, ang(a.hx, a.hy)), S3.set(1, 1, 1)); } else a.z = V3.y; }
       if (Math.hypot(a.x - camera.position.x, a.y + camera.position.z) > 95 && farT.count < N) { const j = farT.count++; farT.setMatrixAt(j, M4); farT.setColorAt(j, a.c); continue; }
       const m = meshes[a.t]; if (m.b.count >= N) continue; const j = m.b.count++; m.d.count++;
       m.b.setMatrixAt(j, M4); m.d.setMatrixAt(j, M4); m.b.setColorAt(j, a.c);
@@ -3311,6 +3341,17 @@ function poseAvatar(pr, o) {
   if (pr.box) pr.box.visible = !!c.box; if (pr.bag) pr.bag.visible = !!c.bag && !c.box; if (pr.cup) pr.cup.visible = !!c.cup && !c.box; if (pr.flowers) pr.flowers.visible = !!c.flowers && !c.cup && !c.box;
 }
 // animated characters: choose a clip from what the person is doing, then pose arms and legs for carrying, bikes and scooters
+const _cb = Array.from({ length: 8 }, () => new THREE.Vector3());
+function carryBox(c, fw) { // the box rests against the belly, hands under its lower edges, back leaning a little to carry the weight
+  const [up, rt, ch, S, T, E, d, L] = _cb; up.set(0, 1, 0); rt.crossVectors(up, fw).normalize(); // rt points to the character's own left
+  c.aim('Bip01_Spine1', 'Bip01_Spine2', d.copy(up).addScaledVector(fw, -.15));
+  c.bone('Bip01_Spine1').getWorldPosition(ch); const h = c.root.scale.x, bx = L.copy(ch).addScaledVector(fw, .345 * h).addScaledVector(up, -.035 * h), box = c.items.box;
+  c.root.updateWorldMatrix(true, false); box.position.copy(c.root.worldToLocal(T.copy(bx))); box.rotation.set(-.07, 0, 0);
+  for (const [s, k] of [['l', 1], ['r', -1]]) { const A = c.bone('upperarm' + s), F = c.bone('lowerarm' + s), H = c.bone('wrist' + s); A.getWorldPosition(S); F.getWorldPosition(E); H.getWorldPosition(d); const a = E.distanceTo(S), b = d.distanceTo(E);
+    T.copy(bx).addScaledVector(rt, k * .262 * h).addScaledVector(fw, -.05 * h).addScaledVector(up, -.13 * h); const D = Math.min(a + b - .004, T.distanceTo(S)), n = d.copy(T).sub(S).normalize(), x = (a * a - b * b + D * D) / (2 * D), y = Math.sqrt(Math.max(0, a * a - x * x));
+    const pole = E.copy(rt).multiplyScalar(k * .75).addScaledVector(fw, -.8).addScaledVector(up, -.35); pole.addScaledVector(n, -pole.dot(n)).normalize(); const el = pole.multiplyScalar(y).addScaledVector(n, x).add(S);
+    c.aim('upperarm' + s, 'lowerarm' + s, _v1.copy(el).sub(S)); F.getWorldPosition(S); c.aim('lowerarm' + s, 'wrist' + s, _v1.copy(T).sub(S)); c.aim('wrist' + s, s === 'l' ? 'Bip01_L_Finger2' : 'Bip01_R_Finger2', _v1.copy(fw).addScaledVector(rt, -k * .55).addScaledVector(up, -.12)); }
+}
 function animateChar(c, o) {
   const sp = o.speed || 0, carry = o.carry || {};
   let clip = 'Idle_A', ts = 1;
@@ -3322,14 +3363,15 @@ function animateChar(c, o) {
   else if (sp > 4.4 && !carry.box) { clip = 'Running_A'; ts = Math.max(.85, sp / 6.6); }
   else if (sp > .35) { clip = 'Walking_A'; ts = Math.min(2.4, Math.max(.7, sp / (o.npc ? 1.1 : 2.4))); }
   if (c.real) { // stride matched to the ground speed, so feet don't slide
-    if (clip === 'Walking_A' || clip === 'Running_A') { if (!o.npc && sp > 2.1 && !carry.box) clip = 'Running_A'; ts = Math.min(1.75, Math.max(.6, sp / (clip === 'Walking_A' ? c.walkV : c.runV))); } else ts = 1; }
+    if (clip === 'Walking_A' || clip === 'Running_A') { if (!o.npc && sp > (carry.box ? 2.7 : 2.1)) clip = 'Running_A'; ts = Math.min(1.75, Math.max(.6, sp / (clip === 'Walking_A' ? c.walkV : c.runV))); } else ts = 1; }
   c.play(clip, { timeScale: ts, fade: .22 }); c.setSpeed(ts);
   c.update(o.dt || 0);
   const it = c.items; if (it) { it.box.visible = !!carry.box; it.bag.visible = !!carry.bag && !carry.box; it.cup.visible = !!carry.cup && !carry.box; it.flowers.visible = !!carry.flowers && !carry.cup && !carry.box; }
   c.group.getWorldDirection(_fw); _fw.y = 0; _fw.normalize();
-  c.root.position.y = c.real ? (o.bike ? .46 : o.sit ? (o.sitY ?? .45) - .45 : 0) : o.bike ? .59 : o.sit ? (o.sitY ?? .45) : 0; c.root.position.z = o.bike ? -.2 : 0;
+  c.root.position.y = c.real ? (o.bike ? .46 : o.sit ? (o.sitY ?? .45) - .45 : c.feet && c.look && c.look.mix && c.look.mix.face && !o.swim ? c.feet(o.dt || 0, clip === 'Running_A') : 0) : o.bike ? .59 : o.sit ? (o.sitY ?? .45) : 0; c.root.position.z = o.bike ? -.2 : 0;
   if (c.real) { if (o.swim) { c.sw = 1; BIKES.swimPose(c, o.swim, o.dt || 0); return; } if (c.sw) { c.sw = 0; BIKES.swimEnd(c); } }
   if (o.bike && o.bk && c.real) { BIKES.rideBike(c, o.bk); return; }
+  if (carry.box && c.real && !o.voi && !o.bike) { carryBox(c, _fw); return; }
   if (carry.box || o.bike || o.voi) {
     // arms forward: to the box, the handlebars or the scooter stem
     const down = carry.box ? -.15 : o.bike ? -.55 : -.7;
@@ -3364,6 +3406,7 @@ function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h
 addEventListener('resize', resize); resize();
 const camTarget = new THREE.Vector3();
 function frame(now) {
+  requestAnimationFrame(frame); // first of all, so one bad picture never stops the game
   const rawMs = now - last, dt = Math.min(.05, rawMs / 1000); last = now;
   let mx = 0, my = 0;
   pollPad(dt);
@@ -3384,9 +3427,9 @@ function frame(now) {
   const limited = !!(window.__run && window.__run.active); // stamina only matters in the timed run; free walk can sprint forever
   if (!limited) { ride.stamina = 1; ride.tired = false; }
   const run = wantRun && onFoot && !boxed && ride.stamina > (ride.tired ? .35 : 0) && ml > .3;
-  if (onFoot && limited) { if (run) { ride.stamina = Math.max(0, ride.stamina - dt / 12); if (ride.stamina === 0) ride.tired = true; } else { ride.stamina = Math.min(1, ride.stamina + dt / (ml > .05 ? 6 : 3.5)); if (ride.stamina > .35) ride.tired = false; } }
+  if (onFoot && limited) { if (run) { ride.stamina = Math.max(0, ride.stamina - dt / 25); if (ride.stamina === 0) ride.tired = true; } else { ride.stamina = Math.min(1, ride.stamina + dt / (ml > .05 ? 6 : 3.5)); if (ride.stamina > .35) ride.tired = false; } }
   // game speeds, quicker than real life so a party round takes minutes
-  const base = ride.voi ? 22 : ride.on ? (wantRun ? 23 : 18) : boxed ? 5.2 : (run ? 10.5 : 6) * (onFoot && ride.boost > 1 ? ride.boost : 1);
+  const base = ride.voi ? 22 : ride.on ? (wantRun ? 23 : 18) : boxed ? 4.8 : (run ? 10.5 : 6) * (onFoot && ride.boost > 1 ? ride.boost : 1);
   const target = ml > .05 ? (ride.voi ? base * Math.max(.4, ml) : base * Math.min(1, ml)) * (ride.voi && ride.voi.slow ? .35 : 1) : 0;
   speedNow += (target - speedNow) * Math.min(1, dt * 8);
   const owMoved = window.__owStep ? window.__owStep(dt, mx, my, wantRun, now) : false; // driving, sledding, skating, swimming and rooms move you themselves
@@ -3395,24 +3438,30 @@ function frame(now) {
     const fx = -Math.sin(yaw), fy = Math.cos(yaw);
     let dx = (fx * my + fy * mx) / ml, dy = (fy * my - fx * mx) / ml;
     let dh = Math.atan2(dx, dy) - heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
-    if (ride.on) { // a bike steers through its turns and rolls where the wheel points, it does not jump sideways
-      const mx_ = speedNow < 6 ? 3.8 : 2.7, sharp = Math.max(0, Math.abs(dh) - .55); if (sharp) speedNow *= 1 - Math.min(.9, dt * 4 * sharp); const want = Math.max(-mx_, Math.min(mx_, dh * 4.2)); ride.w = (ride.w || 0) + (want - (ride.w || 0)) * Math.min(1, dt * 9); heading += Math.abs(ride.w * dt) > Math.abs(dh) && Math.sign(dh) === Math.sign(ride.w) ? dh : ride.w * dt; dx = Math.sin(heading); dy = Math.cos(heading);
+    if (ride.on || ride.voi) { // a bike steers through its turns and rolls where the wheel points, it does not jump sideways
+      const vk = ride.voi ? 1.15 : 1, mx_ = (speedNow < 6 ? 3.8 : 2.7) * vk, sharp = Math.max(0, Math.abs(dh) - .55); if (sharp) speedNow *= 1 - Math.min(.9, dt * 4 * sharp); const want = Math.max(-mx_, Math.min(mx_, dh * 4.2 * vk)); ride.w = (ride.w || 0) + (want - (ride.w || 0)) * Math.min(1, dt * 9); heading += Math.abs(ride.w * dt) > Math.abs(dh) && Math.sign(dh) === Math.sign(ride.w) ? dh : ride.w * dt; dx = Math.sin(heading); dy = Math.cos(heading);
     } else heading += dh * Math.min(1, dt * 12);
     const stepLen = speedNow * dt, n = Math.max(1, Math.ceil(stepLen / .22)), rr = ride.on || ride.voi ? .55 : .38;
     const x0 = pos.x, y0 = pos.y;
     for (let k = 0; k < n; k++) { const px = pos.x, py = pos.y; pos.x += dx * stepLen / n; pos.y += dy * stepLen / n; if (!ride.bus) { collide(pos, rr); if (!lvl) pushOutOfVehicles(pos, rr); tryStep(px, py, ride.on || ride.voi); } }
+    // something small in the way (a pole, a parked car, the corner of a house): step round it by yourself, on the side that is shortest
+    if (!ride.bus && ml > .5 && stepLen > .01 && (pos.x - x0) * dx + (pos.y - y0) * dy < stepLen * .4) {
+      const clr = (x, y) => clearOfEdges(x, y, rr * .92) && !inBuildingQ(x, y) && Math.abs(LV.surf(x, y, hNow ?? pY).z - (hNow ?? pY)) < .8 && (() => { const q = { x, y }; pushOutOfVehicles(q, rr * .9); return Math.hypot(q.x - x, q.y - y) < .02; })();
+      if (now - (ride.gT || 0) > 700) ride.gS = 0; let best = null;
+      for (const sd of ride.gS ? [ride.gS] : [1, -1]) for (let k = .3; k <= 3.4; k += .3) { const x = pos.x - dy * sd * k, y = pos.y + dx * sd * k; if (!clr(x, y)) { if (k > .35) break; continue; } if (clr(x + dx * .5, y + dy * .5) && clr(x + dx * 1.1, y + dy * 1.1)) { if (!best || k < best[1]) best = [sd, k]; break; } }
+      if (best) { ride.gS = best[0]; ride.gT = now; const g = Math.min(stepLen, best[1] + .1) * .85, m = Math.max(1, Math.ceil(g / .2)); for (let k = 0; k < m; k++) { const px = pos.x, py = pos.y; pos.x += -dy * best[0] * g / m; pos.y += dx * best[0] * g / m; collide(pos, rr); if (!lvl) pushOutOfVehicles(pos, rr); tryStep(px, py, ride.on || ride.voi); } } }
     // stuck guard: pushing for a second without getting anywhere means we are boxed in; hop to the nearest clear spot
     stuckT = Math.hypot(pos.x - x0, pos.y - y0) < stepLen * .15 && stepLen > .01 ? stuckT + dt : Math.max(0, stuckT - dt * 2);
     if (stuckT > 1.2 && !(window.__ow && window.__ow.mode)) { stuckT = 0; stuckLog.push(now); stuckLog = stuckLog.filter(t => now - t < 8000);
-      if (stuckLog.length >= 3 || !clearOfEdges(pos.x, pos.y, rr * .9) || !clearOfVehicles(pos.x, pos.y)) { const [fx, fy] = findFree(pos.x, pos.y, { sidewalk: !ride.on }); lvl = null; hNow = null; pos.x = fx; pos.y = fy; stuckLog = []; } }
+      if (stuckLog.length >= 3 || !clearOfEdges(pos.x, pos.y, rr * .9) || !clearOfVehicles(pos.x, pos.y)) { putAt(pos.x, pos.y, hNow, { sidewalk: !ride.on }); stuckLog = []; } }
   } else stuckT = 0;
   if (!(window.__ow && window.__ow.mode) && !ride.bus && !ride.taxi) { // whatever happens, you never end up in the water or nowhere: back to the last good spot
-    if (Number.isFinite(pos.x) && Number.isFinite(pos.y) && (lvl || pip(shore, pos.x, pos.y) || (window.__ow && window.__ow.mode))) { goodP[0] = pos.x; goodP[1] = pos.y; }
-    else { const [qx, qy] = findFree(goodP[0], goodP[1]); pos.x = qx; pos.y = qy; lvl = null; hNow = null; snapCam = true; if (!Number.isFinite(pY)) pY = hAt(qx, qy); if (!Number.isFinite(heading)) heading = 0; } }
+    if (Number.isFinite(pos.x) && Number.isFinite(pos.y) && (lvl || pip(shore, pos.x, pos.y) || (window.__ow && window.__ow.mode))) { goodP[0] = pos.x; goodP[1] = pos.y; goodP[2] = hNow; }
+    else { putAt(goodP[0], goodP[1], goodP[2]); snapCam = true; if (!Number.isFinite(pY)) pY = hAt(pos.x, pos.y); if (!Number.isFinite(heading)) heading = 0; } }
   const gy = window.__owGround ? window.__owGround(pos.x, pos.y) : settle(); pY = snapCam ? gy : pY + (gy - pY) * Math.min(1, dt * 12);
   walkT += dt * (ride.on ? speedNow * .8 : ride.voi ? 0 : Math.min(speedNow, 10.5) * 1.45);
   if (ride.mesh) ride.mesh.position.y = parts.char ? .03 : -.2;
-  { let tr = heading - lastHd; tr = Math.atan2(Math.sin(tr), Math.cos(tr)) / Math.max(dt, .001); lastHd = heading; if (ride.on && ml <= .05) ride.w = 0; turnR += ((ride.on ? Math.max(-2.6, Math.min(2.6, tr)) : tr) - turnR) * Math.min(1, dt * 6); if (ride.on && ride.bk) { ride.bk.update(dt, speedNow, ml > .05, turnR); player.rotation.z = ride.bk.lean; } else player.rotation.z = ride.voi ? Math.max(-.3, Math.min(.3, turnR * .08)) : 0; }
+  { let tr = heading - lastHd; tr = Math.atan2(Math.sin(tr), Math.cos(tr)) / Math.max(dt, .001); lastHd = heading; if ((ride.on || ride.voi) && ml <= .05) ride.w = 0; turnR += ((ride.on || ride.voi ? Math.max(-2.6, Math.min(2.6, tr)) : tr) - turnR) * Math.min(1, dt * 6); if (ride.on && ride.bk) { ride.bk.update(dt, speedNow, ml > .05, turnR); player.rotation.z = ride.bk.lean; } else player.rotation.z = ride.voi ? Math.max(-.3, Math.min(.3, turnR * .08)) : 0; }
   player.position.set(pos.x, pY, -pos.y); player.rotation.y = Math.PI - heading;
   poseAvatar(parts, { walkT, speed: speedNow, bike: ride.on, bk: ride.on ? ride.bk : null, swim: window.__owSwim || null, sit: !!window.__owSit, voi: !!ride.voi, carry: ride.carry, dt, idleT: now / 1000, cheer: window.__cheer });
   player.position.set(pos.x, pY + (parts.char ? (ride.voi ? .17 : 0) : (ride.on ? .2 : ride.voi ? .17 : Math.abs(Math.sin(walkT)) * (speedNow > 8 ? .09 : .05) * Math.min(1, speedNow / 5))), -pos.y);
@@ -3448,7 +3497,6 @@ function frame(now) {
   POST.render(renderer, scene, camera, isTouch || QUALITY === 'låg' || PERF.lite.on ? 0 : 4);
   if (window.__cineGrab) { const f = window.__cineGrab; window.__cineGrab = null; try { f(renderer.domElement); } catch (e) { } } // intro: copy the frame for a crossfade
   if ((signT += dt) > .15) { signT = 0; updateSign(); drawMini(); }
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
@@ -3462,12 +3510,12 @@ function enterWorld(help = true) {
 }
 go.addEventListener('click', () => enterWorld());
 // the party run lives in its own module; it gets the pieces of the world it needs
-window.__ctx = { parkedCars, gBase, asphAt, THREE, scene, camera, renderer, D, BUS, pos, player, parts, ride, keys, hAt, gAt, LV, DK, hGo, hTop: (x, y) => LV.surf(x, y, 60).z, settle, tryStep, getLvl: () => lvl, scare: () => window.__scare(), resetLvl: () => { lvl = null; hNow = null; }, setLvl: (d, z) => { lvl = d; hNow = z; }, findFree, teleport, col, merged, instanced, hash, nearestRoad, lanePath, cumOf, pathAt, audio, startAudio, step, clock, near, grid, gridAdd, edges, inBuildingQ, BRIDGES, CAR_TYPES, carBodyMat, carDetMat,
+window.__ctx = { parkedCars, gBase, asphAt, THREE, scene, camera, renderer, D, BUS, pos, player, parts, ride, keys, hAt, gAt, LV, DK, hGo, hTop: (x, y) => LV.surf(x, y, 60).z, settle, tryStep, getLvl: () => lvl, scare: () => window.__scare(), resetLvl: () => { lvl = null; hNow = null; }, setLvl: (d, z) => { lvl = d; hNow = z; }, putAt, getH: () => hNow, findFree, teleport, col, merged, instanced, hash, nearestRoad, lanePath, cumOf, pathAt, audio, startAudio, step, clock, near, grid, gridAdd, edges, inBuildingQ, BRIDGES, CAR_TYPES, carBodyMat, carDetMat,
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, getPitch: () => pitch, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, pushOutOfVehicles, traffic, segHit, streetAt, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=70'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
-try { const ow = await import('./openworld.js?v=70'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+try { const mod = await import('./missions.js?v=71'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const ow = await import('./openworld.js?v=71'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
 { // blades of grass near the camera, where the painted ground is lawn
   let gd = null, gs = ''; const c = groundCanvas, L = [0, 0, 0], roadHit = (x, y) => (CARG.get(Math.floor(x / CARC) + ',' + Math.floor(y / CARC)) || []).some(s => { const ex = s[2] - s[0], ey = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * ex + (y - s[1]) * ey) / (ex * ex + ey * ey || 1))); return Math.hypot(x - s[0] - ex * t, y - s[1] - ey * t) < s[4] + .2; });
   const lawnAt = (x, y) => { const px = Math.floor((x - W0) * GS), py = Math.floor((N1 - y) * GS); if (px < 2 || py < 2 || px >= c.width - 2 || py >= c.height - 2) return null; const o = (py * c.width + px) * 4, r = gd[o], g = gd[o + 1], b = gd[o + 2]; if (g - Math.max(r, b) < (season.s === 'host' ? 4 : 16) || g - b < 30) return null; if (roadHit(x, y) || pathNear(x, y)) return null; const f = v => Math.pow(v / 255, 2.2); L[0] = f(r) * .60; L[1] = f(g) * .54; L[2] = f(b) * .42; if (season.s === 'host') { L[0] *= 1.35; L[1] *= 1.3; } return L; };
