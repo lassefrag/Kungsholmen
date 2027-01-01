@@ -1,6 +1,6 @@
 // Bridges and tunnels: surfaces above (or below) the ground that you can walk, ride and drive on, measured from the laser scan (nivaer/prep_decks.py).
 import * as THREE from 'three';
-import * as LOOK from './look.js?v=71';
+import * as LOOK from './look.js?v=72';
 const col = c => new THREE.Color(c);
 // ---------- where the surfaces are
 // a floating pier: gangway, platform and the round end
@@ -131,7 +131,7 @@ export function tunnel(scene, L) { for (const d of L.D) { if (d.t !== 'tunnel') 
   for (let i = 0; i < n - 1; i++) { F.quad(at(i, w, .02), at(i, -w, .02), at(i + 1, -w, .02), at(i + 1, w, .02), asph); for (const s of [-1, 1]) { B.quad(at(i, s * w, 0), at(i + 1, s * w, 0), at(i + 1, s * w, 1.2), at(i, s * w, 1.2), low); B.quad(at(i, s * w, 1.2), at(i + 1, s * w, 1.2), at(i + 1, s * w, H), at(i, s * w, H), wall); F.quad(at(i, s * w, .16), at(i, s * (w - 1), .16), at(i + 1, s * (w - 1), .16), at(i + 1, s * w, .16), col('#a9a59b')); F.quad(at(i, s * (w - 1), .16), at(i, s * (w - 1), 0), at(i + 1, s * (w - 1), 0), at(i + 1, s * (w - 1), .16), col('#a9a59b'));
       if (i % 2 === 0) G.quad(at(i, s * 2.4 - .14, H - .06), at(i, s * 2.4 + .14, H - .06), at(i + 1, s * 2.4 + .14, H - .06), at(i + 1, s * 2.4 - .14, H - .06), col('#ffe6b8')); }
     if (i % 3 === 0) F.quad(at(i, .06, .04), at(i, -.06, .04), at(i + 1, -.06, .04), at(i + 1, .06, .04), line); B.quad(at(i, w, H), at(i, -w, H), at(i + 1, -w, H), at(i + 1, w, H), roof); }
-  for (const e of [0, n - 1]) { const o = e ? .6 : -.6, V = (a, h, k) => { const v = at(e, a, h); return [v[0] + nr[e][0] * k, v[1], v[2] - nr[e][1] * k]; }, c = col('#c9c4b8'), h1 = e ? H + .9 : H + 1.3; // the concrete frame round the mouth
+  for (const e of [0, n - 1]) { const o = e ? .6 : -.6, V = (a, h, k) => { const v = at(e, a, h); return [v[0] + nr[e][0] * k, v[1], v[2] - nr[e][1] * k]; }, c = col('#c9c4b8'), h1 = e ? H + .9 : H + .5; // the concrete frame round the mouth
     const boxq = (a0, a1, z0, z1) => { for (const k of [o, -o * 3]) B.quad(V(a0, z0, k), V(a1, z0, k), V(a1, z1, k), V(a0, z1, k), c); B.quad(V(a0, z1, o), V(a1, z1, o), V(a1, z1, -o * 12), V(a0, z1, -o * 12), c); B.quad(V(a0, z0, o), V(a1, z0, o), V(a1, z0, -o * 3), V(a0, z0, -o * 3), c); for (const a of [a0, a1]) B.quad(V(a, z0, o), V(a, z0, -o * 3), V(a, z1, -o * 3), V(a, z1, o), c); };
     boxq(-w - 1, w + 1, H, h1); for (const s of [-1, 1]) boxq(s * w, s * (w + 1), -1, h1); }
   for (const e of [0, n - 1]) { const o = e ? 3 : -3, V = (a, k) => { const v = at(e, a, .035); return [v[0] + nr[e][0] * k, v[1], v[2] - nr[e][1] * k]; }; F.quad(V(-w - 1, o), V(w + 1, o), V(w + 1, -o * .3), V(-w - 1, -o * .3), asph); } // the roadway carries on past the frame

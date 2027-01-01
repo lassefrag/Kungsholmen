@@ -4,8 +4,12 @@ export const MEN = ['Male_Adult_08', 'Male_Adult_07', 'Male_Adult_02', 'Male_Adu
 export const WOMEN = ['Female_Adult_14', 'Female_Adult_13', 'Female_Adult_09', 'Female_Adult_05', 'Female_Adult_15', 'Female_Adult_01', 'Female_Adult_04'];
 export async function initPeople(THREE, base) {
   const b64 = s => { const r = atob(s), a = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a.buffer; };
-  const J = u => fetch(base + u).then(r => r.json()), TL = new THREE.TextureLoader();
-  const tex = (u, srgb) => { const t = TL.load(base + u); t.flipY = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const J = u => fetch(base + u).then(r => r.json()), LM = new THREE.LoadingManager(), TL = new THREE.TextureLoader(LM);
+  // an image that fails is fetched again a few times; RDY turns 1 when everything is in place (until then a face is plain skin, never black)
+  const RDY = { value: 0 }, ready = new Promise(r => { LM.onLoad = () => { if (bad.size) return; RDY.value = 1; r(); }; }), bad = new Map();
+  const load = (u, n = 0) => { const t = TL.load(base + u, undefined, undefined, () => retry(t, u, n)); return t; };
+  const retry = (t, u, n) => { bad.set(u, 1); if (n > 4) return; setTimeout(() => new THREE.ImageLoader(LM).load(base + u + '?r=' + n, im => { t.image = im; t.needsUpdate = true; bad.delete(u); }, undefined, () => retry(t, u, n + 1)), 500 * (n + 1)); };
+  const tex = (u, srgb) => { const t = load(u); t.flipY = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const names = [...MEN, ...WOMEN], [clipsJ, MIX, ...meshJ] = await Promise.all([J('clips.json'), J('mix.json'), ...names.map(n => J(n + '.json'))]);
   // ---------- meshes and materials, shared by everyone who looks the same
   const AV = {};
@@ -66,11 +70,11 @@ export async function initPeople(THREE, base) {
     const hg = AV[h].g, hr = hg.groups.find(k => k.materialIndex === 1), headV = [...new Set(hg.index.array.subarray(hr.start, hr.start + hr.count))].filter(i => !inner(hg.attributes.uv.array[i * 2], hg.attributes.uv.array[i * 2 + 1]));
     add(h); if (f !== h) add(f); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Q, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(SW, 4)); g.setIndex([...ix[0], ...ix[1]]); g.addGroup(0, ix[0].length, 1); if (ix[1].length) g.addGroup(ix[0].length, ix[1].length, 2); return g; })());
   const FACE_SKIN = { Male_Adult_08: [0.5647, 0.2582, 0.1441], Male_Adult_02: [0.5776, 0.3095, 0.1912], Male_Adult_10: [0.5841, 0.2664, 0.1022], Male_Adult_12: [0.1559, 0.063, 0.0319], Male_Adult_07: [0.4851, 0.2122, 0.107], Female_Adult_15: [0.5647, 0.2502, 0.1413], Female_Adult_04: [0.6172, 0.2874, 0.1779], Female_Adult_01: [0.5841, 0.2918, 0.1746], Female_Adult_09: [0.5271, 0.2232, 0.1248] }, HL = ['Male_Adult_08', 'Male_Adult_02', 'Male_Adult_10', 'Male_Adult_12', 'Male_Adult_05', 'Female_Adult_13', 'Female_Adult_05', 'Female_Adult_15', 'Female_Adult_01', 'Female_Adult_04']; // see pipeline/personer/ansikten.py
-  let hairT = null; const faceT = {};
-  function faceMat(f, h, hair, skin, beard) { const src = AV[h].mats[1], fm = AV[f].mats[1], hi = MIX.heads[h], fs = FACE_SKIN[f], key = ['face', f, h, hair, skin, beard].join(); if (mixM[key]) return mixM[key]; hairT = hairT || (() => { const t = TL.load(base + 'hairline.jpg'); t.anisotropy = 4; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; })(); faceT[f] = faceT[f] || tex('face_' + f + '.jpg', true);
+  const hairT = load('hairline.jpg'); hairT.anisotropy = 4; hairT.generateMipmaps = false; hairT.minFilter = THREE.LinearFilter; const faceT = {}; for (const f of Object.keys(FACE_SKIN)) faceT[f] = tex('face_' + f + '.jpg', true);
+  function faceMat(f, h, hair, skin, beard) { const src = AV[h].mats[1], fm = AV[f].mats[1], hi = MIX.heads[h], fs = FACE_SKIN[f], key = ['face', f, h, hair, skin, beard].join(); if (mixM[key]) return mixM[key]; 
     const m = mixM[key] = src.clone(), soft = i => Math.min(1, Math.max(.55, 1 - .22 * Math.log2(skin[1] / i[1]))), i = HL.indexOf(h); m.customProgramCacheKey = () => 'face';
-    m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { uHL: { value: hairT }, uF: { value: faceT[f] }, uNF: { value: fm.normalMap }, uB: { value: AV.Male_Adult_05.mats[1].map }, uCH: { value: new THREE.Vector2(i % 4, Math.floor(i / 4)) }, uHair: { value: V(hair) }, uSkin: { value: V(skin) }, uSH: { value: V(hi.skin) }, uSF: { value: V(fs) }, uK: { value: new THREE.Vector4(hi.lum || 1, soft(hi.skin), soft(fs), beard ? 1 : 0) }, uBL: { value: MIX.heads.Male_Adult_05.lum || 1 }, uJ: { value: h === 'Male_Adult_05' ? 1 : 0 } });
-      sh.fragmentShader = `uniform sampler2D uHL, uF, uNF, uB; uniform vec2 uCH; uniform vec3 uHair, uSkin, uSH, uSF; uniform vec4 uK; uniform float uBL, uJ; float gW = 0., gC = 0.;
+    m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { uRdy: RDY, uHL: { value: hairT }, uF: { value: faceT[f] }, uNF: { value: fm.normalMap }, uB: { value: AV.Male_Adult_05.mats[1].map }, uCH: { value: new THREE.Vector2(i % 4, Math.floor(i / 4)) }, uHair: { value: V(hair) }, uSkin: { value: V(skin) }, uSH: { value: V(hi.skin) }, uSF: { value: V(fs) }, uK: { value: new THREE.Vector4(hi.lum || 1, soft(hi.skin), soft(fs), beard ? 1 : 0) }, uBL: { value: MIX.heads.Male_Adult_05.lum || 1 }, uJ: { value: h === 'Male_Adult_05' ? 1 : 0 } });
+      sh.fragmentShader = `uniform sampler2D uHL, uF, uNF, uB; uniform float uRdy; uniform vec2 uCH; uniform vec3 uHair, uSkin, uSH, uSF; uniform vec4 uK; uniform float uBL, uJ; float gW = 0., gC = 0.;
         float mk(vec2 c, vec2 q) { return texture2D(uHL, vec2((c.x + clamp(q.x, .004, .996)) / 4., 1. - (c.y + 1. - clamp(q.y, .004, .996)) / 3.)).r; }\n` + sh.fragmentShader.replace('#include <map_fragment>', `
         { vec2 q = fract(vMapUv); vec3 a = texture2D(map, vMapUv).rgb, b = texture2D(uF, vMapUv).rgb; float kh = mk(uCH, q), eye = max(step(q.y, .2) * step(q.x, .35), step(q.y, .42) * step(q.x, .2));
           float oval = 1. - smoothstep(.70, 1., length(vec2((q.x - .5) / .235, (.685 - q.y) / (q.y > .685 ? .31 : .235)))), core = 1. - smoothstep(.8, 1., length(vec2((q.x - .5) / .158, (.672 - q.y) / .172)));
@@ -79,7 +83,7 @@ export async function initPeople(THREE, base) {
           vec3 sa = min(uSkin * pow(a / uSH, vec3(uK.y)), vec3(.95)), sb = min(uSkin * pow(b / uSF, vec3(uK.z)), vec3(.95)), hr = uHair * clamp(pow(dot(a, vec3(.2126, .7152, .0722)) / uK.x, .7), .12, mix(.8, 2.2, smoothstep(.8, 1., kh)));
           vec3 c = mix(mix(sa, sb, max(core, oval)), hr, kh);
           if (uK.w > 0.) { float kb = mk(vec2(2., 2.), q); vec3 w = texture2D(uB, vMapUv).rgb; c = mix(c, uHair * clamp(pow(dot(w, vec3(.2126, .7152, .0722)) / uBL, .6), .25, 1.5), clamp(kb * 1.15, 0., .93)); }
-          diffuseColor.rgb *= mix(c, b, eye); }`).replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace(/texture2D\( normalMap, vNormalMapUv \)/g, 'mix( texture2D( normalMap, vNormalMapUv ), mix( vec4( .5, .5, 1., 1. ), texture2D( uNF, vNormalMapUv ), gC ), gW )')); };
+          diffuseColor.rgb *= uRdy > .5 ? mix(c, b, eye) : uSkin; }`).replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace(/texture2D\( normalMap, vNormalMapUv \)/g, 'mix( texture2D( normalMap, vNormalMapUv ), mix( vec4( .5, .5, 1., 1. ), texture2D( uNF, vNormalMapUv ), gC ), gW )')); };
     return m; }
   // ---------- clips
   const clips = {}, HAND = /Finger/;
@@ -95,15 +99,19 @@ export async function initPeople(THREE, base) {
   const lam = (c, r = .8) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
   let made = 0;
   function pickAvatar(o) { if (o.avatar && AV[o.avatar]) return o.avatar; const L = o.fem ? WOMEN : MEN; const key = [o.hair, o.hairColour, o.top, o.hat, o.jacket, o.beard].join('|'); let h = 7; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return L[h % L.length]; }
+  // running clothes for the joggers: the jacket or top in any colour, blue jeans turned into black tights
+  function sportMat(src, c) { const key = ['sport', c, src.uuid].join(); if (mixM[key]) return mixM[key]; const m = mixM[key] = src.clone(), was = src.onBeforeCompile; m.customProgramCacheKey = () => 'sport';
+    m.onBeforeCompile = (sh, r) => { was.call(m, sh, r); sh.uniforms.uSport = { value: V(c) }; sh.fragmentShader = 'uniform vec3 uSport;\n' + sh.fragmentShader.replace('#include <color_fragment>', `{ vec3 d = diffuseColor.rgb; float k = smoothstep(.55, .68, (d.r - max(d.g, d.b)) / max(d.r, .01)), j = smoothstep(.0, .12, (d.b - d.r) / max(d.b, .01)); d = mix(d, uSport * clamp(d.r * 2.4, .15, 1.6), k); diffuseColor.rgb = mix(d, vec3(.016, .017, .02) + d * .06, j * (1. - k)); }
+      #include <color_fragment>`); }; return m; }
   function make(o, opts = {}) {
     const mix = o.mix, av = AV[mix ? mix.body : pickAvatar(o)], ghost = opts.ghost, sx = av.fem ? 'f_' : 'm_', root = new THREE.Group();
     const bones = av.bones.map(b => { const q = new THREE.Bone(); q.name = b.n; q.position.fromArray(b.t); q.quaternion.fromArray(b.q); return q; });
     av.bones.forEach((b, i) => (b.p >= 0 ? bones[b.p] : root).add(bones[i])); const by = Object.fromEntries(bones.map(b => [b.name, b]));
     const G3 = [ghost, ghost, ghost], skeleton = new THREE.Skeleton(bones), parts = [];
-    if (mix && mix.face) { const bi = MIX.bodies[mix.body], hi = MIX.heads[mix.head], hm = AV[mix.head].mats;
-      parts.push([bodyGeo(mix.body), ghost ? G3 : [mixMat(av.mats[0], 'body', bi, null, mix.skin), mixMat(av.mats[1], 'neck', { c: [0, 0], skin: MIX.necks[mix.body] }, null, mix.skin.map(v => v * .7))]], [faceGeo(mix.face, mix.head, mix.body), ghost ? G3 : [null, faceMat(mix.face, mix.head, mix.hair, mix.skin, mix.beard), hm[2] === hm[0] ? hm[0] : mixMat(hm[2], 'cards', hi, mix.hair, null)]]); }
+    if (mix && mix.face) { const bi = MIX.bodies[mix.body], hi = MIX.heads[mix.head], hm = AV[mix.head].mats, bm = mixMat(av.mats[0], 'body', bi, null, mix.skin);
+      parts.push([bodyGeo(mix.body), ghost ? G3 : [mix.sport ? sportMat(bm, mix.sport) : bm, mixMat(av.mats[1], 'neck', { c: [0, 0], skin: MIX.necks[mix.body] }, null, mix.skin.map(v => v * .7))]], [faceGeo(mix.face, mix.head, mix.body), ghost ? G3 : [AV[mix.head].mats[0], faceMat(mix.face, mix.head, mix.hair, mix.skin, mix.beard), hm[2] === hm[0] ? hm[0] : mixMat(hm[2], 'cards', hi, mix.hair, null)]]); }
     else if (mix) { const hi = MIX.heads[mix.head], bi = MIX.bodies[mix.body], hm = AV[mix.head].mats, skin = mix.skin || hi.skin;
-      parts.push([bodyGeo(mix.body), ghost ? G3 : [mixMat(av.mats[0], 'body', bi, null, skin), mixMat(av.mats[1], 'neck', { c: [0, 0], skin: MIX.necks[mix.body] }, null, skin)]], [headGeo(mix.head, mix.body), ghost ? G3 : [null, mixMat(hm[1], 'head', hi, mix.hair, skin), hm[2] === hm[0] ? hm[0] : mixMat(hm[2], 'cards', hi, mix.hair, null)]]); }
+      parts.push([bodyGeo(mix.body), ghost ? G3 : [mixMat(av.mats[0], 'body', bi, null, skin), mixMat(av.mats[1], 'neck', { c: [0, 0], skin: MIX.necks[mix.body] }, null, skin)]], [headGeo(mix.head, mix.body), ghost ? G3 : [hm[0], mixMat(hm[1], 'head', hi, mix.hair, skin), hm[2] === hm[0] ? hm[0] : mixMat(hm[2], 'cards', hi, mix.hair, null)]]); }
     else parts.push([av.g, ghost ? G3 : av.mats]);
     const meshes = parts.map(([g, m]) => { const b = new THREE.SkinnedMesh(g, m); root.add(b); return b; }); root.updateMatrixWorld(true); skeleton.calculateInverses();
     for (const body of meshes) { body.bind(skeleton, new THREE.Matrix4()); body.castShadow = !ghost; body.receiveShadow = !ghost; body.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.4); }
@@ -124,5 +132,5 @@ export async function initPeople(THREE, base) {
       setSpeed(ts) { if (current) current.timeScale = ts; }, smile() { }, update(dt) { mixer.update(dt); } };
     C.play('Idle_A'); mixer.update(0); return C;
   }
-  return { make, clips, ready: true, real: true, AV };
+  return { make, clips, ready: true, real: true, AV, texReady: ready };
 }

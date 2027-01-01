@@ -1,17 +1,17 @@
 // Kungsholmen: the world (city, people, traffic, buses, time of day, seasons, input, camera).
 // Loaded by index.html; the party run lives in missions.js, characters in characters.js, music in music.js.
 import * as THREE from 'three';
-import * as LOOK from './look.js?v=71';
-import * as POST from './post.js?v=71';
-import { initCrowd } from './crowd.js?v=71';
-import * as FAR from './far.js?v=71';
-import * as DECKS from './decks.js?v=71';
-import * as BIKES from './bike.js?v=71';
-import * as CARS from './cars.js?v=71';
-import * as TREES from './trees.js?v=71';
-import * as PERF from './perf.js?v=71';
+import * as LOOK from './look.js?v=72';
+import * as POST from './post.js?v=72';
+import { initCrowd } from './crowd.js?v=72';
+import * as FAR from './far.js?v=72';
+import * as DECKS from './decks.js?v=72';
+import * as BIKES from './bike.js?v=72';
+import * as CARS from './cars.js?v=72';
+import * as TREES from './trees.js?v=72';
+import * as PERF from './perf.js?v=72';
 import { mergeGeometries } from '../utils/BufferGeometryUtils.js';
-import { initPeople } from './people.js?v=71';
+import { initPeople } from './people.js?v=72';
 {
 const $ = id => document.getElementById(id);
 const go = $('go');
@@ -24,7 +24,7 @@ async function loadJSON(url) {
   for (;;) { const { done, value } = await reader.read(); if (done) break; chunks.push(value); got += value.length; go.textContent = `Laddar kartan… ${(got / 1e6).toFixed(1)} MB`; }
   return JSON.parse(new TextDecoder().decode(await new Blob(chunks).arrayBuffer()));
 }
-let D; const TICKS = [], klaraP = fetch('klara.json?v=71').then(r => r.json()).catch(() => null), groundP = fetch('ground.json?v=71').then(r => r.json()).catch(() => null), decksP = fetch('decks.json?v=71').then(r => r.json()).catch(() => null), railsP = fetch('rails.json?v=71').then(r => r.json()).catch(() => null);
+let D; const TICKS = [], klaraP = fetch('klara.json?v=72').then(r => r.json()).catch(() => null), groundP = fetch('ground.json?v=72').then(r => r.json()).catch(() => null), decksP = fetch('decks.json?v=72').then(r => r.json()).catch(() => null), railsP = fetch('rails.json?v=72').then(r => r.json()).catch(() => null);
 try { D = await loadJSON('kungsholmen.json'); } catch (e) { go.textContent = 'Kunde inte ladda kartan'; throw e; }
 go.textContent = 'Bygger staden…';
 // people: KayKit's CC0 skeleton and animations with our own clothes, faces and hair (loads while the city is built)
@@ -188,7 +188,7 @@ const GROUND_PAL = {
 const groundCanvas = document.createElement('canvas'); groundCanvas.width = Math.ceil((W1 - W0) * GS); groundCanvas.height = Math.ceil((N1 - N0) * GS);
 const groundTex = new THREE.CanvasTexture(groundCanvas); groundTex.colorSpace = THREE.SRGBColorSpace; groundTex.anisotropy = aniso;
 const GMASK = {}; // aerial-photo ground cover masks, loaded after the first paint
-if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=71'; } }
+if (D.gmask) { let n = 0; for (const k of ['grass', 'hard']) { const im = new Image(); im.onload = () => { GMASK[k] = im; if (++n === 2 && GMASK.ready) drawGround(); }; im.src = 'gmask_' + k + '.png?v=72'; } }
 function drawGround() {
   const c = groundCanvas, x = c.getContext('2d'), pal = GROUND_PAL[season.s];
   x.clearRect(0, 0, c.width, c.height);
@@ -1034,7 +1034,7 @@ const inBuildingQ = (x, y) => near(bgrid, x, y).some(q => x >= q[0] && x <= q[2]
 // landmarks modelled by hand, one file each
 const treeG = new Map(); for (let i = 0; i < D.trees.length; i += 2) gridAdd(treeG, D.trees[i] / 10, D.trees[i + 1] / 10, D.trees[i] / 10, D.trees[i + 1] / 10, [D.trees[i] / 10, D.trees[i + 1] / 10]);
 const treeAt = (x, y, r) => near(treeG, x, y).some(t => Math.hypot(t[0] - x, t[1] - y) < r);
-for (const nm of ['stadshuset', 'landsting', 'boulebar', 'utsikt', 'malarstrand', 'tunnelbana', 'klarastrand', 'gatan', 'gatuplan', 'gardar', 'thorildsplan', 'nmsfem', 'strand', 'vader']) try { const M = await import('./places/' + nm + '.js?v=71'); M.build({ season: () => season.s, gBase, D, DK, asphAt, camera, CARS, TICKS, klara: await klaraP, THREE, scene, hAt, merged, col, LOOK, TREES, shore, pip, inB: (x, y) => inBuildingQ(x, y), trees: treeAt, bays: (D.parking || []).filter(q => q.nm), solid: (x0, y0, x1, y1) => { const e = [x0, y0, x1, y1]; edges.push(e); gridAdd(grid, x0, y0, x1, y1, e); } }); } catch (e) { console.error('place', nm, e); }
+for (const nm of ['stadshuset', 'landsting', 'boulebar', 'utsikt', 'malarstrand', 'tunnelbana', 'klarastrand', 'gatan', 'gatuplan', 'gardar', 'thorildsplan', 'nmsfem', 'strand', 'vader']) try { const M = await import('./places/' + nm + '.js?v=72'); M.build({ season: () => season.s, gBase, D, DK, asphAt, camera, CARS, TICKS, klara: await klaraP, THREE, scene, hAt, merged, col, LOOK, TREES, shore, pip, inB: (x, y) => inBuildingQ(x, y), trees: treeAt, onPath: (() => { const p = D.jog ? P(D.jog) : []; return (x, y) => p.some((a, i) => { const b = p[i + 1]; if (!b || Math.abs(a[0] - x) > 30) return false; const ex = b[0] - a[0], ey = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey || 1))); return Math.hypot(x - a[0] - ex * t, y - a[1] - ey * t) < 3; }); })(), bays: (D.parking || []).filter(q => q.nm), solid: (x0, y0, x1, y1) => { const e = [x0, y0, x1, y1]; edges.push(e); gridAdd(grid, x0, y0, x1, y1, e); } }); } catch (e) { console.error('place', nm, e); }
 // ---------- stairs (trappor) drawn as stone treads with handrails, so the shortcuts are easy to spot
 {
   const treads = [], rails = [];
@@ -1584,7 +1584,7 @@ const FARC = await farData.then(J => J && FAR.build(J, scene, window.__stands));
           const hv = hash(i * 977 + ci * 131 + bi * 17 + w.p[0]), sh = .82 + hv * .3, cc = col('#908b84').multiplyScalar(sh), uc = (u0 + u1) / 2 - (len + .5) / 2;
           parts.push([new THREE.BoxGeometry(u1 - u0 - .05, bh - .05, th + hv * .06).translate(uc, ci * bh + bh / 2, 0).rotateY(ang).translate(mx + ox, base, -(my + oy)), () => cc]); }
         parts.push([new THREE.BoxGeometry(len + .6, .14, th + .18).translate(0, H + .07, 0).rotateY(ang).translate(mx + ox, base, -(my + oy)), capC]);
-        addBox(mx, my, ang, .35, len / 2 + .2);
+        addBox(mx + ox, my + oy, ang, Math.max(.35, th / 2 - .1), len / 2 + .2);
       }
       for (const s of w.st || []) { // a flight of steps rising along heading s[2] from (s[0], s[1])
         const dx = Math.cos(s[2]), dy = Math.sin(s[2]), lo = hAt(s[0], s[1]), hi = Math.max(lo + .6, hAt(s[0] + dx * s[3], s[1] + dy * s[3]) + .3), n = Math.max(4, Math.min(18, Math.round((hi - lo) / .17))), run = s[3] / n;
@@ -1816,6 +1816,7 @@ function npcLook(seed) {
 }
 const SKIN_T = ['#f3c7a2', '#e9b58e', '#d39a72', '#a8714c', '#7a4e33', '#f6d6bd'].map(col), NPC_HAIR = ['#2b2420', '#5a3b26', '#8a5a34', '#c9a066', '#e9c77b', '#b8582f', '#9a9590', '#1d1d1f'].map(col), NPC_PANTS = ['#c9ab80', '#3d5a80', '#2b2f36', '#6f7780', '#c9ab80', '#4a5a3f', '#d9cfbf'].map(col);
 const CH = await CHP;
+if (CH && CH.texReady) await Promise.race([CH.texReady, new Promise(r => setTimeout(r, 9000))]); // no black faces in the character chooser
 // setup look (kon, har, harf, mossa, jacka) -> character look
 const HAT_C = ['#e3a63b', '#2f4a63', '#e8dcc0'];
 const MIX_HEAD = [['Male_Adult_08', 'Male_Adult_02', 'Male_Adult_10', 'Male_Adult_12', 'Male_Adult_05'], ['Female_Adult_13', 'Female_Adult_05', 'Female_Adult_15', 'Female_Adult_01', 'Female_Adult_04']];
@@ -2316,6 +2317,8 @@ const walkers = window.__walkList = [];
     let x = hash(i * 17 + 3) * total, k = 0; while (k < routes.length - 1 && x > wt[k]) x -= wt[k++];
     const r = routes[k]; walkers.push({ r, L: lens[k], s: x / r.w, dir: hash(i * 5) < .5 ? 1 : -1, side: hash(i * 9), v: .9 + hash(i * 29) * .7, coat: COATS[i % COATS.length], hat: HATS[(i * 7) % HATS.length], ph: hash(i) * 6, night: hash(i * 31) < .25, x: 0, y: 0, a: 0 });
   }
+  // joggers on the promenade along Norr Mälarstrand, at an easy pace
+  if (D.jog) { const p = P(D.jog), c = cumOf(p), L = c.at(-1); for (let i = 0; i < 16; i++) walkers.push({ jog: true, r: { p, c, m: [.95], w: 2, path: true, x: [] }, L, s: L * (i + hash(i * 61) * .8) / 16, dir: i % 2 ? 1 : -1, side: i % 2 ? .1 + hash(i * 3) * .3 : .6 + hash(i * 3) * .3, v: 2.5 + hash(i * 23) * .9, coat: COATS[i % COATS.length], hat: HATS[i % HATS.length], ph: hash(i) * 6, night: false, x: 0, y: 0, a: 0 }); }
   const HS = TS ? 1.16 : 1, NG = npcGeos(HS), VC = () => new THREE.MeshLambertMaterial({ vertexColors: true });
   const body = new THREE.InstancedMesh(NG.body, VC(), walkers.length), legs = new THREE.InstancedMesh(NG.legs, VC(), walkers.length), shoes = new THREE.InstancedMesh(NG.shoes, VC(), walkers.length);
   const head = new THREE.InstancedMesh(NG.head, VC(), walkers.length), hair = new THREE.InstancedMesh(NG.hair, VC(), walkers.length), hat = new THREE.InstancedMesh(NG.beanie, VC(), walkers.length);
@@ -2328,22 +2331,25 @@ const walkers = window.__walkList = [];
   // the people closest to you are full animated characters, drawn from a pool; the rest stay simple
   const POOL = CH ? (isTouch || QUALITY === 'låg' ? 12 : QUALITY === 'hög' ? 40 : 28) : 0, pool = [];
   for (let k = 0; k < POOL; k++) { const c = CH.make(npcLook(k * 7 + 3)); c.group.visible = false; scene.add(c.group); pool.push({ c, w: null }); }
+  const jpool = []; if (POOL && D.jog) for (let k = 0; k < (isTouch ? 3 : 6); k++) { const f = k % 2, P = (a, i) => a[i % a.length]; const c = CH.make({ fem: !!f, mix: { face: P(MIX_FACE[f], k >> 1), beard: k === 2, head: P(MIX_HEAD[f], (k >> 1) + 1), body: f ? 'Female_Adult_01' : 'Male_Adult_10', hair: P(MIX_HAIR, k + 1), skin: P(MIX_SKIN, [1, 0, 2, 1, 0, 3][k]), sport: [[.03, .14, .42], [.75, .09, .16], [.55, .62, .04], [.02, .32, .30], [.42, .43, .45], [.62, .20, .02]][k] } }); c.group.visible = false; scene.add(c.group); jpool.push({ c, w: null }); }
   // people follow you around: those far away are moved to pavements just out of sight, most of them to the bigger streets
   const spots = []; routes.forEach((r, k) => { for (let q = 6; q < lens[k] - 4; q += 12) { const c = pathAt(r.p, r.c, q); spots.push([c[0], c[1], r, lens[k], q, r.w >= 8 ? 1 : r.w === 2 ? .7 : .35]); } });
   let lastX = 1e9, lastY = 1e9;
   const flock = (px, py) => {
     const jump = Math.hypot(px - lastX, py - lastY) > 60; lastX = px; lastY = py; const want = nightF > .7 ? 12 : isTouch ? 26 : 44, far = []; let n = 0;
-    for (const w of walkers) { const d = Math.hypot(w.x - px, w.y - py); if (d < 125) { if (nightF < .7 || w.night) n++; } else if (d > 270 && !w.char && (nightF < .7 || w.night)) far.push(w); }
+    for (const w of walkers) { const d = Math.hypot(w.x - px, w.y - py); if (d < 125) { if (nightF < .7 || w.night) n++; } else if (d > 270 && !w.char && !w.jog && (nightF < .7 || w.night)) far.push(w); }
     if (n >= want || !far.length) return; const near = spots.filter(q => { const d = Math.hypot(q[0] - px, q[1] - py); return d < 115 && d > (jump ? 4 : 55); }); if (!near.length) return;
     for (let k = 0, t = 0; k < (jump ? want - n : 3) && t < 400 && far.length; t++) { const q = near[Math.floor(Math.random() * near.length)]; if (Math.random() > q[5]) continue;
       const w = far.pop(); w.r = q[2]; w.L = q[3]; w.s = q[4] + Math.random() * 6; w.side = Math.random(); w.o = undefined; w.cr = null; const c = at(w); w.x = c[0]; w.y = c[1]; k++; }
   };
   let poolT = 0;
   const assign = (px, py) => { flock(px, py);
-    const near = []; walkers.forEach(w => { const d = Math.hypot(w.x - px, w.y - py); if (d < 80 && (nightF < .7 || w.night)) near.push([d, w]); });
+    const near = []; walkers.forEach(w => { const d = Math.hypot(w.x - px, w.y - py); if (!w.jog && d < 80 && (nightF < .7 || w.night)) near.push([d, w]); });
     near.sort((a, b) => a[0] - b[0]); const want = new Set(near.slice(0, POOL).map(q => q[1]));
     for (const p of pool) if (p.w && !want.has(p.w)) { p.w.char = null; p.w = null; p.c.group.visible = false; }
     for (const w of want) if (!w.char) { const p = pool.find(p => !p.w); if (!p) break; p.w = w; w.char = p.c; p.c.group.visible = true; }
+    for (const p of jpool) if (p.w && (Math.hypot(p.w.x - px, p.w.y - py) > 130 || nightF > .7)) { p.w.char = null; p.w = null; p.c.group.visible = false; }
+    if (nightF < .7) for (const w of walkers) if (w.jog && !w.char && Math.hypot(w.x - px, w.y - py) < 110) { const p = jpool.find(p => !p.w); if (!p) break; p.w = w; w.char = p.c; p.c.group.visible = true; }
   };
   window.__walkers = (dt, px, py) => {
     if (CROWD) CROWD.begin();
@@ -2357,7 +2363,7 @@ const walkers = window.__walkList = [];
       const q = w.cr ? [w.x, w.y, w.a] : at(w); if (w.dk) { q[0] += Math.cos(q[2]) * -w.dk * 0 + (Math.cos(w.dA ?? (w.dA = heading)) * -w.dk); q[1] += Math.sin(w.dA) * w.dk; } else w.dA = undefined; w.x = q[0]; w.y = q[1]; w.a = q[2] + (w.dir < 0 && !w.cr ? Math.PI : 0); if (w.char && !w.cr) { const c = w.cq || (w.cq = { x: 0, y: 0, lv: null, ox: 0, oy: 0 }); c.x = w.x; c.y = w.y; collide(c, .32); const k = Math.min(1, dt * 5); c.ox += (Math.max(-1.2, Math.min(1.2, c.x - w.x)) - c.ox) * k; c.oy += (Math.max(-1.2, Math.min(1.2, c.y - w.y)) - c.oy) * k; w.x += c.ox; w.y += c.oy; } // step round trunks, bins and signs
       if (Math.hypot(w.x - px, w.y - py) < .9) { w.dir = -w.dir; }
       if (!show) { parts4.forEach(m => m.setMatrixAt(i, hide)); return; }
-      if (w.char) { parts4.forEach(m => m.setMatrixAt(i, hide)); const g = w.char.group; g.position.set(w.x, hGo(w.x, w.y, w.a), -w.y); g.rotation.y = Math.PI - w.a; animateChar(w.char, { dt, speed: w.v, npc: true }); return; }
+      if (w.char) { parts4.forEach(m => m.setMatrixAt(i, hide)); const g = w.char.group; g.position.set(w.x, hGo(w.x, w.y, w.a), -w.y); g.rotation.y = Math.PI - w.a; animateChar(w.char, { dt, speed: w.v, npc: !w.jog }); return; }
       if (CROWD) { parts4.forEach(m => m.setMatrixAt(i, hide)); CROWD.add(w.x, hGo(w.x, w.y, w.a), -w.y, Math.PI - w.a, i, 'w' + (Math.floor(((w.dir > 0 ? w.s : w.L - w.s) / 1.3 + w.ph) * 4) & 3)); return; }
       const bob = Math.abs(Math.sin(w.s * 2.6 + w.ph)) * .05;
       M4.compose(V3.set(w.x, hAt(w.x, w.y) + bob, -w.y), Q4.setFromAxisAngle(Y_UP, Math.PI - w.a), S3.set(1, 1, 1));
@@ -2373,7 +2379,7 @@ const walkers = window.__walkList = [];
 const shoreDist = (x, y) => { let best = 1e9; for (let i = 0; i < shore.length; i += 1) { const a = shore[i], c = shore[(i + 1) % shore.length]; if (Math.abs(a[0] - x) > 300 && Math.abs(c[0] - x) > 300) continue; const ex = c[0] - a[0], ey = c[1] - a[1], l2 = ex * ex + ey * ey || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (y - a[1]) * ey) / l2)); best = Math.min(best, Math.hypot(x - a[0] - ex * t, y - a[1] - ey * t)); } return best; };
 let gulls, pigeons, ducks;
 { // the birds themselves live in birds.js
-  const B = (await import('./birds.js?v=71')).initBirds(THREE, { scene, D, shore, pip, hAt, asphAt, inBuildingQ, inPark, onDeck, P });
+  const B = (await import('./birds.js?v=72')).initBirds(THREE, { scene, D, shore, pip, hAt, asphAt, inBuildingQ, inPark, onDeck, P });
   ({ gulls, pigeons, ducks } = B); window.__birdsys = B;
   window.__birds = (dt, px, py, now) => B.update(dt, px, py, now, nightF);
 }
@@ -3514,8 +3520,8 @@ window.__ctx = { parkedCars, gBase, asphAt, THREE, scene, camera, renderer, D, B
   buildAvatar: buildAvatarNew, CH, charLook, setLook, poseAvatar, shore, pip, openCorridor, addBox, M4, Q4, V3, S3, Y_UP, aniso, isTouch, $, pad, enterWorld, updateSign, drawMini, toggleBig, applyTime,
   getHeading: () => heading, setHeading: h => { heading = h; }, getYaw: () => yaw, setYaw: v => { yaw = v; }, setPitch: v => { pitch = v; }, getPitch: () => pitch, setDist: v => { dist = v; }, getDist: () => dist, snap: () => { snapCam = true; },
   collide, pushOutOfVehicles, traffic, segHit, streetAt, QUALITY, getSeason: () => season.s, setSeason: x => { season.s = x; applySeason(); }, isPlaying: () => playing, bigOpen: () => big.classList.contains('on'), getSpeed: () => speedNow, setSpeed: v => { speedNow = v; } };
-try { const mod = await import('./missions.js?v=71'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
-try { const ow = await import('./openworld.js?v=71'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
+try { const mod = await import('./missions.js?v=72'); await mod.init(window.__ctx); } catch (e) { console.error('missions', e); }
+try { const ow = await import('./openworld.js?v=72'); await ow.init(window.__ctx); } catch (e) { console.error('openworld', e); }
 { // blades of grass near the camera, where the painted ground is lawn
   let gd = null, gs = ''; const c = groundCanvas, L = [0, 0, 0], roadHit = (x, y) => (CARG.get(Math.floor(x / CARC) + ',' + Math.floor(y / CARC)) || []).some(s => { const ex = s[2] - s[0], ey = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * ex + (y - s[1]) * ey) / (ex * ex + ey * ey || 1))); return Math.hypot(x - s[0] - ex * t, y - s[1] - ey * t) < s[4] + .2; });
   const lawnAt = (x, y) => { const px = Math.floor((x - W0) * GS), py = Math.floor((N1 - y) * GS); if (px < 2 || py < 2 || px >= c.width - 2 || py >= c.height - 2) return null; const o = (py * c.width + px) * 4, r = gd[o], g = gd[o + 1], b = gd[o + 2]; if (g - Math.max(r, b) < (season.s === 'host' ? 4 : 16) || g - b < 30) return null; if (roadHit(x, y) || pathNear(x, y)) return null; const f = v => Math.pow(v / 255, 2.2); L[0] = f(r) * .60; L[1] = f(g) * .54; L[2] = f(b) * .42; if (season.s === 'host') { L[0] *= 1.35; L[1] *= 1.3; } return L; };

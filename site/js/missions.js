@@ -1,4 +1,4 @@
-import * as TREES from './trees.js?v=71';
+import * as TREES from './trees.js?v=72';
 // Kungsholmen-rundan: a party speedrun through Lasse's years on Kungsholmen.
 // Loaded by index.html with a context object holding the pieces of the world it needs.
 export async function init(K) {
@@ -199,12 +199,12 @@ export async function init(K) {
 
   // S:t Eriksbron, straight on from S:t Eriksgatan: the bridge itself is drawn by decks.js, here is the finish gate on it
   const DKE = K.DK.D.find(d => d.n === 'Sankt Eriksbron'), E0 = DKE.p[0], E1 = DKE.p[DKE.p.length - 1], BL = Math.hypot(E1[0] - E0[0], E1[1] - E0[1]), bdx = (E1[0] - E0[0]) / BL, bdy = (E1[1] - E0[1]) / BL;
-  const bridge = { x: E0[0], y: E0[1], dx: bdx, dy: bdy, len: BL, w: DKE.w, finishL: 96, d: DKE };
+  const bridge = { x: E0[0], y: E0[1], dx: bdx, dy: bdy, len: BL, w: DKE.w, finishL: 16, d: DKE };
   {
     const FL = bridge.finishL, W = 17, g = new THREE.Group(), c0 = K.DK.at(E0[0] + bdx * FL, E0[1] + bdy * FL), hF = (c0 ? c0[0].z : 17) + .02; g.position.set(E0[0], 0, -E0[1]); g.rotation.y = -Math.atan2(bdx, bdy); // local -z runs along the bridge
     const parts = []; for (const sx of [-1, 1]) parts.push([new THREE.BoxGeometry(.4, 4.6, .4).translate(sx * W / 2, hF + 2.3, -FL), () => col('#2f5a45')]); parts.push([new THREE.BoxGeometry(W + .8, .25, .3).translate(0, hF + 4.65, -FL), () => col('#2f5a45')]);
     const m = new THREE.Mesh(merged(parts), new THREE.MeshLambertMaterial({ vertexColors: true })); m.castShadow = m.receiveShadow = true; g.add(m);
-    const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const x = c.getContext('2d'); x.fillStyle = '#2f5a45'; x.fillRect(0, 0, 1024, 160); x.fillStyle = '#f7efd9'; x.font = '600 84px Fredoka, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Vasastan →', 512, 84);
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const x = c.getContext('2d'); x.fillStyle = '#2f5a45'; x.fillRect(0, 0, 1024, 160); x.fillStyle = '#f7efd9'; x.font = '600 84px Fredoka, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('MÅL', 512, 84);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const banner = new THREE.Mesh(new THREE.PlaneGeometry(W, 1.4), new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide })); banner.position.set(0, hF + 3.9, -FL); g.add(banner);
     const lineC = document.createElement('canvas'); lineC.width = 256; lineC.height = 32; const lx = lineC.getContext('2d'); for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { lx.fillStyle = (i + j) % 2 ? '#1f2a33' : '#fbf6ea'; lx.fillRect(i * 16, j * 16, 16, 16); }
     const line = new THREE.Mesh(new THREE.PlaneGeometry(W - 1, 1).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(lineC) })); line.position.set(0, hF + .07, -FL); g.add(line); scene.add(g);
@@ -250,16 +250,22 @@ export async function init(K) {
 
   // run: four big gates along the quay, numbered, the next one glowing
   const RUNCPS = M.runCps; // västerut längs vattnet, sen rakt norrut på S:t Eriksgatan
-  const gateTex = n => { const c = document.createElement('canvas'); c.width = 256; c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#c8553d'; x.beginPath(); x.roundRect(0, 0, 256, 96, 18); x.fill(); x.fillStyle = '#fbf6ea'; x.font = '700 60px Fredoka, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n < RUNCPS.length ? `${n + 1}/${RUNCPS.length}` : 'MÅL', 128, 52); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
-  const gateGeo = merged([
-    [new THREE.CylinderGeometry(.22, .26, 4.6, 10).translate(-3.2, 2.3, 0), () => col('#fbf6ea')], [new THREE.CylinderGeometry(.22, .26, 4.6, 10).translate(3.2, 2.3, 0), () => col('#fbf6ea')],
-    [new THREE.TorusGeometry(3.2, .28, 8, 32, Math.PI).translate(0, 4.6, 0), () => col('#e3a63b')],
-    ...[-2.6, -1.3, 0, 1.3, 2.6].map((x, i) => [new THREE.ConeGeometry(.32, .6, 3).rotateZ(Math.PI).translate(x, 4.55 + Math.sqrt(Math.max(0, 3.2 * 3.2 - x * x)) - .5, 0), () => col(['#c8553d', '#3f7fa6', '#e3a63b', '#7bb39b', '#f39bb0'][i])])]);
+  // dressed like a real fun run: a portal over the path at the start and where the bike waits, beach flags in between
+  const gateTex = (txt, w = 1024, h = 176, bg = '#173f6b') => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = '#f2c230'; x.fillRect(0, h - 14, w, 14); x.fillStyle = '#fff'; x.font = `700 ${Math.round(h * .62)}px Fredoka, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, w / 2, h * .48, w - 30); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const portalGeo = (() => { const p = [], al = () => col('#b9bec2'), tube = (x, y, z, l, ax) => { const g = new THREE.CylinderGeometry(.025, .025, l, 6); if (ax) g.rotateZ(Math.PI / 2); p.push([g.translate(x, y, z), al]); };
+    for (const s of [-1, 1]) { for (const u of [-.14, .14]) for (const v of [-.14, .14]) tube(s * 3 + u, 1.85, v, 3.7); for (let h = .2; h < 3.6; h += .34) { p.push([new THREE.BoxGeometry(.3, .022, .022).rotateZ(.75 * (Math.round(h / .34) % 2 ? 1 : -1)).translate(s * 3, h, .14), al], [new THREE.BoxGeometry(.3, .022, .022).rotateZ(.75 * (Math.round(h / .34) % 2 ? -1 : 1)).translate(s * 3, h, -.14), al]); }
+      p.push([new THREE.BoxGeometry(.95, .07, .95).translate(s * 3, .05, 0), () => col('#3a3e42')], [new THREE.BoxGeometry(.5, .2, .34).translate(s * 3.05, .18, .3), () => col('#8d8a83')]); }
+    for (const v of [-.14, .14]) { tube(0, 3.72, v, 6.28, 1); tube(0, 2.78, v, 6.0, 1); } return merged(p); })();
+  const flagGeo = (() => { const p = [], sh = new THREE.Shape(); sh.moveTo(0, .55); sh.lineTo(0, 3.1); sh.bezierCurveTo(.03, 3.75, .55, 3.75, .78, 3.2); sh.bezierCurveTo(.86, 2.6, .74, 1.4, .58, .75); sh.lineTo(0, .55);
+    for (const s of [-1, 1]) { const g = new THREE.ShapeGeometry(sh, 10); g.scale(s, 1, 1).translate(s * 2.35, 0, 0); p.push([g, () => col(s < 0 ? '#173f6b' : '#f2c230')], [new THREE.CylinderGeometry(.018, .024, 3.3, 6).translate(s * 2.33, 1.65, 0), () => col('#2b2f33')], [new THREE.CylinderGeometry(.26, .28, .07, 14).translate(s * 2.33, .04, 0), () => col('#2b2f33')]);
+      for (const [x, z] of [[1.95, 1.6], [1.95, -1.6]]) p.push([new THREE.ConeGeometry(.13, .46, 12).translate(s * x, .25, z), () => col('#e8641c')], [new THREE.BoxGeometry(.32, .03, .32).translate(s * x, .02, z), () => col('#e8641c')], [new THREE.CylinderGeometry(.058, .08, .1, 12).translate(s * x, .31, z), () => col('#f4f1ea')]); }
+    return merged(p.map(([g, c]) => [g.index ? g : g, c])); })();
   const cpMeshes = RUNCPS.map((p, i) => {
-    const nx = RUNCPS[Math.min(i + 1, RUNCPS.length - 1)], pv = RUNCPS[Math.max(i - 1, 0)], dx = nx[0] - pv[0], dy = nx[1] - pv[1];
-    const g = new THREE.Group(); const mat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x000000 }); const m = new THREE.Mesh(gateGeo, mat); m.castShadow = true; g.add(m);
-    const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.4, .9), new THREE.MeshBasicMaterial({ map: gateTex(i), side: THREE.DoubleSide })); sg.position.set(0, 5.6, 0); g.add(sg);
-    g.position.set(p[0], hAt(p[0], p[1]), -p[1]); g.rotation.y = -Math.atan2(dx, dy) + Math.PI / 2 + Math.PI / 2; g.visible = false; g.userData.mat = mat; scene.add(g); return g;
+    const nx = RUNCPS[Math.min(i + 1, RUNCPS.length - 1)], pv = RUNCPS[Math.max(i - 1, 0)]; let dx = nx[0] - pv[0], dy = nx[1] - pv[1], first = i === 0, last = i === RUNCPS.length - 1;
+    { const J = D.jog || []; let bd = 1e9; for (let k = 0; k < J.length - 3; k += 2) { const ax = J[k] / 10, ay = J[k + 1] / 10, ex = J[k + 2] / 10 - ax, ey = J[k + 3] / 10 - ay, l2 = ex * ex + ey * ey || 1, t = Math.max(0, Math.min(1, ((p[0] - ax) * ex + (p[1] - ay) * ey) / l2)), d = Math.hypot(ax + ex * t - p[0], ay + ey * t - p[1]); if (d < bd) { bd = d; const s = ex * dx + ey * dy < 0 ? -1 : 1; if (d < 8 && l2 > .01) { dx = ex * s; dy = ey * s; } } } } // square to the path itself
+    const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x000000, side: THREE.DoubleSide }), m = new THREE.Mesh(first || last ? portalGeo : flagGeo, mat); m.castShadow = true; g.add(m);
+    if (first || last) for (const s of [0, 1]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 1.03), new THREE.MeshLambertMaterial({ map: gateTex(first ? 'START' : 'VÄXLING') })); b.position.set(0, 3.25, s ? .17 : -.17); b.rotation.y = s ? 0 : Math.PI; g.add(b); }
+    g.position.set(p[0], hAt(p[0], p[1]), -p[1]); g.rotation.y = Math.PI - Math.atan2(dx, dy); g.visible = false; g.userData.mat = mat; scene.add(g); return g;
   });
   const gateBeacon = beacon('🏁');
 
@@ -339,7 +345,7 @@ export async function init(K) {
   const onFootFree = () => !ride.on && !ride.voi && !ride.taxi && !ride.bus;
   const memo = (id, extra) => { const d = byId[id] || { icon: '🏠', title: 'Hemma' }; hMemo.innerHTML = `<div class="ic">${d.icon}</div><b>${extra || d.title}</b><span>${LINES[id] || ''}</span>`; hMemo.style.display = 'block'; clearTimeout(memo.t); memo.t = setTimeout(() => hMemo.style.display = 'none', 3600); };
   // plus or minus against the record: the same stop, whatever order it was done in, is compared as "stops done so far"
-  const recSplits = () => { const g = store.get('khr_ghost3', null); return g && g.sp && g.sp.length ? g.sp : null; };
+  const recSplits = () => { const g = store.get('khr_ghost4', null); return g && g.sp && g.sp.length ? g.sp : null; };
   const showDelta = () => { const sp = recSplits(), n = S.splits.length; if (!sp || !sp[n - 1]) return; const d = S.t - sp[n - 1][1], ok = d <= 0; hDelta.textContent = `${ok ? '−' : '+'}${Math.abs(d).toFixed(1).replace('.', ',')} s`; hDelta.className = 'rh ' + (ok ? 'good' : 'bad'); hDelta.style.display = 'block'; void hDelta.offsetWidth; hDelta.classList.add('in'); clearTimeout(showDelta.t); showDelta.t = setTimeout(() => { hDelta.style.display = 'none'; }, 4200); S.delta = d; };
   const complete = id => { S.done[id] = true; S.splits.push([id, S.t]); showDelta(); sfx.ok(); memo(id); renderList(); K.drawMini(); if (charOf()) charOf().smile && (charOf().smile(true), setTimeout(() => charOf() && charOf().smile(false), 2500)); };
   const charOf = () => K.parts && K.parts.char;
@@ -638,7 +644,7 @@ export async function init(K) {
   const ghostOn = () => store.get('khr_ghost_on', true);
   function startGhost() {
     if (ghost) { scene.remove(ghost.av.g); ghost = null; }
-    const g = store.get('khr_ghost3', null); if (!g || !ghostOn() || !g.tr || g.tr.length < 8) return;
+    const g = store.get('khr_ghost4', null); if (!g || !ghostOn() || !g.tr || g.tr.length < 8) return;
     const av = buildAvatar(g.look, true); scene.add(av.g);
     const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.fillStyle = 'rgba(31,42,51,.55)'; x.beginPath(); x.roundRect(0, 8, 256, 48, 24); x.fill(); x.fillStyle = '#fbf6ea'; x.font = '600 30px Fredoka, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('👻 ' + (g.name || 'Rekord'), 128, 33);
     const t = new THREE.CanvasTexture(c); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); sp.scale.set(2.6, .65, 1); sp.position.y = 2.7; sp.renderOrder = 998; av.g.add(sp);
@@ -655,7 +661,7 @@ export async function init(K) {
   }
 
   // ---------------------------------------------------------------- leaderboard
-  const top = () => store.get('khr_top3', []);
+  const top = () => store.get('khr_top4', []);
   const topTable = (hl, n = 10) => { const t = top(); if (!t.length) return '<p>Ingen har sprungit rundan än. Bli först!</p>'; return '<table>' + t.slice(0, n).map((r, i) => `<tr class="${r.id === hl ? 'me' : ''}"><td>${i + 1}</td><td>${esc(r.n)}</td><td class="t">${fmt(r.t)}</td></tr>`).join('') + '</table>'; };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -691,7 +697,7 @@ export async function init(K) {
     setup.querySelector('#rrand').addEventListener('click', () => { randomLook(); focusRow = 1; view.kb = false; renderSetup(); });
     setup.querySelector('#rstart').addEventListener('click', startRun);
     setup.querySelector('#rback').addEventListener('click', () => { closeSetup(); if (RUN.season != null) { K.setSeason(RUN.season); RUN.season = null; } $('title').style.display = ''; });
-    const cl = setup.querySelector('#rclear'); cl.addEventListener('click', () => { if (cl.dataset.c) { store.set('khr_top3', []); store.set('khr_ghost3', null); renderSetup(); } else { cl.dataset.c = 1; cl.textContent = 'Säker? Klicka igen'; } });
+    const cl = setup.querySelector('#rclear'); cl.addEventListener('click', () => { if (cl.dataset.c) { store.set('khr_top4', []); store.set('khr_ghost4', null); renderSetup(); } else { cl.dataset.c = 1; cl.textContent = 'Säker? Klicka igen'; } });
     const nm = setup.querySelector('#rname'); nm.addEventListener('focus', () => { view.k = 'full'; }); nm.addEventListener('input', () => { nameDraft = nm.value; }); nm.addEventListener('keydown', e => { e.stopPropagation(); if (e.code === 'Enter') startRun(); if (e.code === 'ArrowDown') { nm.blur(); focusRow = 1; renderSetup(); } }); nm.addEventListener('keyup', e => e.stopPropagation());
     if (focusRow === 0 && !isTouch) setTimeout(() => { nm.focus(); nm.setSelectionRange(nm.value.length, nm.value.length); }, 0);
     else if (focusRow > 0) { const f = setup.querySelector('.seg.f'); f && f.scrollIntoView && f.scrollIntoView({ block: 'nearest' }); }
@@ -721,7 +727,7 @@ export async function init(K) {
   let introOn = false;
   async function openIntro() {
     if (introOn) return; introOn = true; $('title').style.display = 'none'; runBtn.blur();
-    try { const { playIntro } = await import('./intro.js?v=71'); playIntro(K, () => { introOn = false; openSetup(); }); }
+    try { const { playIntro } = await import('./intro.js?v=72'); playIntro(K, () => { introOn = false; openSetup(); }); }
     catch (e) { introOn = false; openSetup(); }
   }
   addEventListener('keydown', e => { if ($('title').style.display === 'none') return; if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { (document.activeElement === runBtn ? $('go') : runBtn).focus(); e.preventDefault(); } });
@@ -761,7 +767,7 @@ export async function init(K) {
     if (RUN.season != null && toFree) { K.setSeason(RUN.season); RUN.season = null; }
     if (toFree) { if (!isTouch) $('help').style.display = 'block'; hMenu.style.display = 'block'; } else openSetup();
   }
-  const MEDALS = [[200, '🥇', 'Guld'], [240, '🥈', 'Silver'], [285, '🥉', 'Brons']];
+  const MEDALS = [[185, '🥇', 'Guld'], [225, '🥈', 'Silver'], [270, '🥉', 'Brons']];
   const fmtM = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
   const medalLine = MEDALS.map(m => `${m[2]} under ${fmtM(m[0])}`).join(' · ');
   const medalOf = t => MEDALS.find(m => t < m[0]) || null;
@@ -769,9 +775,9 @@ export async function init(K) {
   function finishRun() {
     S.finished = true; RUN.frozen = true; sfx.win(); confetti(); K.setDist(11); K.setPitch(.35); K.setYaw(Math.PI - K.getHeading()); window.__cheer = true; crowd.cheer = true;
     const id = Date.now(), rec = { id, n: S.name, t: S.t, kr: S.money, d: new Date().toISOString().slice(0, 16) };
-    const rs = recSplits(); const list = top().concat([rec]).sort((a, b) => a.t - b.t).slice(0, 50); store.set('khr_top3', list);
+    const rs = recSplits(); const list = top().concat([rec]).sort((a, b) => a.t - b.t).slice(0, 50); store.set('khr_top4', list);
     const place = list.findIndex(r => r.id === id) + 1, best = place === 1;
-    if (best) store.set('khr_ghost3', { name: S.name, look: S.look, t: S.t, tr: S.track, sp: S.splits });
+    if (best) store.set('khr_ghost4', { name: S.name, look: S.look, t: S.t, tr: S.track, sp: S.splits });
     const md = medalOf(S.t);
     let lost = null, won = null; const leg = (a, i) => a[i][1] - (i ? a[i - 1][1] : 0);
     const rows = S.splits.map(([k, t], i) => { const mine = leg(S.splits, i), d = rs && rs[i] ? t - rs[i][1] : null, dl = rs && rs[i] && rs[i][0] === k ? mine - leg(rs, i) : null; if (dl !== null) { if (!lost || dl > lost[1]) lost = [k, dl]; if (!won || dl < won[1]) won = [k, dl]; }
@@ -810,7 +816,7 @@ export async function init(K) {
     const t = top();
     openModal({ title: '🏆 Topplista', html: t.length ? '<table class="toptab">' + t.slice(0, 15).map((r, i) => { const md = medalOf(r.t); return `<tr><td>${i + 1}</td><td>${md ? md[1] : ''}</td><td>${esc(r.n)}</td><td class="t">${fmt(r.t)}</td></tr>`; }).join('') + '</table>' : '<p>Ingen har sprungit rundan än.</p>', opts: [
       { label: '↩️ Tillbaka', pick: () => { closeModal(); back && back(); } },
-      { label: '🗑️ Rensa topplistan', pick: (b) => { if (b.dataset.c) { store.set('khr_top3', []); store.set('khr_ghost3', null); closeModal(); showTop(back); } else { b.dataset.c = 1; b.innerHTML = 'Säker? Tryck igen för att rensa'; } } }] });
+      { label: '🗑️ Rensa topplistan', pick: (b) => { if (b.dataset.c) { store.set('khr_top4', []); store.set('khr_ghost4', null); closeModal(); showTop(back); } else { b.dataset.c = 1; b.innerHTML = 'Säker? Tryck igen för att rensa'; } } }] });
   }
   function settingsMenu(back) {
     const Q = ['låg', 'mellan', 'hög'];
@@ -928,9 +934,9 @@ export async function init(K) {
       const cps = RUNCPS, i = S.cp, p = cps[Math.min(i, cps.length - 1)];
       if (Math.hypot(pos.x - p[0], pos.y - p[1]) < 7.5) {
         if (ride.on || ride.voi || ride.bus || ride.taxi) { if (!S.cpWarn || now - S.cpWarn > 3) { S.cpWarn = now; toast('Löprundan ska springas! Kliv av.'); } }
-        else { if (i === 0) { S.cpT = S.t; ride.stamina = 1; ride.tired = false; toast('🏃 Löprundan! Spring genom portarna längs kajen.'); } S.cp++; boost(i); if (S.cp >= cps.length) { complete('run'); mammaBike(); toast(`Löprundan: ${fmt(S.t - S.cpT)}`); } renderList(); }
+        else { if (i === 0) { S.cpT = S.t; ride.stamina = 1; ride.tired = false; toast('🏃 Löprundan! Spring längs vattnet, mellan flaggorna.'); } S.cp++; boost(i); if (S.cp >= cps.length) { complete('run'); mammaBike(); toast(`Löprundan: ${fmt(S.t - S.cpT)}`); } renderList(); }
       }
-      cpMeshes.forEach((m, k) => { m.visible = k >= S.cp; m.userData.mat.emissive.setHex(k === S.cp ? 0x5a3a00 : 0); m.scale.setScalar(k === S.cp ? 1 + Math.sin(now * 5) * .03 : 1); });
+      cpMeshes.forEach((m, k) => { m.visible = k >= S.cp; m.userData.mat.emissive.setHex(k === S.cp ? 0x1c1400 : 0); });
       const np = cps[Math.min(S.cp, cps.length - 1)]; gateBeacon.visible = S.cp > 0; gateBeacon.position.set(np[0], hAt(np[0], np[1]) + 8.5, -np[1]);
     } else { cpMeshes.forEach(m => m.visible = false); gateBeacon.visible = false; }
     // coins
